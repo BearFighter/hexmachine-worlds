@@ -9,7 +9,13 @@ const fail = (m: string) => {
   console.error('FAIL', m)
   process.exit(1)
 }
+// setting a campaign up lays several maps; the same seed gives the same campaign, so each is made once
+const made = new Map<number, string>()
 function fresh(seed: number): Campaign {
+  if (!made.has(seed)) made.set(seed, JSON.stringify(make(seed)))
+  return JSON.parse(made.get(seed)!) as Campaign
+}
+function make(seed: number): Campaign {
   let c = campaignReducer(null, {
     type: 'START',
     config: { players: [0, 1, 2].map((i) => ({ name: `P${i + 1}`, faction: 'Cygnar', heraldry: defaultHeraldry(i) })), rounds: 20, unusedCapitals: 'independent', seed },

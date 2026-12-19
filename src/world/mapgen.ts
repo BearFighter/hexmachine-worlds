@@ -72,6 +72,21 @@ const MATCHING_PACKS: Record<EdgeKind, LandPack[]> = {
  * AC03, AC04, AC06, AC07, AC15, AC16 and AV33 with the present tiles. Worked out from the profiles, so a
  * new tile that gives one of them a partner brings it back.
  */
+/**
+ * Tiles that are never laid, because a wargame cannot be fought on them (Damon, 2026-12-19: "you shouldn't
+ * be using marsh or wetland tiles because those are impossible to represent for a wargame", and "an island
+ * keeps being used inland ... Don't forget this is a wargame map"):
+ *  - every marsh tile (special 'swamp', Marshes Set 01 AG01-AG16);
+ *  - river tiles whose water cuts an island off from the rest of the tile. Measured from the meshes at the
+ *    river water level (land not joined to the tile's rim, as a share of the tile): AV09 19%, AV12 19%,
+ *    AV01 11%, AV10 6%; every other river tile measured (AV02-08, AV11, AV13, AV14, AV39-42) 0%.
+ *    The river crossings AB01-AB09 were not measured.
+ */
+const ISLAND_TILES = new Set(['AV01', 'AV09', 'AV10', 'AV12'])
+export function unfitForBattle(t: TileDef): boolean {
+  return t.special === 'swamp' || ISLAND_TILES.has(t.code)
+}
+
 let unmatched: Set<string> | null = null
 export function unmatchedCoastTiles(): Set<string> {
   if (unmatched) return unmatched
@@ -96,7 +111,7 @@ function buildPacks(copies: number): Record<LandPack, Slot[]> {
   const swamp: string[] = []
   const forks: string[] = []
   for (const t of Object.values(TILES)) {
-    if (!t.pack || t.pack === 'sea' || !t.built || unmatchedCoastTiles().has(t.code)) continue
+    if (!t.pack || t.pack === 'sea' || !t.built || unmatchedCoastTiles().has(t.code) || unfitForBattle(t)) continue
     if (t.special === 'swamp') swamp.push(t.code)
     // p10 rule 5: "a special forked tile" - one tile; Hexton has several three-way rivers.
     else if (t.special === 'fork') forks.push(t.code)
@@ -369,7 +384,7 @@ function islandShapes(area: number): Axial[][] {
  */
 export function layIsland(seed: number, area: number, copies: number): { board: Map<string, PlacedTile>; coast: PlacedTile[] } | null {
   const rand = mulberry32(seed ^ 0x15a1d)
-  const tiles = Object.values(TILES).filter((t) => t.pack && t.pack !== 'sea' && t.built && !unmatchedCoastTiles().has(t.code))
+  const tiles = Object.values(TILES).filter((t) => t.pack && t.pack !== 'sea' && t.built && !unmatchedCoastTiles().has(t.code) && !unfitForBattle(t))
   // one book tile for all the swamp variants, one for all the forks (buildPacks)
   const slotOf = (t: TileDef) => (t.special === 'swamp' ? 'swamp' : t.special === 'fork' ? 'fork' : t.code)
   // each pack's share of the tiles the board can take (one slot for all swamps, one for all forks)
@@ -450,43 +465,72 @@ export function layIsland(seed: number, area: number, copies: number): { board: 
           opts.push({ t, rot })
         }
       shuffle(opts, rand)
-      // on the ring, plain coast is tried before a river mouth: each mouth sends a river into the board,
-      // and the board's rivers are to come from its own share of river tiles
-      const mouth = (o: Option) => (o.t.edges.includes('River') ? 1 : 0)
+      // On the shore, plain coast is tried before a river mouth, and a mouth whose river stays in the shore
+      // before one that sends it into the board: the board's rivers are to come from its own share of
+      // river tiles. (The inside corner of a bay has one side to the sea, and all but one of the tiles
+      // for that are river mouths.)
+      const mouth = (o: Option) =>
+        [0, 1, 2, 3, 4, 5].reduce((n, d) => n + (edgeAt(o.t, o.rot, d) !== 'River' ? 0 : onBoard.has(key(neighbor(c, d).q, neighbor(c, d).r)) ? 10 : 1), 0)
       if (!onBoard.has(key(c.q, c.r))) opts.sort((x, y) => mouth(x) - mouth(y))
+      // on the board a lake (a river's source, one river edge) before a longer reach of river
+      else opts.sort((x, y) => Number(x.t.pack === 'riverValley' && x.t.special !== 'lake') - Number(y.t.pack === 'riverValley' && y.t.special !== 'lake'))
       domain.set(key(c.q, c.r), opts)
+    }
+    // A range of mountains is set down first, inland, at about the highland pack's share of the board
+    // (fewer on later attempts). Laid in the solver's own order the mountains never come: by the time the
+    // middle of the board is reached its neighbours are plain and river, which a mountain may not touch.
+    const range = new Set<string>()
+    const inland = boardCells.filter((c) => [0, 1, 2, 3, 4, 5].every((d) => onBoard.has(key(neighbor(c, d).q, neighbor(c, d).r))))
+    const peaks = Math.max(0, Math.round((area * (share.get('highland') ?? 0)) / [...share.values()].reduce((a, b) => a + b, 0)) - Math.floor(attempt / 4))
+    for (let i = 0; i < peaks && inland.length; i++) {
+      const beside = inland.filter((c) => !range.has(key(c.q, c.r)) && [0, 1, 2, 3, 4, 5].some((d) => range.has(key(neighbor(c, d).q, neighbor(c, d).r))))
+      const free = inland.filter((c) => !range.has(key(c.q, c.r)))
+      const pool = beside.length ? beside : free
+      if (!pool.length) break
+      const c = pool[Math.floor(rand() * pool.length)]
+      range.add(key(c.q, c.r))
+      domain.set(key(c.q, c.r), domain.get(key(c.q, c.r))!.filter((o) => o.t.pack === 'highland'))
     }
     const placed = new Map<string, PlacedTile>()
     const used = new Map<string, number>()
     const laid = new Map<string, number>()
+    // Country changes by degrees (Damon, 2026-12-19: "the biomes don't blend visibly causing ugly
+    // barriers"). p6 Tile Edges: a Mountain edge matches the highland pack only, a Hill edge highland or
+    // lowland. The book asks that of one edge of a new tile; here it is kept on every join, so mountains
+    // stand against mountains or hills and never straight against plain, river or shore. Forest is let
+    // stand against mountains too (Claude's reading, for Damon to confirm): with hills alone, the six hill
+    // tiles of a set allow one mountain on a small board and no range at all.
+    const rises = (x: EdgeKind, y: EdgeKind) => x !== 'Mountain' || y === 'Mountain' || y === 'Hill' || y === 'Forest'
     const joins = (a: Option, c: Axial, d: number, b: Option) =>
+      rises(edgeAt(a.t, a.rot, d), edgeAt(b.t, b.rot, opposite(d))) &&
+      rises(edgeAt(b.t, b.rot, opposite(d)), edgeAt(a.t, a.rot, d)) &&
       edgesFit(edgeAt(a.t, a.rot, d), edgeAt(b.t, b.rot, opposite(d))) &&
       coastFits(a.t, a.rot, d, { ...neighbor(c, d), tile: b.t.code, rot: b.rot })
     let nodes = 0
     const solve = (): boolean => {
       if (placed.size === cells.length) return true
-      if (++nodes > 6000) return false
+      if (++nodes > 300) return false
       // the cell with the fewest tiles left
       let pick: Axial | null = null
       let least = Infinity
       for (const c of cells) {
         const k = key(c.q, c.r)
         if (placed.has(k)) continue
-        const n = domain.get(k)!.length
+        const n = domain.get(k)!.length - (range.has(k) ? 100000 : 0)
         if (n < least) {
           least = n
           pick = c
         }
       }
-      if (!pick || least === 0) return false
+      if (!pick || domain.get(key(pick.q, pick.r))!.length === 0) return false
       const k = key(pick.q, pick.r)
       // On the board the pack furthest behind its share of the set is tried first, so a small map has
       // the same mix of country as the whole set (p8 rule 4 leaves the choice of pack to the players).
       let here = domain.get(k)!
       if (onBoard.has(k)) {
-        // (a river laid has to be carried on by more river tiles, so river valley is held a little
-        // under its share here)
-        const behind = (o: Option) => (laid.get(o.t.pack!) ?? 0) / (share.get(o.t.pack!)! * (o.t.pack === 'riverValley' ? 0.6 : 1))
+        // (a river laid has to be carried on by more river tiles, so river valley is held well
+        // under its share here; with no marsh to end in, a river runs from a lake to the sea)
+        const behind = (o: Option) => (laid.get(o.t.pack!) ?? 0) / (share.get(o.t.pack!)! * (o.t.pack === 'riverValley' ? 0.3 : 1))
         here = here.map((o, i) => ({ o, i, b: behind(o) })).sort((x, y) => x.b - y.b || x.i - y.i).map((x) => x.o)
       }
       for (const o of here) {
@@ -517,7 +561,7 @@ export function layIsland(seed: number, area: number, copies: number): { board: 
           if (counted) laid.set(o.t.pack!, laid.get(o.t.pack!)! - 1)
         }
         for (const [nk, before] of saved) domain.set(nk, before)
-        if (nodes > 6000) return false
+        if (nodes > 300) return false
       }
       return false
     }

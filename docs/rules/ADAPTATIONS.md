@@ -144,7 +144,24 @@ mapping of Hexton tiles onto the 1990 procedure, or a blank waiting for Damon's 
   from the ring, about 40% as many cells as the ring has, never more than two tiles from the board so the
   shore is not taken for more of it. A shore cell's sea sides must be next to each other and four at most
   (the coast tiles there are), and no pond is shut inside the land. The camera frames board and shore.
-  The open laying (no `area`) is unchanged and still has the gaps described below.
+  **A wargame map** (Damon, 2026-12-19: "the biomes don't blend visibly causing ugly barriers, an island
+  keeps being used inland, and you shouldn't be using marsh or wetland tiles because those are impossible
+  to represent for a wargame. Don't forget this is a wargame map"):
+  - *Marsh is never laid*, on any map: Marshes Set 01 (AG01-AG16). p11 rule 7 (the swamp tile) is unused.
+  - *Island tiles are never laid*: river tiles whose water cuts land off from the rest of the tile,
+    measured from the meshes at the river water level: AV09 19% of the tile, AV12 19%, AV01 11%, AV10 6%.
+    The other river tiles measured (AV02-08, AV11, AV13, AV14, AV39-42) have none. The river crossings
+    AB01-AB09 were not measured. `unfitForBattle` in `src/world/mapgen.ts`.
+  - *Country changes by degrees.* p6 Tile Edges: a Mountain edge matches the highland pack only, a Hill
+    edge highland or lowland. The book asks that of one edge of a new tile; on the contained map it is
+    kept on every join, so mountains never stand straight against plain, river or shore. **Claude's
+    reading, for Damon to confirm:** forest may stand against mountains as well as hills, because the six
+    hill tiles of a set allow one mountain on a small board and no range. A range of mountains is set
+    down first, inland, at the highland pack's share of the board.
+  - *Rivers.* With no marsh to end in, a river runs from a lake tile to the sea. River mouths on the
+    shore are tried last, and those whose river stays in the shore before those that send it into the
+    board. Measured mix of the board now: about 22% highland, 60% lowland, 18% river valley.
+  The open laying (no `area`) is unchanged apart from the tiles left out, and still has the gaps described below.
   **Tiles left out** (Damon, 2026-12-19): AC03, AC04, AC06, AC07, AC15, AC16 and AV33 are never laid,
   because one of their coast ends matches no other tile within the 1 mm profile rule
   (`unmatchedCoastTiles` in `src/world/mapgen.ts` works the list out from the profiles).

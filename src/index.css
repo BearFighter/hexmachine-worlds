@@ -1125,3 +1125,27 @@ h3 {
   color: var(--ink);
   font-weight: 600;
 }
+
+.winter-recruit h3 {
+  margin: 0.2rem 0 0.3rem;
+  font-family: 'Oswald', sans-serif;
+  font-size: 0.75rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+
+.winter-recruit-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.3rem;
+  font-size: 0.88rem;
+}
+
+.winter-recruit-row span {
+  flex: 1;
+}
+
+.winter-recruit {
+  margin-bottom: 0.6rem;
+}

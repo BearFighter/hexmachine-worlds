@@ -406,12 +406,11 @@ function endTurn(c: Campaign): Campaign {
   return next
 }
 
-/** A new campaign turn (one month): dice for who goes first, then upkeep. */
+/** A new campaign turn (one month): dice for who goes first. Revenue waits for the Winter (p42). */
 function beginRound(next: Campaign): void {
   addLog(next, 'system', `Round ${next.round} begins: ${calendarOf(next).label}.`)
   rollFirstPlayer(next)
   next.activePlayerIndex = next.firstPlayerIndex
-  runUpkeep(next)
 }
 
 /** Winter, step by step: the Autumn Equinox, the winter itself, then the Spring Equinox opens a new season. */
@@ -421,6 +420,10 @@ function advanceWinter(c: Campaign): Campaign {
   if (next.winter === 'autumn') {
     next.winter = 'winter'
     addLog(next, 'system', `Winter closes in. ${calendarOf(next).label}.`)
+    // p42 (Damon, 2026-12-19: revenue once per Winter): the Revenue phase. Interim: the army upkeep that
+    // the interim loop paid with each round's income is paid here with it.
+    addLog(next, 'income', 'Revenue phase (Mighty Empires p42): each realm gathers revenue from its capital and the settlements linked to it.')
+    runUpkeep(next)
     return next
   }
   next.winter = null
@@ -438,9 +441,10 @@ function setHeraldry(c: Campaign, playerId: string, heraldry: Heraldry): Campaig
 }
 
 function reinforce(c: Campaign, playerId: string): Campaign {
-  if (c.status !== 'active' || c.phase !== 'play' || c.pendingBattle || c.winter) return c
-  const active = c.players[c.activePlayerIndex]
-  if (active.id !== playerId) return c
+  if (c.status !== 'active' || c.phase !== 'play' || c.pendingBattle || c.winter === 'autumn') return c
+  // in a campaign turn only the player whose turn it is; in the Winter (Recruitment, p44) every player
+  const active = c.winter ? c.players.find((p) => p.id === playerId) : c.players[c.activePlayerIndex]
+  if (!active || active.id !== playerId) return c
   const army = findArmy(c, playerId)
   if (active.warChest < REINFORCE_COST || army.points + REINFORCE_STEP > MAX_POINTS) return c
   const next = clone(c)

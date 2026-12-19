@@ -30,7 +30,15 @@ mapping of Hexton tiles onto the 1990 procedure, or a blank waiting for Damon's 
   and LOS is 12", on a 3-4 LOS is 24", on a 5-6 light snow, no effect." (Given for snow; then "the snow rule
   is blizzards. Snow is just aesthetic.") Rain: "a D6 roll, 1-3 LOS 24", 4-6 no effect." Thunderstorms: "D6
   roll, 1: LOS 24" and each player selects a warjack of their own to suffer disruption for one round. 2-3:
-  LOS 24". 4-6 no effect." Weather affects battles only, and the weather simulation stays.
+  LOS 24". 4-6 no effect." Rain and thunderstorms are rolled like the blizzard (each round, Maintenance Phase,
+  resolve triggers step). Weather affects battles only, and the weather simulation stays.
+- **2026-12-19: revenue once per Winter (p42).** The app gathers it on entering the winter (with the interim
+  loop's army upkeep), and every realm may reinforce during the winter.
+- **2026-12-19: Omen cards are not assumed.** "Let's not assume it's coming and aim for a system that adds
+  the random events into the world without them." See question 3.
+- **2026-12-19: Hexton extras.** Damon asked for Claude's ideas: "anything you think would be awesome for a
+  narrative story campaign that has a pretty easy way in with mechanics that make sense". They are in
+  PROPOSALS.md, unapproved until he rules on each.
 
 ## Presentation only (no rules effect)
 
@@ -92,14 +100,14 @@ of the four packs and 6 capital tiles) per three players, rounded up:
    per player, march one hex, +5/-10 points, reinforce 5 pts for 5, upkeep 1 per 25 points), which is **not
    from any of the books**. Which Mighty Empires phases should the app run, and how do Oblivion tiers and
    scenarios attach to Mighty Empires battles?
-2. **Revenue timing.** Mighty Empires gathers revenue once per winter (p42); the interim loop pays it every
-   round. Which?
-3. **Omen cards.** The 20 Omen card texts are not in the Oblivion book (they came as a physical deck).
-   If you have the deck, the app needs the card texts.
+2. **Upkeep.** The interim loop's army upkeep (1 crown per 25 points) is not from any book. It is now paid
+   once a year with the Winter revenue. Keep it, or drop it?
+3. **Random events without Omen cards.** Mighty Empires has a Winter Events table (p40: Dragonrage, peasant
+   revolt, rebellion, plague, raids, increased revenue, plentiful harvest, special tribute, famine, treachery)
+   and a Scouting Event Chart (p21). Several results raze settlements or destroy garrisons, which needs
+   razing and Recovery (p46) in the app. Use them?
 4. **Iron Kingdoms lore on the map.** Decided: no fixed map (below). Still open: should realms,
    settlements or regions carry Iron Kingdoms names, and does a faction's homeland terrain matter?
 5. **Oblivion player count.** Oblivion is written for 2-4 players (Guardians against Corruptors, two per side
    at four). How does it run with 5-20 players?
-6. **Hexton extras.** Should road tiles, mines, camps and legendary tiles appear, and under which rule?
-7. **Weather roll timing.** Are rain and thunderstorms rolled like the blizzard roll (each round, Maintenance
-   Phase, resolve triggers step), or once per battle?
+6. **Hexton extras.** Claude's proposals are in PROPOSALS.md.

@@ -50,9 +50,12 @@ export default function HowToPlay({ onClose }: Props) {
               <li>A D6 roll-off decides who takes the first turn (reroll ties).</li>
               <li>Each player takes one turn.</li>
               <li>
-                When the last player ends their turn, the round closes: both players collect
-                revenue, pay army upkeep, then a new round begins. (Interim rules: the full
-                Mighty Empires season is not wired in yet.)
+                When the last player ends their turn, the round closes and a new round begins.
+              </li>
+              <li>
+                Revenue is gathered once a year, in the Winter (Mighty Empires p42), with the army upkeep;
+                every realm may then reinforce before the spring. (Interim rules: the full Mighty Empires
+                season is not wired in yet.)
               </li>
             </ol>
           </section>

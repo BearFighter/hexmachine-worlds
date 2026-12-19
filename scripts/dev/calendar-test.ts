@@ -69,3 +69,24 @@ const h = campaignReducer(c, { type: 'SET_HERALDRY', playerId: p1, heraldry: { p
 if (h.players.find((p) => p.id === p1)!.heraldry.icon !== 'lorc/lion' || c.players.find((p) => p.id === p1)!.heraldry.icon === 'lorc/lion')
   fail('heraldry update')
 console.log('ok: heraldry update')
+
+// p42: revenue only in the Winter
+{
+  let d = campaignReducer(null, {
+    type: 'START',
+    config: { players: [0, 1].map((i) => ({ name: `P${i + 1}`, faction: 'Cygnar', heraldry: defaultHeraldry(i) })), rounds: 14, unusedCapitals: 'unexplored', seed: 7 },
+  }) as Campaign
+  for (let i = 0; i < 2; i++) d = campaignReducer(d, { type: 'CHOOSE_CAPITAL', hexId: d.hexes.find((h) => h.capitalSite)!.id })!
+  const chest = () => d.players.map((p) => p.warChest).join('/')
+  const start = chest()
+  while (!d.winter) d = campaignReducer(d, { type: 'END_TURN' })!
+  if (chest() !== start) fail(`war chest changed during the season: ${start} -> ${chest()}`)
+  d = campaignReducer(d, { type: 'ADVANCE_WINTER' })!
+  if (chest() === start) fail('no revenue in the winter')
+  console.log(`ok: war chests ${start} through six months, ${chest()} after the Winter's revenue phase`)
+  const p2 = d.players[1].id
+  const before = d.armies.find((a) => a.playerId === p2)!.points
+  d = campaignReducer(d, { type: 'REINFORCE', playerId: p2 })!
+  if (d.players[1].warChest >= 5 && d.armies.find((a) => a.playerId === p2)!.points === before) fail('winter recruitment')
+  console.log('ok: any realm recruits in the winter')
+}

@@ -154,9 +154,12 @@ export function defaultHeraldry(i: number): import('./types').Heraldry {
  */
 export const WEATHER_BATTLE_EFFECTS: Record<import('./types').WeatherKind, string | null> = {
   clear: 'No effect.',
-  rain: 'Rain: roll a D6. 1-3: LOS is 24". 4-6: no effect.',
+  rain:
+    'Rain: at the beginning of each round, during the Maintenance Phase, in the resolve triggers step, roll a ' +
+    'D6. 1-3: LOS is 24". 4-6: no effect.',
   storm:
-    'Thunderstorm: roll a D6. 1: LOS is 24" and each player selects a warjack of their own to suffer ' +
+    'Thunderstorm: at the beginning of each round, during the Maintenance Phase, in the resolve triggers ' +
+    'step, roll a D6. 1: LOS is 24" and each player selects a warjack of their own to suffer ' +
     'Disruption for one round. 2-3: LOS is 24". 4-6: no effect.',
   snow: 'Snow: no effect (scenery only).',
   blizzard:

@@ -88,5 +88,5 @@ export function pickSettlementTile(hex: Hex, settlement: Settlement, salt: numbe
   if (!options.length) return { tile: hex.tile, rot: hex.rot }
   let h = Math.imul(hex.q * 73856093 ^ hex.r * 19349663 ^ salt, 2654435761) >>> 0
   h ^= h >>> 15
-  return options[h % options.length]
+  return options[(h >>> 0) % options.length]
 }

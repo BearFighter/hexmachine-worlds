@@ -197,6 +197,9 @@ def fib_hemisphere(n):
     return np.array(dirs)
 
 
+RAY_BIAS_MM = 1.0
+
+
 def ambient_occlusion(bvh, pts, nrm, skip, rays, dist, offset):
     hemi = fib_hemisphere(rays)
     ao = np.ones(len(pts))
@@ -213,7 +216,11 @@ def ambient_occlusion(bvh, pts, nrm, skip, rays, dist, offset):
         o = Vector(pts[i] + nz * offset)
         hits = 0
         for d in world:
-            loc, _, _, _ = bvh.ray_cast(o, Vector(d), dist)
+            # Ray bias: ignore hits closer than RAY_BIAS_MM. Resin Hexton tiles are built from overlapping
+            # bodies (yard floors, field beds as slabs a few tenths of a mm over the ground); a decimated
+            # vertex under such a slab would otherwise see every ray blocked and bake black.
+            dv = Vector(d)
+            loc, _, _, _ = bvh.ray_cast(o + dv * RAY_BIAS_MM, dv, dist - RAY_BIAS_MM)
             if loc is not None:
                 hits += 1
         ao[i] = 1.0 - hits / float(rays)

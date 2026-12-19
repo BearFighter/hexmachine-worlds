@@ -26,6 +26,17 @@ mapping of Hexton tiles onto the 1990 procedure, or a blank waiting for Damon's 
   players for grand scale campaigns."
 - **2026-12-19: no fallback modes.** If the 3D map does not work, the app is broken; there is no 2D map.
 
+## Presentation only (no rules effect)
+
+- **Biomes** (Damon, 2026-12-19: "paint it your way, get creative, make biomes"). The map is painted from one
+  climate field per campaign: colder toward the north edge and with height, moisture from broad noise. It
+  gives boreal snow and pines in the north, meadows and autumn woods in the middle, golden steppe and olive
+  scrub in the south, plus heather, wildflowers, shingle or sand shores, regional roofing (slate north,
+  terracotta south, thatch) and farmland crops. **None of this changes any rule**: a hex's pack, Terrain Table
+  column and every number stay exactly as Mighty Empires sets them.
+- **Sea all round.** AO01 Ocean 01 fills two rings around the whole continent so no tile edge faces the
+  empty table. Sea hexes are not campaign hexes.
+
 ## Map size follows the player count (from the rulebook)
 
 Mighty Empires p13 rule 1: a game is for two or three players, and "with the addition of further sets more

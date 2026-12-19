@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { MapControls } from 'three/examples/jsm/controls/MapControls.js'
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { Sky } from 'three/examples/jsm/objects/Sky.js'
@@ -8,7 +9,7 @@ import { PLAYER_COLORS } from '../campaign/data'
 import { asset } from '../campaign/assets'
 import { TILES } from './catalog'
 import { fromWorld, key, toWorld } from './hexgrid'
-import { createTerrainMaterial, FAMILY, MM } from './terrainMaterial'
+import { climate, createTerrainMaterial, FAMILY, MM } from './terrainMaterial'
 import { createWaterMaterial, hexSheet } from './waterMaterial'
 
 /** Water levels in print mm (see waterMaterial.ts). */
@@ -35,6 +36,7 @@ interface Instance {
 function familyOf(code: string): number {
   const t = TILES[code]
   if (!t) return FAMILY.land
+  if (t.category === 'Agriculture') return FAMILY.farm
   if (t.settlement.includes('fortress')) return FAMILY.fortress
   if (t.settlement.length) return FAMILY.settlement
   if (t.pack === 'highland') return FAMILY.highland
@@ -44,8 +46,15 @@ function familyOf(code: string): number {
   return FAMILY.land
 }
 
+/** A tile with no river, coast, sea or marsh edge: towns, farms and forts on dry land. */
+function isDry(code: string): boolean {
+  const t = TILES[code]
+  return !!t && t.edges.every((e) => e === 'Plain' || e === 'Forest' || e === 'Hill' || e === 'Mountain')
+}
+
 function waterMm(code: string): number {
   const t = TILES[code]
+  if (t?.settlement.length && isDry(code)) return 0
   return t && (t.pack === 'sea' || t.pack === 'coastal' || t.special === 'riverEnd') ? SEA_WATER_MM : RIVER_WATER_MM
 }
 
@@ -132,20 +141,15 @@ export class WorldRenderer {
     u.sunPosition.value.copy(sunDir)
     this.scene.add(sky)
 
-    // Image-based light and reflections from the same sky.
+    // Image-based light: three's neutral RoomEnvironment, like a painted model under studio lights. The
+    // blue sky stays as the backdrop only; as ambient light it turned every shadowed face blue.
     const pmrem = new THREE.PMREMGenerator(this.renderer)
-    const envScene = new THREE.Scene()
-    const envSky = new Sky()
-    envSky.scale.setScalar(100)
-    Object.assign(envSky.material.uniforms, THREE.UniformsUtils.clone(sky.material.uniforms))
-    envSky.material.uniforms.sunPosition.value.copy(sunDir)
-    envScene.add(envSky)
-    this.scene.environment = pmrem.fromScene(envScene).texture
-    this.scene.environmentIntensity = 0.35
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
+    this.scene.environmentIntensity = 0.45
     pmrem.dispose()
 
     this.scene.fog = new THREE.FogExp2(0xb9c3c6, 0.012)
-    this.scene.add(new THREE.HemisphereLight(0xcfdcea, 0x4a3d2c, 0.3))
+    this.scene.add(new THREE.HemisphereLight(0xe6e2d8, 0x4a3d2c, 0.35))
     this.sun.position.copy(sunDir).multiplyScalar(40)
     this.sun.castShadow = true
     this.sun.shadow.mapSize.set(4096, 4096)
@@ -223,7 +227,9 @@ export class WorldRenderer {
           out[i * 3 + 2] = v.z
         }
         g.setAttribute('position', new THREE.BufferAttribute(out, 3))
-        g.setAttribute('aProt', new THREE.BufferAttribute(protrusion(out), 1))
+        const surf = surfaceMasks(out)
+        g.setAttribute('aProt', new THREE.BufferAttribute(surf.prot, 1))
+        g.setAttribute('aCanopy', new THREE.BufferAttribute(surf.canopy, 2))
         g.computeBoundingBox()
         g.computeBoundingSphere()
         geo = g
@@ -243,6 +249,11 @@ export class WorldRenderer {
     }
     for (const h of c.hexes) add(h.showTile, { q: h.q, r: h.r, rot: h.showRot, hexId: h.id })
     for (const s of c.sea) add(s.tile, { q: s.q, r: s.r, rot: s.rot, hexId: null })
+
+    // Biome climate (looks only): runs from the map's south edge to its north edge; seeded per campaign.
+    const northness = c.hexes.map((h) => -toWorld(h).z)
+    const rnd = (k: number) => ((Math.imul(c.seed ^ k, 2654435761) >>> 0) % 10000) / 10000
+    climate.value.set(rnd(17) * 500, rnd(91) * 500, Math.min(...northness) - 1, Math.max(...northness) + 1)
 
     const codes = [...groups.keys()]
     await Promise.all(
@@ -292,10 +303,14 @@ export class WorldRenderer {
     // Water sheets: river/marsh level on inland hexes, sea level on coasts and open sea.
     this.terrain.children.filter((o) => o.userData.water).forEach((o) => this.terrain.remove(o))
     const cells = [
-      ...c.hexes.map((h) => ({ ...toWorld(h), y: waterMm(h.showTile) * MM })),
+      // towns, farms and forts are carved below river level in places: no water sheet on them unless
+      // the tile itself carries a river or coast
+      ...c.hexes
+        .filter((h) => waterMm(h.showTile) > 0)
+        .map((h) => ({ ...toWorld(h), y: waterMm(h.showTile) * MM })),
       ...c.sea.map((s) => ({ ...toWorld(s), y: SEA_WATER_MM * MM })),
     ]
-    const water = new THREE.Mesh(hexSheet(cells, 0.999), this.water)
+    const water = new THREE.Mesh(hexSheet(cells, 1.0), this.water)
     water.userData.water = true
     water.receiveShadow = true
     this.terrain.add(water)
@@ -648,7 +663,7 @@ function makeArmy(color: string, points: number): THREE.Group {
  * opening (erode then dilate) with a ~3 mm window, which keeps hills and mountains but removes anything
  * narrower: trees, boulders, houses. Used by the terrain material to paint canopy, walls and roofs.
  */
-function protrusion(pos: Float32Array): Float32Array {
+function surfaceMasks(pos: Float32Array): { prot: Float32Array; canopy: Float32Array } {
   const cell = 0.5 * MM
   const n = Math.ceil(2.1 / cell)
   const half = n / 2
@@ -677,8 +692,7 @@ function protrusion(pos: Float32Array): Float32Array {
         if (best >= 0) grid[k] = best
       }
   }
-  const r = 3 // cells each side: a 3.5 mm window
-  const filter = (src: Float32Array, pick: (a: number, b: number) => number) => {
+  const filter = (src: Float32Array, pick: (a: number, b: number) => number, r = 3) => {
     const tmp = new Float32Array(src.length)
     const dst = new Float32Array(src.length)
     for (let j = 0; j < n; j++)
@@ -701,10 +715,37 @@ function protrusion(pos: Float32Array): Float32Array {
       }
     return dst
   }
+  // small window (3.5 mm): single trees, boulders, houses
   const opened = filter(filter(grid, Math.min), Math.max)
+  // wide window (8.5 mm): whole woods and copses stand out too; broad hills and mountains do not
+  const openedWide = filter(filter(grid, Math.min, 8), Math.max, 8)
+  // ruggedness: tree crowns are bumpy at millimetre scale, grass, hills and fields are smooth
+  const blur = new Float32Array(grid.length)
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++) {
+      let sum = 0
+      let cnt = 0
+      for (let dj = -1; dj <= 1; dj++)
+        for (let di = -1; di <= 1; di++) {
+          const ii = i + di
+          const jj = j + dj
+          if (ii < 0 || jj < 0 || ii >= n || jj >= n) continue
+          sum += grid[jj * n + ii]
+          cnt++
+        }
+      blur[j * n + i] = sum / cnt
+    }
+  const rough = new Float32Array(grid.length)
+  for (let k = 0; k < grid.length; k++) rough[k] = Math.abs(grid[k] - blur[k]) / MM
+  const roughMax = filter(rough, Math.max, 2)
   const out = new Float32Array(count)
+  const canopy = new Float32Array(count * 2)
   for (let v = 0; v < count; v++) {
-    out[v] = (pos[v * 3 + 1] - opened[idx(pos[v * 3], pos[v * 3 + 2])]) / MM
+    const k = idx(pos[v * 3], pos[v * 3 + 2])
+    out[v] = (pos[v * 3 + 1] - opened[k]) / MM
+    canopy[v * 2] = (pos[v * 3 + 1] - openedWide[k]) / MM
+    canopy[v * 2 + 1] = roughMax[k]
   }
-  return out
+  return { prot: out, canopy }
 }
+

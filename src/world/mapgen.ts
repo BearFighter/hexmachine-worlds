@@ -211,7 +211,7 @@ export function layMap(seed: number, options: MapgenOptions = DEFAULT_MAPGEN): L
 
 /**
  * Open water beyond the coastline. Mighty Empires has no sea tiles ("Sea - None", p6); these are only
- * drawn so the sea edges of coastal tiles open onto water. Two rings out from every sea-facing edge.
+ * drawn so the map sits in water: two rings out from every open edge of the continent.
  */
 function fillSea(placed: Map<string, PlacedTile>, rand: () => number): PlacedTile[] {
   // Open sea is AO01 "Ocean 01"; the other ocean tiles (islands, shipwrecks, Monstrous Fish, Skull Island,
@@ -219,11 +219,10 @@ function fillSea(placed: Map<string, PlacedTile>, rand: () => number): PlacedTil
   const seaCodes = ['AO01'].filter((c) => TILES[c]?.built)
   if (!seaCodes.length) return []
   const sea = new Map<string, PlacedTile>()
+  // Every open edge of the continent, so no tile's cut side faces the empty table.
   let ring: Axial[] = []
   for (const p of placed.values())
     for (let d = 0; d < 6; d++) {
-      const e = edgeAt(TILES[p.tile], p.rot, d)
-      if (e !== 'Sea' && !e.startsWith('Coast')) continue
       const n = neighbor(p, d)
       if (!placed.has(key(n.q, n.r))) ring.push(n)
     }
@@ -232,14 +231,6 @@ function fillSea(placed: Map<string, PlacedTile>, rand: () => number): PlacedTil
     for (const c of ring) {
       const k = key(c.q, c.r)
       if (placed.has(k) || sea.has(k)) continue
-      // never put water against a land edge that is not coast or sea
-      const blocked = [0, 1, 2, 3, 4, 5].some((d) => {
-        const n = placed.get(key(neighbor(c, d).q, neighbor(c, d).r))
-        if (!n) return false
-        const e = edgeAt(TILES[n.tile], n.rot, opposite(d))
-        return e !== 'Sea' && !e.startsWith('Coast')
-      })
-      if (blocked) continue
       sea.set(k, { q: c.q, r: c.r, tile: seaCodes[Math.floor(rand() * seaCodes.length)], rot: Math.floor(rand() * 6) })
       next.push(...neighbors(c))
     }

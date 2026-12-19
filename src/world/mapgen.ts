@@ -234,6 +234,11 @@ export function layMap(seed: number, options: MapgenOptions = DEFAULT_MAPGEN): L
     return candidates[Math.floor(rand() * candidates.length)]
   }
 
+  // each pack's share of the whole set, and how many of each are down (the first tile is highland)
+  const whole = (Object.keys(packs) as LandPack[]).reduce((n, p) => n + packs[p].length, 1)
+  const share = {} as Record<LandPack, number>
+  for (const p of Object.keys(packs) as LandPack[]) share[p] = (packs[p].length + (p === 'highland' ? 1 : 0)) / whole
+  const laid: Record<LandPack, number> = { highland: 1, lowland: 0, riverValley: 0, coastal: 0 }
   // p8 "Third and subsequent tiles" and p12 rule 13: keep drawing until no tile can be placed.
   const failures: Record<LandPack, number> = { highland: 0, lowland: 0, riverValley: 0, coastal: 0 }
   for (let guard = 0; guard < 5000; guard++) {
@@ -253,11 +258,20 @@ export function layMap(seed: number, options: MapgenOptions = DEFAULT_MAPGEN): L
       (p) => exposed.has(p) && packs[p].length > 0 && failures[p] < packs[p].length,
     )
     if (!usable.length) break
-    const pack = usable[Math.floor(rand() * usable.length)]
+    // p8 rule 4: "choose a pack matching the terrain of at least one exposed edge". The choice is the
+    // players'. On the full map every pack is used up, so it does not matter; on a contained map it does,
+    // since laying starts in the highlands and would stop there. So the pack furthest behind its share
+    // of the whole set is chosen, and a small map has the same mix of country as a large one.
+    let pack = usable[Math.floor(rand() * usable.length)]
+    if (options.area) {
+      const behind = (p: LandPack) => share[p] * (placed.size + 1) - laid[p] + rand() * 0.2
+      pack = usable.reduce((a, b) => (behind(b) > behind(a) ? b : a))
+    }
     const slot = packs[pack].shift()!
     const at = tryPlace(slot)
     if (at) {
       placed.set(key(at.q, at.r), at)
+      laid[pack]++
       for (const p of Object.keys(failures) as LandPack[]) failures[p] = 0
     } else {
       // p9 rule 1, p10 rule 3, p11 rule 9: "put the tile at the bottom of its pack and take another".
@@ -350,7 +364,7 @@ function fillSea(placed: Map<string, PlacedTile>, rand: () => number): PlacedTil
         if (wanted(nc)) sum += 3 // that cell needs land or coast here, and would get sea
         continue
       }
-      if (deep >= 4) return Infinity
+      if (deep >= 2) return Infinity // the closing coast is a rim one or two tiles deep, not more land
       const already = wanted(nc)
       if (e === 'a' || e === 'b') sum += already ? 0 : 1.5 + deep
       else if (e === 'R' || e === 'W') sum += 8 + deep * 2
@@ -485,15 +499,25 @@ function fillSea(placed: Map<string, PlacedTile>, rand: () => number): PlacedTil
  * so p12 rule 12 (capital tiles at least two tiles apart) is not kept.
  */
 function evenCapitalSites(land: PlacedTile[], count: number, rand: () => number): string[] {
-  // several tries from different starts; the one whose closest pair of capitals is furthest apart wins
-  let best: { sites: string[]; gap: number } | null = null
-  for (let attempt = 0; attempt < 12; attempt++) {
+  // Several tries from different starts. No two capitals may touch if that can be had; after that the
+  // most equal footing wins: every player the same distance from the nearest rival, and the same amount
+  // of land beside the capital to grow into.
+  const at = new Set(land.map((t) => key(t.q, t.r)))
+  const tries = count <= 8 ? 80 : 12
+  let best: { sites: string[]; score: number } | null = null
+  for (let attempt = 0; attempt < tries; attempt++) {
     const sites = spreadCapitalSites(land, count, rand)
-    const at = sites.map(parseKey)
-    let gap = Infinity
-    for (let i = 0; i < at.length; i++) for (let k = i + 1; k < at.length; k++) gap = Math.min(gap, distance(at[i], at[k]))
-    if (!best || gap > best.gap) best = { sites, gap }
-    if (gap >= 2 || count < 2) break
+    if (sites.length < count) continue
+    const caps = sites.map(parseKey)
+    const rival = caps.map((c) => Math.min(...caps.filter((o) => o !== c).map((o) => distance(o, c))))
+    const room = caps.map((c) => neighbors(c).filter((n) => at.has(key(n.q, n.r))).length)
+    const gap = count > 1 ? Math.min(...rival) : 9
+    const score =
+      (gap < 2 ? 1000 : 0) +
+      (count > 1 ? (Math.max(...rival) - Math.min(...rival)) * 3 : 0) +
+      (Math.max(...room) - Math.min(...room)) -
+      Math.min(...room) * 0.5
+    if (!best || score < best.score) best = { sites, score }
   }
   return best?.sites ?? []
 }

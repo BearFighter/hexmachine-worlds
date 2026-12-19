@@ -102,6 +102,17 @@ mapping of Hexton tiles onto the 1990 procedure, or a blank waiting for Damon's 
     so at 3 a player it cannot be done on a real coastline. Measured over 40 maps, at 3 a player 25% of
     capitals in a 10-player map and 33% in a 20-player map start directly beside another capital; at 4 a
     player it is under 3% before the placement retries, and the retries remove most of those.
+  - *Small campaigns, 2 to 8 players* (Damon, 2026-12-19: the sizes he will play; 10 to 20 is for other
+    groups). Three things were wrong on small maps and are changed, all inside the laying rules:
+    - *Country.* A small map was 52-75% highland with almost no coast, because laying starts in the
+      highlands and stopped there. p8 rule 4 leaves the choice of pack to the players, so the pack furthest
+      behind its share of the whole set is chosen. A small map now has the set's own mix (about 13%
+      highland, 25% lowland, 50% river valley, 12% coastal).
+    - *Equal footing.* Of up to 80 capital layouts the one kept has no two capitals touching, then every
+      player the same distance from the nearest rival, then the most equal land beside each capital. Rival
+      distance is now equal on all maps for 2, 4 and 8 players and on about 82% for 5 and 6. Land beside
+      a capital still runs from about 3 hexes at the coast to 6 inland on an 8-player map.
+    - *Scenery.* The closing coast is a rim one or two tiles deep, not arms of extra land.
 - **A continent in its sea** (Damon, 2026-12-19: no void spaces, no fog of war, and open water must not
   butt against raw hex edges: "we specifically made a rule for coastline tiles"). After the map is laid it
   is closed round with coast and river-mouth tiles by the laying rules themselves (land to land, coast to

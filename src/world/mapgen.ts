@@ -498,7 +498,7 @@ export function layIsland(seed: number, area: number, copies: number): { board: 
     // barriers"). p6 Tile Edges: a Mountain edge matches the highland pack only, a Hill edge highland or
     // lowland. The book asks that of one edge of a new tile; here it is kept on every join, so mountains
     // stand against mountains or hills and never straight against plain, river or shore. Forest is let
-    // stand against mountains too (Claude's reading, for Damon to confirm): with hills alone, the six hill
+    // stand against mountains too (Damon, 2026-12-19: "Forest is fine"): with hills alone, the six hill
     // tiles of a set allow one mountain on a small board and no range at all.
     const rises = (x: EdgeKind, y: EdgeKind) => x !== 'Mountain' || y === 'Mountain' || y === 'Hill' || y === 'Forest'
     const joins = (a: Option, c: Axial, d: number, b: Option) =>

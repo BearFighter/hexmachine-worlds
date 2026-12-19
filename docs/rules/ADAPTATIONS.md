@@ -154,9 +154,9 @@ mapping of Hexton tiles onto the 1990 procedure, or a blank waiting for Damon's 
     AB01-AB09 were not measured. `unfitForBattle` in `src/world/mapgen.ts`.
   - *Country changes by degrees.* p6 Tile Edges: a Mountain edge matches the highland pack only, a Hill
     edge highland or lowland. The book asks that of one edge of a new tile; on the contained map it is
-    kept on every join, so mountains never stand straight against plain, river or shore. **Claude's
-    reading, for Damon to confirm:** forest may stand against mountains as well as hills, because the six
-    hill tiles of a set allow one mountain on a small board and no range. A range of mountains is set
+    kept on every join, so mountains never stand straight against plain, river or shore. Forest may stand
+    against mountains as well as hills (Damon, 2026-12-19: "Forest is fine"), because the six hill tiles
+    of a set allow one mountain on a small board and no range. A range of mountains is set
     down first, inland, at the highland pack's share of the board.
   - *Rivers.* With no marsh to end in, a river runs from a lake tile to the sea. River mouths on the
     shore are tried last, and those whose river stays in the shore before those that send it into the

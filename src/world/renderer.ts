@@ -897,7 +897,8 @@ void main() {
         g.owner.set([color.r, color.g, color.b], i * 3)
         g.roof.set([roof.r, roof.g, roof.b], i * 3)
         g.state.set(
-          [has, hex && hex.id === v.selectedHexId ? 1 : 0, hex && (v.reachable.has(hex.id) || v.highlight.has(hex.id)) ? 1 : 0, roofs],
+          // (-1: scenery beyond the campaign map, the coast tiles that close it round)
+          [it.hexId === null ? -1 : has, hex && hex.id === v.selectedHexId ? 1 : 0, hex && (v.reachable.has(hex.id) || v.highlight.has(hex.id)) ? 1 : 0, roofs],
           i * 4,
         )
         const w = sky.get(key(it.q, it.r))

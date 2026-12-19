@@ -55,12 +55,37 @@ const MATCHING_PACKS: Record<EdgeKind, LandPack[]> = {
   Swamp: ['lowland', 'riverValley'],
 }
 
+/**
+ * Damon, 2026-12-19: tiles with a coast end that matches no other tile's coast end (cliff to cliff,
+ * beach to beach within COAST_TOLERANCE_MM) are left out, since their coastline can never be carried on:
+ * AC03, AC04, AC06, AC07, AC15, AC16 and AV33 with the present tiles. Worked out from the profiles, so a
+ * new tile that gives one of them a partner brings it back.
+ */
+let unmatched: Set<string> | null = null
+export function unmatchedCoastTiles(): Set<string> {
+  if (unmatched) return unmatched
+  const ends: Array<{ code: string; kind: EdgeKind; profile: number[] }> = []
+  for (const t of Object.values(TILES)) {
+    if (!t.built || !t.pack || t.pack === 'sea') continue
+    t.edges.forEach((e, i) => {
+      const profile = t.coastProfile?.[i]
+      if (profile && (e === 'Coast:a' || e === 'Coast:b')) ends.push({ code: t.code, kind: e, profile })
+    })
+  }
+  const meet = (x: number[], y: number[]) =>
+    x.every((h, k) => Math.abs(h - y[y.length - 1 - k]) <= COAST_TOLERANCE_MM)
+  unmatched = new Set(
+    ends.filter((e) => !ends.some((o) => o.kind !== e.kind && meet(e.profile, o.profile))).map((e) => e.code),
+  )
+  return unmatched
+}
+
 function buildPacks(copies: number): Record<LandPack, Slot[]> {
   const packs: Record<LandPack, Slot[]> = { highland: [], lowland: [], riverValley: [], coastal: [] }
   const swamp: string[] = []
   const forks: string[] = []
   for (const t of Object.values(TILES)) {
-    if (!t.pack || t.pack === 'sea' || !t.built) continue
+    if (!t.pack || t.pack === 'sea' || !t.built || unmatchedCoastTiles().has(t.code)) continue
     if (t.special === 'swamp') swamp.push(t.code)
     // p10 rule 5: "a special forked tile" - one tile; Hexton has several three-way rivers.
     else if (t.special === 'fork') forks.push(t.code)
@@ -245,7 +270,10 @@ function fillSea(placed: Map<string, PlacedTile>, rand: () => number): PlacedTil
   if (!ocean) return []
   // What may close a coast: the coastal pack and the river mouths (tiles with a sea or coast edge).
   const shores = Object.values(TILES).filter(
-    (t) => t.built && (t.pack === 'coastal' || (t.pack === 'riverValley' && t.special === 'riverEnd')),
+    (t) =>
+      t.built &&
+      !unmatchedCoastTiles().has(t.code) &&
+      (t.pack === 'coastal' || (t.pack === 'riverValley' && t.special === 'riverEnd')),
   )
   const fill = new Map<string, PlacedTile>()
   const at = (c: Axial) => placed.get(key(c.q, c.r)) ?? fill.get(key(c.q, c.r))

@@ -94,7 +94,7 @@ void main() {
   vec2 drift = vec2(uTime * 0.035, uTime * 0.008);
   float n = fbm(vec3((vWorld.xz - drift) * 0.55, uTime * 0.02));
   float body = dens * 0.8 + n * 0.75 - 0.25;
-  float a = smoothstep(0.35, 0.75, body) * 0.66 * uFade;
+  float a = smoothstep(0.35, 0.75, body) * 0.36 * uFade;
   if (a < 0.01) discard;
   // the storm's darkness follows the cloud's own shape (its thick heart), never the front's bare ellipse
   float heavy = min(0.6, dark * 1.3) * smoothstep(0.45, 0.95, body);

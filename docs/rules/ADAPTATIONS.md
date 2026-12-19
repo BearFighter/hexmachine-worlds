@@ -375,6 +375,14 @@ These are rulings on how the campaign is shown, not on its rules.
   lamps and banners in the dark (`src/world/hall.ts`), lit only by their own lamps. The sea darkens and
   loses its glints toward the edge of the illusion, the vignette is deeper, and the band of focus is kept
   at the resting view.
+- **The scene answers the players** (docs/CRITIQUE-2.md, build order 2; `beats` in
+  `src/world/renderer.ts`). Looks only, no rule. A turn begins: the light swells over that player's realm,
+  the rest dims, the camera drifts to it, one soft bell. A tile is chosen: the camera eases to it (after
+  the moment a second press would make it an order). Battle joined: the camera drops low on the tile under
+  cold, restless light. Result recorded: a ring of the holder's colour spreads from the tile, then the
+  camera pulls back to the whole table. The month turns: a band of light crosses the illusion. Any touch
+  of the map cancels a camera move. Not built: a falling banner (an Oblivion campaign has no pieces on
+  the map), a hum on selection.
 - **No flat coast** (Damon, 2026-12-19: "3 coast lines in this map are long flat edges ... make this
   impossible and add extra tiles if needed to make it not look like a geometric shape"): a hard rule of the
   layer. A flat run is a row of shore tiles with open sea all along one side. Wherever one is longer than

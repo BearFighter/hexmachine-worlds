@@ -68,6 +68,30 @@ export const season = { value: new THREE.Vector4(0, 1, 0, 0) }
  */
 export const political = { value: 0 }
 
+/**
+ * The scene answering the players (docs/CRITIQUE-2.md, problem 4), shared by the land and the sea:
+ * focus = a place the light swells over while the rest dims (x, z, radius, strength 0..1), its tint, and
+ * sweep = a band of light crossing the illusion when the month turns (world x of the band, strength).
+ */
+export const stage = {
+  focus: { value: new THREE.Vector4(0, 0, 4, 0) },
+  tint: { value: new THREE.Vector3(1, 0.8, 0.5) },
+  sweep: { value: new THREE.Vector2(0, 0) },
+}
+/** GLSL: declare the stage uniforms, and light a colour by them at a world position. */
+export const STAGE_GLSL = /* glsl */ `
+uniform vec4 uFocus;
+uniform vec3 uFocusTint;
+uniform vec2 uSweep;
+vec3 hxStage(vec3 c, vec2 at) {
+  float inF = 1.0 - smoothstep(uFocus.z * 0.75, uFocus.z * 1.7, length(at - uFocus.xy));
+  c *= mix(1.0, mix(0.58, 1.16, inF), uFocus.w);
+  c += uFocusTint * inF * uFocus.w * 0.035;
+  float sw = exp(-pow((at.x - uSweep.x) / 2.2, 2.0)) * uSweep.y;
+  return c * (1.0 + sw * 0.9) + vec3(1.0, 0.82, 0.55) * sw * 0.06;
+}
+`
+
 export interface TerrainUniforms {
   uFamily: { value: number }
   uTime: { value: number }
@@ -96,9 +120,9 @@ export function createTerrainMaterial(family: number, waterMm: number): THREE.Me
     uSeason: season,
   }
   mat.userData.uniforms = uniforms
-  mat.customProgramCacheKey = () => 'hexton-terrain-v34'
+  mat.customProgramCacheKey = () => 'hexton-terrain-v35'
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms, { uClimate: climate, uPolitical: political })
+    Object.assign(shader.uniforms, uniforms, { uClimate: climate, uPolitical: political, uFocus: stage.focus, uFocusTint: stage.tint, uSweep: stage.sweep })
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
@@ -178,7 +202,7 @@ uniform vec4 uShoreBox;
 uniform float uShoreOn;
 uniform vec4 uClimate;
 uniform vec4 uSeason;
-uniform float uPolitical;
+uniform float uPolitical;${STAGE_GLSL}
 varying float vEdges;
 varying vec3 vRoof;
 varying vec3 vWeather;
@@ -525,7 +549,7 @@ float hx_edgeDist(vec2 p) {
     c = mix(c, vec3(1.0, 0.95, 0.85) * 1.5, band);
     totalEmissiveRadiance += vec3(1.0, 0.9, 0.7) * band * 0.6;
   }
-  diffuseColor.rgb = c;
+  diffuseColor.rgb = hxStage(c, vWorldPos.xz);
 }`,
       )
   }

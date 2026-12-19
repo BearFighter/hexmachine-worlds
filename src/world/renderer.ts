@@ -17,7 +17,7 @@ import { TILES } from './catalog'
 import { DIRECTIONS, fromWorld, key, toWorld } from './hexgrid'
 import { createTableMaterial, TABLE_RIM } from './tableMaterial'
 import { buildHall, disposeHall } from './hall'
-import { climate, createTerrainMaterial, FAMILY, MM, political, season } from './terrainMaterial'
+import { climate, createTerrainMaterial, FAMILY, MM, political, season, stage } from './terrainMaterial'
 import { flagTime, makeClothFlag } from './flags'
 import { WeatherLayer } from './weatherLayer'
 import { createWaterMaterial, hexSheet } from './waterMaterial'
@@ -351,6 +351,165 @@ void main() {
     this.userMoved = true
   }
 
+  /**
+   * Ease the camera to look at a point from `dist` away, keeping the side it looks from; `polar` sets how
+   * low it looks (otherwise the present angle is kept).
+   */
+  private easeTo(at: THREE.Vector3, dist: number, ms: number, polar?: number): void {
+    const off = this.camera.position.clone().sub(this.controls.target)
+    const sph = new THREE.Spherical().setFromVector3(off)
+    sph.radius = dist
+    if (polar !== undefined) sph.phi = polar
+    this.flyTo(at.clone(), at.clone().add(new THREE.Vector3().setFromSpherical(sph)), ms)
+  }
+
+  /** Where a realm lies: the middle of its land and how far it reaches. */
+  private realmOf(c: Campaign, playerId: string): { at: THREE.Vector3; radius: number } | null {
+    const land = c.hexes.filter((h) => h.owner === playerId).map((h) => toWorld(h))
+    if (!land.length) return null
+    const at = new THREE.Vector3()
+    for (const w of land) at.add(new THREE.Vector3(w.x, 0, w.z))
+    at.divideScalar(land.length)
+    let radius = 1
+    for (const w of land) radius = Math.max(radius, Math.hypot(w.x - at.x, w.z - at.z) + 1)
+    return { at, radius }
+  }
+
+  private lightOn(at: THREE.Vector3, radius: number, strength: number, rest: number, holdMs: number, tint: [number, number, number]): void {
+    stage.focus.value.x = at.x
+    stage.focus.value.y = at.z
+    stage.focus.value.z = radius
+    stage.tint.value.set(...tint)
+    this.focusGoal = strength
+    this.focusRest = rest
+    this.focusRelaxAt = performance.now() + holdMs
+  }
+
+  /**
+   * Every change of state gets a beat in the scene (docs/CRITIQUE-2.md, problem 4 and section c 3-7):
+   * the light and the camera go to the player whose turn begins, the camera eases to a chosen tile, drops
+   * low on a battle under storm-light, the victor's colour floods out from the tile when the result is
+   * recorded, and a band of light crosses the world when the month turns. Looks only.
+   */
+  private beats(was: WorldView | null, now: WorldView): void {
+    const c = now.campaign
+    const p = was?.campaign
+    if (!p || p.id !== c.id || this.lay || !this.framed) return
+    const hexAt = (id: string) => {
+      const h = c.hexes.find((x) => x.id === id)
+      if (!h) return null
+      const w = toWorld(h)
+      return new THREE.Vector3(w.x, 0, w.z)
+    }
+    const active = c.players[c.activePlayerIndex]
+    const toRealm = (move: boolean) => {
+      const realm = active && this.realmOf(c, active.id)
+      if (!realm) return
+      this.storm = false
+      this.lightOn(realm.at, realm.radius, 1, 0.3, 3200, [1, 0.8, 0.5])
+      if (move) this.easeTo(realm.at, Math.max(this.fitDistance * 0.62, realm.radius * 4), 1400)
+    }
+    const fight = c.pendingBattle?.hexId ?? null
+    const fought = p.pendingBattle?.hexId ?? null
+    if (fight && fight !== fought) {
+      // battle joined: down to the low view of the tile, under storm-light
+      const at = hexAt(fight)
+      if (at) {
+        this.storm = true
+        this.lightOn(at, 1.5, 1, 1, 1e12, [0.75, 0.85, 1.0])
+        this.easeTo(at, 9, 1500, Math.PI * 0.42)
+      }
+    } else if (!fight && fought) {
+      // the result: a held breath, the holder's colour floods out from the tile, then back up to the theatre
+      const at = hexAt(fought)
+      const holder = c.hexes.find((x) => x.id === fought)?.owner
+      const arms = c.players.find((x) => x.id === holder)?.heraldry
+      this.storm = false
+      if (at) {
+        const colour = new THREE.Color(arms ? arms.primary : '#e8c880').convertSRGBToLinear().multiplyScalar(2.2)
+        const mat = new THREE.MeshBasicMaterial({ color: colour, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })
+        const mesh = new THREE.Mesh(new THREE.RingGeometry(0.80, 0.90, 6).rotateX(-Math.PI / 2), mat)
+        mesh.position.set(at.x, 0.16, at.z)
+        mesh.renderOrder = 7
+        this.endFlood()
+        this.scene.add(mesh)
+        this.flood = { mesh, start: performance.now() + 500 }
+        this.lightOn(at, 1.5, 1, 1, 1e12, arms ? [colour.r, colour.g, colour.b] : [1, 0.8, 0.5])
+      }
+      this.later.push({
+        at: performance.now() + 2400,
+        run: () => {
+          this.showWholeMap()
+          toRealm(false)
+        },
+      })
+    } else if (!fight && (c.activePlayerIndex !== p.activePlayerIndex || c.round !== p.round)) {
+      toRealm(true)
+    } else if (!fight && now.selectedHexId && now.selectedHexId !== was?.selectedHexId) {
+      // a tile is chosen: the camera eases to it
+      // (after the moment a second press would make it an order: the tile must not slide from under it)
+      const id = now.selectedHexId
+      const at = hexAt(id)
+      if (at)
+        this.later.push({
+          at: performance.now() + 430,
+          run: () => {
+            if (this.view?.selectedHexId !== id || this.view.campaign.pendingBattle) return
+            const dist = this.camera.position.distanceTo(this.controls.target)
+            this.easeTo(at, Math.min(dist, this.fitDistance * 0.6), 800)
+          },
+        })
+    }
+    if (c.round !== p.round && this.frameBox) {
+      // the month turns: light crosses the whole illusion from one edge
+      this.sweep = { start: performance.now(), from: this.frameBox.min.x - 5, to: this.frameBox.max.x + 5 }
+    }
+  }
+
+  private endFlood(): void {
+    if (!this.flood) return
+    this.scene.remove(this.flood.mesh)
+    this.flood.mesh.geometry.dispose()
+    ;(this.flood.mesh.material as THREE.Material).dispose()
+    this.flood = null
+  }
+
+  /** Each frame: the beats' lights ease to their goals and the timed parts run. */
+  private tickBeats(dt: number, t: number): void {
+    const nowMs = performance.now()
+    if (this.later.length) {
+      const due = this.later.filter((x) => x.at <= nowMs)
+      this.later = this.later.filter((x) => x.at > nowMs)
+      for (const x of due) x.run()
+    }
+    if (nowMs > this.focusRelaxAt) this.focusGoal = this.focusRest
+    const f = stage.focus.value
+    f.w += (this.focusGoal - f.w) * (1 - Math.exp(-dt / 0.45))
+    if (this.storm) {
+      // storm-light over the field: cold, restless
+      const flick = 0.75 + 0.25 * Math.sin(t * 7.3) * Math.sin(t * 2.9 + 1.3)
+      stage.tint.value.set(0.75 * flick, 0.85 * flick, 1.0 * flick).multiplyScalar(1.6)
+    }
+    if (this.sweep) {
+      const u = (nowMs - this.sweep.start) / 2800
+      stage.sweep.value.set(THREE.MathUtils.lerp(this.sweep.from, this.sweep.to, u), Math.sin(Math.PI * THREE.MathUtils.clamp(u, 0, 1)))
+      if (u >= 1) {
+        stage.sweep.value.y = 0
+        this.sweep = null
+      }
+    }
+    if (this.flood) {
+      const u = (nowMs - this.flood.start) / 1700
+      if (u >= 1) this.endFlood()
+      else if (u >= 0) {
+        const e = 1 - (1 - u) * (1 - u)
+        this.flood.mesh.scale.setScalar(1 + e * 3.4)
+        ;(this.flood.mesh.material as THREE.MeshBasicMaterial).opacity = (1 - u) * 0.9
+        this.flood.mesh.visible = true
+      } else this.flood.mesh.visible = false
+    }
+  }
+
   /** Move the camera to a new target and position over `ms`; any touch of the map cancels it. */
   flyTo(target: THREE.Vector3, position: THREE.Vector3, ms = 900): void {
     this.fly = { start: performance.now(), ms, fromT: this.controls.target.clone(), toT: target, fromP: this.camera.position.clone(), toP: position }
@@ -398,6 +557,14 @@ void main() {
 
   /** The campaign whose shore field is baked (null: to be baked once the tiles stand). */
   private shoreFor: string | null = null
+  /** The scene's answers to the players (beats): what is waiting to happen, and the lights' goals. */
+  private later: { at: number; run: () => void }[] = []
+  private focusGoal = 0
+  private focusRest = 0
+  private focusRelaxAt = 0
+  private storm = false
+  private sweep: { start: number; from: number; to: number } | null = null
+  private flood: { mesh: THREE.Mesh; start: number } | null = null
   /** The hall round the table (hall.ts). */
   private hall: THREE.Group | null = null
   private shoreTex: THREE.DataTexture | null = null
@@ -652,6 +819,7 @@ void main() {
   }
 
   setView(view: WorldView): void {
+    this.beats(this.view, view)
     this.view = view
     const sig = `${view.campaign.id}|${view.campaign.hexes.map((h) => h.showTile + h.showRot).join('')}`
     if (sig !== this.builtFor) {
@@ -1494,6 +1662,7 @@ void main() {
     // the light follows the season's key
     const dt = Math.min(0.1, Math.max(0, t - this.lastT))
     this.lastT = t
+    this.tickBeats(dt, t)
     const k = 1 - Math.exp(-dt / 0.8)
     const now = this.lightNow
     const goal = this.lightGoal
@@ -1529,6 +1698,9 @@ void main() {
     cancelAnimationFrame(this.raf)
     window.removeEventListener('keydown', this.onKey)
     this.labelRenderer.domElement.remove()
+    this.endFlood()
+    stage.focus.value.w = 0
+    stage.sweep.value.y = 0
     this.ember.dispose()
     this.shaft.dispose()
     this.controls.dispose()

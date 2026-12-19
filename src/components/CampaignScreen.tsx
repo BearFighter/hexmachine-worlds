@@ -146,6 +146,14 @@ export default function CampaignScreen({ campaign, dispatch, display }: Props) {
     }
   }, [battleKey])
   useEffect(() => () => audio.setMusic('none'), [])
+  // a turn begins: one soft bell (the scene itself answers in renderer.ts, beats)
+  const turnBell = useRef(`${campaign.activePlayerIndex}|${campaign.round}`)
+  useEffect(() => {
+    const k = `${campaign.activePlayerIndex}|${campaign.round}`
+    if (k === turnBell.current) return
+    turnBell.current = k
+    if (!campaign.pendingBattle) audio.play('victoryBell', { volume: 0.22, rate: 1.5, delayMs: 200 })
+  }, [campaign.activePlayerIndex, campaign.round, campaign.pendingBattle])
   const latestStory = campaign.log[0]?.id ?? 0
   const printed = useRef(latestStory)
   useEffect(() => {

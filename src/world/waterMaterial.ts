@@ -4,6 +4,7 @@
  * translucent sheet per hex at the right level shows the water without flooding roads.
  */
 import * as THREE from 'three'
+import { stage, STAGE_GLSL } from './terrainMaterial'
 
 const NOISE = /* glsl */ `
 float w_hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -31,7 +32,7 @@ uniform vec4 uShoreBox;
 uniform float uShoreOn;
 // the map's centre and half-size: the illusion is brightest over the land and falls away to its edge
 uniform vec2 uCentre;
-uniform vec2 uHalf;
+uniform vec2 uHalf;${STAGE_GLSL}
 float hxShore(vec2 p) {
   vec2 uv = vec2((p.x - uShoreBox.x) * uShoreBox.z, (uShoreBox.y - p.y) * uShoreBox.w);
   if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return 4.0;
@@ -92,9 +93,9 @@ export function createWaterMaterial(): THREE.MeshStandardMaterial {
     uHalf: { value: new THREE.Vector2(20, 14) },
   }
   mat.userData.uniforms = uniforms
-  mat.customProgramCacheKey = () => 'hexton-water-v14'
+  mat.customProgramCacheKey = () => 'hexton-water-v15'
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms)
+    Object.assign(shader.uniforms, uniforms, { uFocus: stage.focus, uFocusTint: stage.tint, uSweep: stage.sweep })
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\nattribute vec2 aSea;\nvarying vec2 vSea;\nvarying vec3 vWP;\nvarying vec3 vRest;\n${WAVES}`)
       .replace(
@@ -197,6 +198,7 @@ vSea = aSea;
   hxFoam *= 1.0 - hxEdge * 0.8;
   hxDim = hxEdge;
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.700, 0.770, 0.790), hxFoam * 0.7);
+  diffuseColor.rgb = hxStage(diffuseColor.rgb, vRest.xz);
   diffuseColor.a = mix(diffuseColor.a, 1.0, hxFoam);
   // the sea thins to nothing where it meets the land, so it lies on the beach and is not cut off by it
   diffuseColor.a *= mix(1.0, smoothstep(0.01, 0.10, shore), vSea.x * uShoreOn * (1.0 - hxFoam));

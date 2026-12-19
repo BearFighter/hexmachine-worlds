@@ -1,0 +1,237 @@
+{
+  "version": 1,
+  "unit": "hex circumradius 1, pointy-top, Y-up",
+  "generatedAt": "2026-12-19T06:42:31.450Z",
+  "categories": {
+    "field": [
+      {
+        "name": "AA01",
+        "file": "field/AA01.bin",
+        "vertices": 1203,
+        "triangles": 3111,
+        "footprint": [
+          56.295,
+          65
+        ],
+        "height": 0.843
+      },
+      {
+        "name": "AA02",
+        "file": "field/AA02.bin",
+        "vertices": 1259,
+        "triangles": 3232,
+        "footprint": [
+          56.294,
+          65
+        ],
+        "height": 0.383
+      },
+      {
+        "name": "AA03",
+        "file": "field/AA03.bin",
+        "vertices": 1205,
+        "triangles": 3113,
+        "footprint": [
+          56.295,
+          65
+        ],
+        "height": 0.323
+      },
+      {
+        "name": "AA04",
+        "file": "field/AA04.bin",
+        "vertices": 1444,
+        "triangles": 3391,
+        "footprint": [
+          56.294,
+          65
+        ],
+        "height": 0.351
+      }
+    ],
+    "forest": [
+      {
+        "name": "AR16",
+        "file": "forest/AR16.bin",
+        "vertices": 1175,
+        "triangles": 3191,
+        "footprint": [
+          56.298,
+          65
+        ],
+        "height": 0.385
+      },
+      {
+        "name": "AR17",
+        "file": "forest/AR17.bin",
+        "vertices": 1401,
+        "triangles": 3285,
+        "footprint": [
+          56.295,
+          65
+        ],
+        "height": 0.38
+      },
+      {
+        "name": "AR18",
+        "file": "forest/AR18.bin",
+        "vertices": 1291,
+        "triangles": 3352,
+        "footprint": [
+          56.295,
+          65
+        ],
+        "height": 0.429
+      },
+      {
+        "name": "AR19",
+        "file": "forest/AR19.bin",
+        "vertices": 1176,
+        "triangles": 3096,
+        "footprint": [
+          56.295,
+          65
+        ],
+        "height": 0.396
+      },
+      {
+        "name": "AR20",
+        "file": "forest/AR20.bin",
+        "vertices": 1231,
+        "triangles": 3236,
+        "footprint": [
+          56.295,
+          65
+        ],
+        "height": 0.377
+      }
+    ],
+    "hillside": [
+      {
+        "name": "CH01",
+        "file": "hillside/CH01.bin",
+        "vertices": 1374,
+        "triangles": 3149,
+        "footprint": [
+          56.295,
+          65
+        ],
+        "height": 0.459
+      },
+      {
+        "name": "CM01",
+        "file": "hillside/CM01.bin",
+        "vertices": 1315,
+        "triangles": 3221,
+        "footprint": [
+          56.294,
+          65
+        ],
+        "height": 1.001
+      },
+      {
+        "name": "CP01",
+        "file": "hillside/CP01.bin",
+        "vertices": 1471,
+        "triangles": 3393,
+        "footprint": [
+          56.295,
+          65
+        ],
+        "height": 0.303
+      },
+      {
+        "name": "CP02",
+        "file": "hillside/CP02.bin",
+        "vertices": 1455,
+        "triangles": 3303,
+        "footprint": [
+          56.294,
+          65
+        ],
+        "height": 0.297
+      }
+    ],
+    "keep": [
+      {
+        "name": "AL07",
+        "file": "keep/AL07.bin",
+        "vertices": 1254,
+        "triangles": 3180,
+        "footprint": [
+          65,
+          67.966
+        ],
+        "height": 2.202
+      }
+    ],
+    "town": [
+      {
+        "name": "EM01",
+        "file": "town/EM01.bin",
+        "vertices": 1166,
+        "triangles": 3137,
+        "footprint": [
+          56.294,
+          65
+        ],
+        "height": 0.523
+      },
+      {
+        "name": "EM02",
+        "file": "town/EM02.bin",
+        "vertices": 1153,
+        "triangles": 3042,
+        "footprint": [
+          56.327,
+          65
+        ],
+        "height": 0.523
+      },
+      {
+        "name": "EM03",
+        "file": "town/EM03.bin",
+        "vertices": 1157,
+        "triangles": 3298,
+        "footprint": [
+          56.294,
+          65
+        ],
+        "height": 0.949
+      },
+      {
+        "name": "EM04",
+        "file": "town/EM04.bin",
+        "vertices": 1158,
+        "triangles": 3278,
+        "footprint": [
+          56.294,
+          65
+        ],
+        "height": 0.949
+      },
+      {
+        "name": "EM05",
+        "file": "town/EM05.bin",
+        "vertices": 1186,
+        "triangles": 3303,
+        "footprint": [
+          56.306,
+          64.998
+        ],
+        "height": 0.755
+      },
+      {
+        "name": "EM06",
+        "file": "town/EM06.bin",
+        "vertices": 1179,
+        "triangles": 3307,
+        "footprint": [
+          56.294,
+          65
+        ],
+        "height": 0.755
+      }
+    ]
+  }
+}

@@ -10,7 +10,8 @@ tiles, 4 mine tiles, 8 ocean feature tiles.
 
 ## P1. Legendary sites: Oblivion's scenarios on the map
 
-**Approved by Damon, 2026-12-19 ("Approve as written"). Built.**
+**Approved by Damon, 2026-12-19 ("Approve as written"). Built.** Damon, same day: with two players the battle follows Oblivion's branching scenario tree;
+with more, a random Oblivion scenario. Fewer sites than sets is fine when edges leave no room.
 
 Tiles: AL01 Portal, AL02 Great Tree, AL03 Villain's Lair, AL05 Wizard's Tower, AL06 Volcanic Fortress,
 AL07 Castle Gravenhof.

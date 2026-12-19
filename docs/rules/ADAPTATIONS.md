@@ -37,6 +37,13 @@ mapping of Hexton tiles onto the 1990 procedure, or a blank waiting for Damon's 
   revenue automatically" each round. The Winter is the turn of the seasons; its phases are not run.
 - **2026-12-19: Omen cards are not assumed.** "Let's not assume it's coming and aim for a system that adds
   the random events into the world without them." See question 3.
+- **2026-12-19: random events.** Mighty Empires' Winter Events (p40) as archetypes with Iron Kingdoms
+  flavour: "system rolls each round, applies when applicable, throws away unusable random events, percentage
+  each round for nothing to happen". Results that change "this year's revenue" apply to each round's revenue
+  until the next Winter.
+- **2026-12-19: legendary site battles.** "Branching narrative path for 2 players, more and it's random":
+  with two players the Oblivion scenario tree; with more, a random Oblivion scenario. Fewer legendary sites
+  than sets is fine when there is no room with matching edges.
 - **2026-12-19: Hexton extras.** Damon asked for Claude's ideas: "anything you think would be awesome for a
   narrative story campaign that has a pretty easy way in with mechanics that make sense". They are in
   PROPOSALS.md, unapproved until he rules on each.
@@ -101,11 +108,8 @@ of the four packs and 6 capital tiles) per three players, rounded up:
    per player, march one hex, +5/-10 points, reinforce 5 pts for 5, upkeep 1 per 25 points), which is **not
    from any of the books**. Which Mighty Empires phases should the app run, and how do Oblivion tiers and
    scenarios attach to Mighty Empires battles?
-2. **Random events without Omen cards.** Mighty Empires has a Winter Events table (p40: Dragonrage, peasant
-   revolt, rebellion, plague, raids, increased revenue, plentiful harvest, special tribute, famine, treachery)
-   and a Scouting Event Chart (p21). Damon: "Use ME's events as archetypes but use the lore of the iron
-   kingdoms as the flavour for it." Still open: when they are rolled, and how results that change "this
-   year's revenue" work now that revenue is paid every round.
+2. **Random events, details.** The chance each round that nothing happens; one roll per player or one for
+   the whole map; what Plague and Dragonrage do to the single interim army; and razing and Recovery (p46).
 3. **Iron Kingdoms lore on the map.** Decided: no fixed map (below). Still open: should realms,
    settlements or regions carry Iron Kingdoms names, and does a faction's homeland terrain matter?
 4. **Oblivion player count.** Oblivion is written for 2-4 players (Guardians against Corruptors, two per side

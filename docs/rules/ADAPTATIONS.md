@@ -25,9 +25,12 @@ mapping of Hexton tiles onto the 1990 procedure, or a blank waiting for Damon's 
 - **2026-12-19: 2 to 20 players, grand-scale campaigns.** "This is a multi use campaign framework for 2-20
   players for grand scale campaigns."
 - **2026-12-19: no fallback modes.** If the 3D map does not work, the app is broken; there is no 2D map.
-- **2026-12-19: snow in battle.** "Snow is rolled at the beginning of each round during maintenance phase
-  during the resolve triggers step. A D6 is rolled. On a 1-2, ranged attacks fire at -1 and LOS is 12", on
-  a 3-4 LOS is 24", on a 5-6 light snow, no effect."
+- **2026-12-19: weather in battle.** Blizzard: "Snow is rolled at the beginning of each round during
+  maintenance phase during the resolve triggers step. A D6 is rolled. On a 1-2, ranged attacks fire at -1
+  and LOS is 12", on a 3-4 LOS is 24", on a 5-6 light snow, no effect." (Given for snow; then "the snow rule
+  is blizzards. Snow is just aesthetic.") Rain: "a D6 roll, 1-3 LOS 24", 4-6 no effect." Thunderstorms: "D6
+  roll, 1: LOS 24" and each player selects a warjack of their own to suffer disruption for one round. 2-3:
+  LOS 24". 4-6 no effect." Weather affects battles only, and the weather simulation stays.
 
 ## Presentation only (no rules effect)
 
@@ -58,16 +61,15 @@ as the Autumn Equinox and then the winter, and the Spring Equinox opens the next
 run the twelve winter phases yet (see question 2). The campaign length setting still counts rounds, so
 "10 rounds" is one season of six months, a winter, and four months of the next.
 
-## Weather (Claude's simulation, numbers not approved)
+## Weather (Claude's simulation, kept by Damon)
 
 Damon asked (2026-12-19) for simulated weather systems, and for battles fought where it is snowing to get a
-battle effect. The simulation is mine and **its numbers are unapproved**: each campaign turn, weather fronts
+battle effect. The simulation is mine; Damon chose to keep it (2026-12-19): each campaign turn, weather fronts
 are drawn from the campaign seed and the turn (more in autumn, winter and spring, fewer in summer), drifting
 on a westerly wind; a hex under a front gets rain, or snow where its coarse temperature (latitude, highland,
 season) is below the snow line; the heaviest falls are thunderstorms and blizzards. The same turn always
 gives the same weather. Every battle records the weather on its hex and the battle dialog shows it.
-**What weather does to an MK4 battle is not decided** (`WEATHER_BATTLE_EFFECTS` in src/campaign/data.ts is
-blank); see question 7.
+What weather does to an MK4 battle is Damon's rule above (`WEATHER_BATTLE_EFFECTS` in src/campaign/data.ts).
 
 ## Map size follows the player count (from the rulebook)
 
@@ -99,7 +101,5 @@ of the four packs and 6 capital tiles) per three players, rounded up:
 5. **Oblivion player count.** Oblivion is written for 2-4 players (Guardians against Corruptors, two per side
    at four). How does it run with 5-20 players?
 6. **Hexton extras.** Should road tiles, mines, camps and legendary tiles appear, and under which rule?
-7. **Weather in battle.** Snow is decided (above). Do blizzards use the snow rule, and do rain and
-   thunderstorms do anything? Should the weather also touch the campaign (movement, scouting: Mighty Empires
-   has storms on the Scouting Event Chart, p21, and the Storm spell, p37)? And are the simulation's frequencies
-   (how often and where it snows) acceptable, or should they come from a table you choose?
+7. **Weather roll timing.** Are rain and thunderstorms rolled like the blizzard roll (each round, Maintenance
+   Phase, resolve triggers step), or once per battle?

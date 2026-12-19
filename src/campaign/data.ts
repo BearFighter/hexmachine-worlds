@@ -150,16 +150,18 @@ export function defaultHeraldry(i: number): import('./types').Heraldry {
 // ---- Weather in battle
 /**
  * What each kind of weather does to an MK4 battle fought in it. null = NOT YET DECIDED (Damon to rule):
- * the dialog then says no rule exists. Snow: Damon, 2026-12-19.
+ * the dialog then says no rule exists. All five ruled by Damon, 2026-12-19.
  */
 export const WEATHER_BATTLE_EFFECTS: Record<import('./types').WeatherKind, string | null> = {
-  clear: null,
-  rain: null,
-  storm: null,
-  snow:
-    'Snow: at the beginning of each round, during the Maintenance Phase, in the resolve triggers step, roll a D6. ' +
-    '1-2: ranged attacks fire at -1 and LOS is 12". 3-4: LOS is 24". 5-6: light snow, no effect.',
-  blizzard: null,
+  clear: 'No effect.',
+  rain: 'Rain: roll a D6. 1-3: LOS is 24". 4-6: no effect.',
+  storm:
+    'Thunderstorm: roll a D6. 1: LOS is 24" and each player selects a warjack of their own to suffer ' +
+    'Disruption for one round. 2-3: LOS is 24". 4-6: no effect.',
+  snow: 'Snow: no effect (scenery only).',
+  blizzard:
+    'Blizzard: at the beginning of each round, during the Maintenance Phase, in the resolve triggers step, ' +
+    'roll a D6. 1-2: ranged attacks fire at -1 and LOS is 12". 3-4: LOS is 24". 5-6: light snow, no effect.',
 }
 
 export const WEATHER_NAMES: Record<import('./types').WeatherKind, string> = {

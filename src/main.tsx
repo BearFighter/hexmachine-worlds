@@ -14,6 +14,10 @@ import '@fontsource/special-elite/400.css'
 import App from './App'
 import { installMaterials, SVG_DEFS } from './ui/materials'
 import './index.css'
+import { audio } from './audio'
+
+// Browsers only let sound start from a touch or a key press (docs/AUDIO.md).
+audio.attachUnlock()
 
 // Paper objects (the gazette, battle orders, the rules) are printed on the parchment texture in public/.
 document.documentElement.style.setProperty('--parchment', `url(${import.meta.env.BASE_URL}art/parchment.png)`)

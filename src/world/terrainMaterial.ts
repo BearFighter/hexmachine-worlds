@@ -89,7 +89,7 @@ export function createTerrainMaterial(family: number, waterMm: number): THREE.Me
     uSeason: season,
   }
   mat.userData.uniforms = uniforms
-  mat.customProgramCacheKey = () => 'hexton-terrain-v13'
+  mat.customProgramCacheKey = () => 'hexton-terrain-v14'
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms, { uClimate: climate, uPolitical: political })
     shader.vertexShader = shader.vertexShader
@@ -395,6 +395,8 @@ float hx_edgeDist(vec2 p) {
   // the cut sides of the tile slab: earth, like the edge of a diorama base
   float side = smoothstep(0.80, 0.86, edge) * (1.0 - smoothstep(0.25, 0.45, abs(n.y)));
   c = mix(c, vec3(0.200, 0.160, 0.120) * (0.8 + 0.3 * n2), side);
+  // the world is an illusion: where it is cut off, its edge is light
+  totalEmissiveRadiance += vec3(0.10, 0.36, 0.62) * side * (0.75 + 0.25 * sin(uTime * 1.3 + vWorldPos.x * 2.0 + vWorldPos.z * 1.7));
 
   // baked occlusion and convexity: dark crevices, drybrushed highlights
   c *= mix(0.42, 1.0, ao);

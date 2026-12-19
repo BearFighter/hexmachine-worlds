@@ -2024,3 +2024,13 @@ button.tape:hover {
   border-radius: 2px;
   text-shadow: 0 0 6px rgba(126, 200, 235, 0.7);
 }
+
+.desk-row {
+  display: contents;
+}
+
+.desk-mute {
+  min-width: 76px;
+  padding: 5px 10px;
+  font-size: 11px;
+}

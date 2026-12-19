@@ -18,6 +18,9 @@ import { HeraldryEditor, Shield } from './Heraldry'
 import { Furnace, Realms, RoundTrack, SeasonDial, Switch, Ticker } from './Rail'
 import type { FurnaceMood } from './Rail'
 import { loadTablePrefs, saveTablePrefs } from '../ui/prefs'
+import { audio, THUNDER } from '../audio'
+import type { AmbienceWeather } from '../audio'
+import SoundDesk from './SoundDesk'
 
 interface Props {
   campaign: Campaign
@@ -45,6 +48,44 @@ export default function CampaignScreen({ campaign, dispatch }: Props) {
   }, [battleKey])
 
   useEffect(() => saveTablePrefs(prefs), [prefs])
+
+  // ---- sound: the season and the weather over the world, music for the map or the battle, and the
+  // table's own noises. Presentation only; every level is on the sound desk in the menu.
+  const stepKey = `${campaign.id}|${campaign.round}|${campaign.winter ?? ''}`
+  useEffect(() => {
+    const cal = calendarOf(campaign)
+    const season = campaign.winter === 'autumn' ? 'autumn' : campaign.winter ? 'winter' : cal.season === 'spring' ? 'spring' : 'summer'
+    // the weather the table sounds like: the worst kind lying over at least an eighth of the land
+    const counts: Record<string, number> = {}
+    for (const w of weatherMap(campaign).values()) counts[w.kind] = (counts[w.kind] ?? 0) + 1
+    const land = campaign.hexes.length + campaign.sea.length || 1
+    const order: AmbienceWeather[] = ['blizzard', 'storm', 'snow', 'rain']
+    const weather = order.find((k) => (counts[k] ?? 0) / land >= 0.125) ?? 'clear'
+    const works = campaign.hexes.filter((h) => h.owner && !h.razed && (h.settlement === 'city' || h.settlement === 'capital')).length
+    audio.setAmbience({ season, weather, industry: Math.min(1, works / 8) })
+  }, [stepKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    audio.setMusic(battleKey ? 'battle' : 'map')
+    if (battleKey) audio.play('battleHorn')
+    return () => {
+      if (battleKey) audio.play('victoryBell', { delayMs: 150 })
+    }
+  }, [battleKey])
+  useEffect(() => () => audio.setMusic('none'), [])
+  const latestStory = campaign.log.length ? campaign.log[campaign.log.length - 1].id : 0
+  const printed = useRef(latestStory)
+  useEffect(() => {
+    if (latestStory === printed.current) return
+    printed.current = latestStory
+    audio.play('tickerTick')
+    audio.play('tickerCarriage', { delayMs: 420, volume: 0.7 })
+  }, [latestStory])
+  useEffect(() => {
+    audio.play(gazetteOpen ? 'paperPull' : 'paperRustle', { volume: 0.8 })
+  }, [gazetteOpen])
+  useEffect(() => {
+    if (menuOpen) audio.play('uiTick')
+  }, [menuOpen])
   useEffect(() => setHoldArmed(false), [campaign.turnIndex, selectedHexId, campaign.pendingBattle])
 
   const calendar = calendarOf(campaign)
@@ -71,9 +112,11 @@ export default function CampaignScreen({ campaign, dispatch }: Props) {
   const phase = choosingCapitals ? 'capital' : campaign.winter ? 'winter' : campaign.pendingBattle ? 'battle' : !activeArmy?.movedThisTurn ? 'march' : 'end'
 
   function march(hexId: string) {
+    audio.play('tileClack')
     dispatch({ type: 'MOVE', hexId })
   }
   function found(hexId: string) {
+    audio.play('ironThud')
     dispatch({ type: 'CHOOSE_CAPITAL', hexId })
     setSelectedHexId(null)
   }
@@ -164,7 +207,12 @@ export default function CampaignScreen({ campaign, dispatch }: Props) {
           else if (choosingCapitals && capitalSites.has(id)) found(id)
         }}
         options={{ clouds: prefs.clouds, labels: prefs.labels }}
-        onWorld={(w) => (worldRef.current = w)}
+        onWorld={(w) => {
+          worldRef.current = w
+          if (w)
+            w.onLightning = () =>
+              audio.play(THUNDER[Math.floor(Math.random() * THUNDER.length)], { delayMs: 250 + Math.random() * 1400, volume: 0.55 + Math.random() * 0.3 })
+        }}
       />
       <div className="table-lip" />
 
@@ -217,10 +265,19 @@ export default function CampaignScreen({ campaign, dispatch }: Props) {
             onSetup={() => setSetupOpen((o) => !o)}
           />
           <div className="switches">
-            <Switch label="Names" on={prefs.labels} onChange={(labels) => setPrefs({ ...prefs, labels })} />
-            <Switch label="Clouds" on={prefs.clouds} onChange={(clouds) => setPrefs({ ...prefs, clouds })} />
+            <Switch label="Names" on={prefs.labels} onChange={(labels) => (audio.play('toggleClick'), setPrefs({ ...prefs, labels }))} />
+            <Switch label="Clouds" on={prefs.clouds} onChange={(clouds) => (audio.play('toggleClick'), setPrefs({ ...prefs, clouds }))} />
           </div>
-          <Furnace lines={lines} caption={caption} mood={mood} onPress={press} />
+          <Furnace
+            lines={lines}
+            caption={caption}
+            mood={mood}
+            onPress={() => {
+              audio.play(mood === 'dark' ? 'uiTick' : 'leverClunk')
+              if (mood !== 'dark') audio.play('furnaceWhoosh', { delayMs: 90, volume: 0.6 })
+              press()
+            }}
+          />
         </div>
       </div>
 
@@ -250,6 +307,7 @@ export default function CampaignScreen({ campaign, dispatch }: Props) {
             setShowHelp(true)
           }}
           onNewCampaign={() => dispatch({ type: 'RESET' })}
+          sound={<SoundDesk />}
         />
       )}
       {showHelp && (

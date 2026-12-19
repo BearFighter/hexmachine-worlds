@@ -14,7 +14,7 @@ import { calendarOf, frontsAt, seasonalAnomaly, seasonWeights, weatherMap } from
 import { asset } from '../campaign/assets'
 import { TILES } from './catalog'
 import { DIRECTIONS, fromWorld, key, toWorld } from './hexgrid'
-import { createChartMaterial } from './chartMaterial'
+import { createTableMaterial } from './tableMaterial'
 import { climate, createTerrainMaterial, FAMILY, MM, political, season } from './terrainMaterial'
 import { flagTime, makeClothFlag } from './flags'
 import { WeatherLayer } from './weatherLayer'
@@ -72,6 +72,9 @@ function waterMm(code: string): number {
   return t && (t.pack === 'sea' || t.pack === 'coastal' || t.special === 'riverEnd') ? SEA_WATER_MM : RIVER_WATER_MM
 }
 
+/** How far the illusion of the world floats above the table (tile radii). */
+const TABLE_DROP = 0.9
+
 /** Tiles nearer the camera than this (in tile radii) are drawn with their full-detail mesh. */
 const HI_RANGE = 6
 
@@ -111,7 +114,33 @@ export class WorldRenderer {
   private readonly sun = new THREE.DirectionalLight(0xffe2b8, 2.4)
   private readonly hemi = new THREE.HemisphereLight(0xc9b58f, 0x2a2018, 0.3)
   private readonly weatherLayer = new WeatherLayer()
-  private readonly chart = createChartMaterial()
+  private readonly chart = createTableMaterial()
+  /** The light under the illusion: it shows as a bright rim round the edge of the world. */
+  private readonly underglow = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.3, 0.95, 1.7), transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })
+  private motes: THREE.Points | null = null
+  private readonly moteMat = new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 }, uScale: { value: 800 } },
+    vertexShader: `uniform float uTime; uniform float uScale; attribute float aSeed; varying float vA;
+void main() {
+  float k = fract(aSeed * 7.31 + uTime * (0.025 + 0.03 * aSeed));
+  vec3 p = position;
+  p.y = mix(${(-TABLE_DROP).toFixed(2)}, 0.9, k);
+  p.x += sin(uTime * 0.4 + aSeed * 40.0) * 0.12;
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  gl_Position = projectionMatrix * mv;
+  gl_PointSize = min((0.018 + 0.02 * aSeed) * uScale / -mv.z, 6.0);
+  vA = smoothstep(0.0, 0.15, k) * (1.0 - smoothstep(0.6, 1.0, k));
+}`,
+    fragmentShader: `varying float vA;
+void main() {
+  float a = (1.0 - smoothstep(0.1, 0.5, length(gl_PointCoord - 0.5))) * vA;
+  if (a < 0.02) discard;
+  gl_FragColor = vec4(vec3(0.3, 0.8, 1.3) * a, a);
+}`,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  })
   private readonly composer: EffectComposer
   private readonly labelRenderer = new CSS2DRenderer()
   private readonly labels = new THREE.Group()
@@ -141,6 +170,9 @@ export class WorldRenderer {
   private frameBox: THREE.Box3 | null = null
   private userMoved = false
   onReady: (() => void) | null = null
+  /** Lightning has just struck somewhere on the map. */
+  onLightning: (() => void) | null = null
+  private wasFlash = false
 
   constructor(private readonly container: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
@@ -219,8 +251,8 @@ void main() {
     shell.geometry.dispose()
     ;(shell.material as THREE.Material).dispose()
 
-    // warm smoke, so distance falls into haze (density is set to the size of the map in fitCamera)
-    this.scene.fog = new THREE.FogExp2(0x2a231c, 0.006)
+    // the dark of the room, so distance falls away (density is set to the size of the map in fitCamera)
+    this.scene.fog = new THREE.FogExp2(0x10151b, 0.006)
     this.scene.add(this.hemi)
     this.sun.castShadow = true
     this.sun.shadow.mapSize.set(4096, 4096)
@@ -229,9 +261,10 @@ void main() {
     this.scene.add(this.sun, this.sun.target)
     this.placeSun()
 
-    // The table the map lies on, and the chart pinned to it (chartMaterial.ts).
+    // The war table, and the working on it that conjures the world (tableMaterial.ts). The world is an
+    // illusion standing in the air above it, so it throws light on the table, not a shadow.
     const table = new THREE.Mesh(new THREE.PlaneGeometry(900, 900).rotateX(-Math.PI / 2), this.chart)
-    table.position.y = -0.002
+    table.position.y = -TABLE_DROP
     this.scene.add(table)
   }
 
@@ -460,6 +493,31 @@ void main() {
     water.userData.water = true
     water.receiveShadow = true
     this.terrain.add(water)
+    // the light under the illusion, a little wider than the tiles so it rims the edge of the world
+    const all = [...c.hexes, ...c.sea].map((h) => ({ ...toWorld(h), y: -0.03 }))
+    const glow = new THREE.Mesh(hexSheet(all, 1.07), this.underglow)
+    glow.userData.water = true
+    this.terrain.add(glow)
+    // motes of light rising from the table through the illusion
+    if (this.motes) {
+      this.scene.remove(this.motes)
+      this.motes.geometry.dispose()
+    }
+    const box = this.bounds(c)
+    const n = 700
+    const pos = new Float32Array(n * 3)
+    const seed = new Float32Array(n)
+    for (let i = 0; i < n; i++) {
+      pos[i * 3] = THREE.MathUtils.lerp(box.min.x - 2, box.max.x + 2, rnd(1000 + i * 3))
+      pos[i * 3 + 2] = THREE.MathUtils.lerp(box.min.z - 2, box.max.z + 2, rnd(2000 + i * 7))
+      seed[i] = rnd(3000 + i * 11)
+    }
+    const mg = new THREE.BufferGeometry()
+    mg.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+    mg.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1))
+    this.motes = new THREE.Points(mg, this.moteMat)
+    this.motes.frustumCulled = false
+    this.scene.add(this.motes)
 
     this.fitShadow(c)
     if (!this.framed) this.frame(c)
@@ -586,10 +644,9 @@ void main() {
     cam.updateProjectionMatrix()
     this.mapCentre.copy(centre).setY(0)
     this.placeSun()
-    // the chart is cut to the map, and the lamp hangs over its middle
+    // the working on the table is drawn about the map
     this.chart.uniforms.uCentre.value.set(centre.x, centre.z)
-    this.chart.uniforms.uHalf.value.set(size.x * 0.5 + 2.2, size.z * 0.5 + 2.2)
-    this.chart.uniforms.uLamp.value = Math.max(size.x, size.z) * 0.95
+    this.chart.uniforms.uHalf.value.set(size.x * 0.5, size.z * 0.5)
   }
 
   private frame(c: Campaign): void {
@@ -621,7 +678,7 @@ void main() {
       this.camera.updateMatrixWorld()
       return corners.every((p) => {
         const v = p.clone().project(this.camera)
-        return Math.abs(v.x) <= 0.94 && Math.abs(v.y) <= 0.94 && v.z < 1
+        return Math.abs(v.x) <= 0.88 && Math.abs(v.y) <= 0.86 && v.z < 1
       })
     }
     let lo = 1
@@ -950,6 +1007,9 @@ void main() {
     const t = this.clock.getElapsedTime()
     for (const m of this.materials.values()) m.userData.uniforms.uTime.value = t
     this.water.userData.uniforms.uTime.value = t
+    this.chart.uniforms.uTime.value = t
+    this.moteMat.uniforms.uTime.value = t
+    this.moteMat.uniforms.uScale.value = this.renderer.domElement.height
     flagTime.value = t
     if (this.fly) {
       const f = this.fly
@@ -973,6 +1033,8 @@ void main() {
     }
     this.ember.opacity = 0.55 + 0.35 * Math.sin(t * 3.0)
     const flash = this.weatherLayer.tick(t, this.camera, this.renderer.domElement.height, this.controls.target)
+    if (flash > 0 && !this.wasFlash) this.onLightning?.()
+    this.wasFlash = flash > 0
     // the light follows the season's key
     const dt = Math.min(0.1, Math.max(0, t - this.lastT))
     this.lastT = t
@@ -1018,6 +1080,9 @@ void main() {
     for (const m of this.materials.values()) m.dispose()
     this.water.dispose()
     this.chart.dispose()
+    this.underglow.dispose()
+    this.moteMat.dispose()
+    this.motes?.geometry.dispose()
     this.composer.dispose()
     this.weatherLayer.dispose()
     this.renderer.dispose()

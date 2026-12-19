@@ -1,0 +1,87 @@
+Sound files in this folder. Every file here was converted to MP3 (44.1 kHz stereo) with
+ffmpeg from the source named beside it; most were trimmed, faded and level-adjusted, and the
+ambience files were cross-faded into loops. Recipes: docs/AUDIO.md.
+
+==============================================================================
+1. Sound effects and ambience: Sonniss "The #GameAudioGDC Bundle Part 9"
+==============================================================================
+https://sonniss.com  -  Licence: "The Sonniss #GameAudioGDC Bundle Licensing Agreement"
+(royalty-free; file "License - GDC Game Audio.pdf" in the bundle). Relevant clauses:
+
+  GRANT OF LICENSE: "the Licensor grants the Licensee, a worldwide, non-exclusive,
+  royalty-free license to use all or any of the sound effects"
+  RIGHTS GRANTED b) "Licensee may use and modify the licensed sound effects for personal
+  and commercial projects without attribution to the original creator."
+  RIGHTS GRANTED d) "Licensee may use the licensed sound effects for the purposes of
+  synchronization with audio and visual projects the Licensee is involved with, which
+  includes but is not limited to: games, films, television & interactive projects."
+  RESTRICTIONS b) "Licensee may not sell any of the sound effects as they come. (Although
+  the sound effects may be sold as incorporated into the licensee project)."
+  NO AI TRAINING OR USAGE: "the Licensee is expressly prohibited from using any sound
+  effects licensed under this Agreement for the purpose of training artificial
+  intelligence technologies."
+
+All rights in the recordings remain with their copyright holders (the authors below).
+These files are part of HexMachine and are not offered for separate download or reuse.
+
+file | author - pack | original file
+
+ambience/meadow.mp3 | Just Sound Effects - Highlands of Norway | AMBSwmp_Meadow Pipits calling many Insects humming Wind blowing through Grass_JSE_HoN_Stereo.wav
+ambience/autumn-wind.mp3 | Epic Stock Media - Public Spaces - Storms Lakes Parks and Rural Nature Exteriors | AMBPark_Berlin City Humboldthain Park Strong Wind On Trees Foliage Traffic Wash 03_ESM_CPS.wav
+ambience/winter-wind.mp3 | InMotionAudio - Chimney Wind | WINDInt_ChimneyWind05_InMotionAudio_ChimneyWind.wav
+ambience/blizzard.mp3 | 344 Audio - Extreme Winds Vol. 1 | WINDDsgn_EXT, Eye Of The Storm_344 Audio_Extreme Winds Vol 1.wav
+ambience/rain.mp3 | InMotionAudio - Back Garden Storm | STORM_StormAmbience13_InMotionAudio_BackGardenStorm.wav
+ambience/storm.mp3 | InMotionAudio - Back Garden Storm | STORM_StormAmbience11_InMotionAudio_BackGardenStorm.wav
+ambience/foundry.mp3 | Epic Stock Media - Strange Game Ambient Loops 3 | AMBRoom_Factory Loop Heavy Machinery Tonal Roomtone Dark Wind Vent_ESM_SGA3.wav
+
+effects/thunder-crash.mp3 | Epic Stock Media - Public Spaces - Storms Lakes Parks and Rural Nature Exteriors | STORM_Texas Rain Thunder Initial Crash Boom Storm 01 Clap Lightning_ESM_CPS.wav
+effects/thunder-roll.mp3 | Jake Fielding - Interior Wind Rain and Storms | THUN_Interior Thunder Rumble_JF_INT Storm_01.wav
+effects/thunder-distant.mp3 | InMotionAudio - Back Garden Storm | STORM_StormAmbience13_InMotionAudio_BackGardenStorm.wav
+effects/tile-clack.mp3 | Epic Stock Media - Board Game - Sound Set Kit for Tabletop and Digital Games | GAMEBoard_Game Play Piece Action Organic Connect Dots Fall Bounce 04_ESM_BG.wav
+effects/pieces-scatter.mp3 | Epic Stock Media - Board Game - Sound Set Kit for Tabletop and Digital Games | GAMEBoard_Event Board Reset Organic Multiple Pieces Wood Small 02_ESM_BG.wav
+effects/toggle-click.mp3 | Epic Stock Media - Board Game - Sound Set Kit for Tabletop and Digital Games | UIClick_UI Button Analog Vintage Double Click Neutral Dry Press 11_ESM_BG.wav
+effects/cloth-snap.mp3 | Epic Stock Media - Fantasy Game 2 - Sound Kit for Enchanted Realms | CLOTHFlp_Action Inventory Open Flip Cloth Canvas Bag Slide Light 02_ESM_FG2.wav
+effects/battle-horn.mp3 | Jake Fielding - Cinematic Horn Braams | DSGNBram____Cinematic Horn Braam, Epic, Cinematic, Dark, Instrument, Huge-67.wav
+effects/victory-bell.mp3 | Ivo Vicic - Church Bells | 04 Church Bells, Near Distance, In Church Tower-3 Different Bell 02.wav
+effects/ticker-tick.mp3 | 344 Audio - Antique Typewriter | COMType_Typewriter Space Key, Typewriter 05_344 Audio_Antiques - Typewriter.wav
+effects/ticker-carriage.mp3 | 344 Audio - Antique Typewriter | COMType_Typewriter Carriage Movement, Typewriter_344 Audio_Antiques - Typewriter_01.wav
+effects/paper-pull.mp3 | 344 Audio - Antique Typewriter | COMType_Typewriter Paper Movements, Typewriter 04_344 Audio_Antiques - Typewriter.wav
+effects/paper-rustle.mp3 | Cinematic Sound Design - Paper Foley | A4 Printing Paper Rattle Page Turn Tail.wav
+effects/page-turn.mp3 | Cinematic Sound Design - Paper Foley | Encyclopedia Glossy Page Turn Muted.wav
+effects/lever-clunk.mp3 | Epic Stock Media - HD Lock And Mechanism Sound Design Kit | MECHLtch_Click Deep Mechanism Latch Button Nearfield Thunk 02_ESM_HDLM.wav
+effects/ui-tick.mp3 | Epic Stock Media - HD Lock And Mechanism Sound Design Kit | MACHMech_Mechanism Counting Machine Interact Loose Container Short 01_ESM_HDLM.wav
+effects/iron-thud.mp3 | The Noisery - Moaning Metal | DSGNImpt_Metal Hit Thud Thump Low Ring Geofon 1_The Noisery_Moaning Metal.wav
+effects/furnace-whoosh.mp3 | Epic Stock Media - Elemental Mutation Whooshes and Impacts | FIREWhsh_Whoosh Fire Deep Growl Monster Saturated Crisp 03_ESM_EMWI.wav
+
+==============================================================================
+2. Music: INeedMusic.Co
+==============================================================================
+https://ineedmusic.co  -  Licence: https://ineedmusic.co/policies/terms-of-service
+(read 2026-12-19). "All music included in our collection is owned and copyrighted by
+INeedMusic.Co." Relevant clauses:
+
+  License Terms: "you're granted a non-exclusive, everlasting license to utilize the music
+  tracks for both personal and commercial media projects. No restrictions on usage
+  frequency apply, and attribution is not required."
+  Permitted Use Cases: "Integration within video games across any platform to enhance the
+  gaming experience."
+  Prohibited Use Cases: "Selling as standalone media, whether individually or in
+  collections." / "Distribution as individual tracks or inclusion in music albums on
+  revenue-generating platforms such as Spotify, Amazon Music, Apple Music, SoundCloud,
+  YouTube, and similar services." / "Distributing in any such way that causes false
+  copyright claims for other license holders."
+  "we explicitly forbid the use of our music for training AI systems or algorithms."
+  "This license is non-transferrable and non-resalable."
+
+These tracks are part of HexMachine's soundtrack and are not offered for separate download
+or reuse.
+
+file | pack | original file
+
+music/map-medieval-kingdom.mp3 | Medieval Music | No Loop/Medieval Kingdom.wav
+music/map-medieval-dublin.mp3 | Medieval Music | No Loop/Medieval Dublin.wav
+music/map-medieval-justice.mp3 | Medieval Music | No Loop/Medieval Justice.wav
+music/battle-epic-brave.mp3 | Epic Music | No Loop/Epic - Brave.wav
+music/battle-epic-coalition.mp3 | Epic Music | No Loop/Epic - Coalition.wav
+music/battle-metal-tempest-of-the-gods.mp3 | Symphonic Metal Music | No Loop/SymphonicMetal - Tempest of the Gods.wav
+music/battle-metal-celestial-forge.mp3 | Symphonic Metal Music | No Loop/SymphonicMetal - Celestial Forge.wav

@@ -32,7 +32,7 @@ export default function HowToPlay({ onClose }: Props) {
           <section className="battle-section">
             <h3>Founding the realms</h3>
             <ol className="how-list">
-              <li>Players roll a dice; the highest chooses a gold-ringed capital tile first.</li>
+              <li>Capitals are set evenly round the map and one is assigned to each player.</li>
               <li>
                 Your realm is the capital plus the tiles around it. The app rolls 2D6 on the Tile
                 Type chart for each: barren land, a village, a fortress or a city.

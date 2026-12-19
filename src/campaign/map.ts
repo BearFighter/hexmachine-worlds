@@ -33,8 +33,28 @@ export function setsForPlayers(players: number): number {
   return Math.max(1, Math.ceil(players / 3))
 }
 
-export function generateMap(seed: number, sets = 1): GeneratedMap {
-  const laid = layMap(seed, { ...DEFAULT_MAPGEN, packCopies: sets, capitalTiles: DEFAULT_MAPGEN.capitalTiles * sets })
+/**
+ * OPEN, waiting for Damon (2026-12-19: the map should be smaller than it is, "I'll say"): land hexes per
+ * player. Until he gives the number, the map keeps the size the packs gave before, about 59 hexes a set.
+ */
+export const LAND_HEXES_PER_PLAYER: number | null = null
+const LAND_HEXES_PER_SET = 59
+
+/**
+ * `players` given: the contained map with evenly spaced capitals, one per player (Damon, 2026-12-19).
+ * Without it: the plain Mighty Empires laying with 6 capital tiles a set.
+ */
+export function generateMap(seed: number, sets = 1, players?: number): GeneratedMap {
+  const laid = players
+    ? layMap(seed, {
+        ...DEFAULT_MAPGEN,
+        // a spare copy of the packs, so the area can be filled when tiles are put back unplaced
+        packCopies: sets + 1,
+        capitalTiles: players,
+        area: LAND_HEXES_PER_PLAYER ? LAND_HEXES_PER_PLAYER * players : LAND_HEXES_PER_SET * sets,
+        evenCapitals: true,
+      })
+    : layMap(seed, { ...DEFAULT_MAPGEN, packCopies: sets, capitalTiles: DEFAULT_MAPGEN.capitalTiles * sets })
   const sites = new Set(laid.capitalSites)
   const hexes: Hex[] = laid.land.map((t) => {
     const def = TILES[t.tile]

@@ -122,11 +122,11 @@ export function createCampaign(config: SetupConfig): Campaign {
   const count = config.players.length
   const sets = setsForPlayers(count)
   let seed = config.seed ?? Math.floor(Math.random() * 0x7fffffff)
-  let { hexes, sea } = generateMap(seed, sets)
+  let { hexes, sea } = generateMap(seed, sets, count)
   // Every player needs a capital tile (p12 rule 14); with too few, lay the map again.
   for (let tries = 0; hexes.filter((h) => h.capitalSite).length < count && tries < 20; tries++) {
     seed = (seed + 1) % 0x7fffffff
-    ;({ hexes, sea } = generateMap(seed, sets))
+    ;({ hexes, sea } = generateMap(seed, sets, count))
   }
   const players: Player[] = config.players.map((p, i) => ({
     id: `p${i + 1}`,
@@ -165,29 +165,20 @@ export function createCampaign(config: SetupConfig): Campaign {
   addLog(
     campaign,
     'system',
-    `The map is laid from ${sets} Mighty Empires set${sets > 1 ? 's' : ''} for ${count} players: ${land} tiles from the highland, lowland, river valley and coastal packs, with ${hexes.filter((h) => h.capitalSite).length} capital tiles.`,
+    `The map is laid for ${count} players: ${land} tiles from the highland, lowland, river valley and coastal packs, with ${hexes.filter((h) => h.capitalSite).length} capital tiles set evenly round it.`,
   )
-  // p13 rule 4: each player rolls a dice; the highest chooses a capital tile first, and so on.
-  const order: number[] = []
-  let remaining = players.map((_, i) => i)
-  const lines: string[] = []
-  while (remaining.length) {
-    let group = remaining
-    while (group.length > 1) {
-      const rolls = group.map(() => d6())
-      lines.push(group.map((idx, k) => `${players[idx].name} ${rolls[k]}`).join(', '))
-      const best = Math.max(...rolls)
-      const top = group.filter((_, k) => rolls[k] === best)
-      if (top.length > 1) lines.push('tie, reroll')
-      group = top.length > 1 ? top : [group[rolls.indexOf(best)]]
-    }
-    order.push(group[0])
-    remaining = remaining.filter((i) => i !== group[0])
-  }
-  campaign.capitalOrder = order
-  campaign.activePlayerIndex = order[0]
-  addLog(campaign, 'system', `Roll for capitals: ${lines.join('; ')}. ${players[order[0]].name} chooses first.`)
-  return campaign
+  // Damon, 2026-12-19: capitals are evenly spaced and assigned, not chosen, so everyone starts on an
+  // equal footing (this replaces p13 rule 4, the dice roll for first choice). Who gets which site is
+  // drawn at random.
+  const sites = hexes.filter((h) => h.capitalSite).map((h) => h.id)
+  const first = Math.floor(Math.random() * sites.length)
+  campaign.capitalOrder = players.map((_, i) => i)
+  campaign.activePlayerIndex = 0
+  addLog(campaign, 'system', 'Capitals are assigned evenly round the map.')
+  let founded = campaign
+  for (let i = 0; i < count && founded.phase === 'capitals'; i++)
+    founded = chooseCapital(founded, sites[(first + i) % sites.length])
+  return founded
 }
 
 /** p13: found a capital on a capital tile, then roll the Tile Type chart for the realm around it. */

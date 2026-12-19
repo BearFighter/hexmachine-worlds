@@ -12,10 +12,8 @@ let c = campaignReducer(null, {
   type: 'START',
   config: { players: [0, 1].map((i) => ({ name: `P${i + 1}`, faction: 'Cygnar', heraldry: defaultHeraldry(i) })), rounds: 14, unusedCapitals: 'unexplored', seed: 42 },
 }) as Campaign
-for (let i = 0; i < 2; i++) {
-  const site = c.hexes.find((h) => h.capitalSite)!
-  c = campaignReducer(c, { type: 'CHOOSE_CAPITAL', hexId: site.id })!
-}
+// capitals are assigned when the campaign starts (Damon, 2026-12-19)
+if (c.phase !== 'play') throw new Error('capitals were not assigned at the start')
 if (c.phase !== 'play') fail('capitals not chosen')
 const seen: string[] = []
 for (let turn = 0; turn < 40 && c.round <= 8; turn++) {
@@ -76,7 +74,6 @@ console.log('ok: heraldry update')
     type: 'START',
     config: { players: [0, 1].map((i) => ({ name: `P${i + 1}`, faction: 'Cygnar', heraldry: defaultHeraldry(i) })), rounds: 14, unusedCapitals: 'unexplored', seed: 7 },
   }) as Campaign
-  for (let i = 0; i < 2; i++) d = campaignReducer(d, { type: 'CHOOSE_CAPITAL', hexId: d.hexes.find((h) => h.capitalSite)!.id })!
   const chest = () => d.players.map((p) => p.warChest).join('/')
   const start = chest()
   d = campaignReducer(campaignReducer(d, { type: 'END_TURN' })!, { type: 'END_TURN' })!

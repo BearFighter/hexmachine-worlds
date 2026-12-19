@@ -45,7 +45,6 @@ export default function SetupScreen({ onStart }: Props) {
   const [rounds, setRounds] = useState(10)
   const [seed, setSeed] = useState('')
   const [editing, setEditing] = useState<number | null>(null)
-  const [unusedCapitals, setUnusedCapitals] = useState<'unexplored' | 'independent'>('unexplored')
 
   function setCount(n: number) {
     setPlayers((rows) => {
@@ -63,7 +62,8 @@ export default function SetupScreen({ onStart }: Props) {
     onStart({
       players: players.map((p, i) => ({ name: p.name || `Player ${i + 1}`, faction: p.faction, heraldry: p.heraldry })),
       rounds,
-      unusedCapitals,
+      // every capital tile is assigned to a player now, so none is left over
+      unusedCapitals: 'unexplored',
       seed: parsedSeed !== undefined && Number.isFinite(parsedSeed) ? parsedSeed : undefined,
     })
   }
@@ -158,16 +158,6 @@ export default function SetupScreen({ onStart }: Props) {
               placeholder="Random"
               inputMode="numeric"
             />
-          </label>
-          <label className="field">
-            <span>Unused capital tiles</span>
-            <select
-              value={unusedCapitals}
-              onChange={(e) => setUnusedCapitals(e.target.value as 'unexplored' | 'independent')}
-            >
-              <option value="unexplored">Left unexplored</option>
-              <option value="independent">Independent cities</option>
-            </select>
           </label>
         </section>
 

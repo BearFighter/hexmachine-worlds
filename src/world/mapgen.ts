@@ -30,6 +30,17 @@ export interface MapgenOptions {
   packCopies: number
   /** Capital tiles in the set: "These are the 6 tiles marked with a circle" (p7). */
   capitalTiles: number
+  /**
+   * Damon, 2026-12-19: the playable map is "relatively contained", one solid block, not straggling
+   * islands. With this set, tiles are only laid inside a round area about this many hexes big, centred on
+   * the first tile, and laying stops when that many are down. The tile-matching rules are unchanged.
+   */
+  area?: number
+  /**
+   * Damon, 2026-12-19: capitals are evenly spaced and assigned, for an equal footing. With this set,
+   * `capitalTiles` sites are placed evenly round the map, the same distance from the centre.
+   */
+  evenCapitals?: boolean
 }
 
 export const DEFAULT_MAPGEN: MapgenOptions = { packCopies: 1, capitalTiles: 6 }
@@ -165,6 +176,10 @@ export function layMap(seed: number, options: MapgenOptions = DEFAULT_MAPGEN): L
   const first = packs.highland.shift()
   if (!first) throw new Error('No highland tiles built yet')
   placed.set(key(0, 0), { q: 0, r: 0, tile: first.variants[0], rot: Math.floor(rand() * 6) })
+  // the contained map: the smallest round area that holds `area` hexes with a little room to spare
+  let reach = Infinity
+  if (options.area) for (reach = 1; 3 * reach * (reach + 1) + 1 < options.area * 1.12; reach++);
+  const centre: Axial = { q: 0, r: 0 }
 
   const tryPlace = (slot: Slot): PlacedTile | null => {
     const candidates: PlacedTile[] = []
@@ -173,6 +188,7 @@ export function layMap(seed: number, options: MapgenOptions = DEFAULT_MAPGEN): L
       for (const n of neighbors(p)) if (!placed.has(key(n.q, n.r))) frontier.add(key(n.q, n.r))
     for (const fk of frontier) {
       const cell = parseKey(fk)
+      if (distance(cell, centre) > reach) continue
       const around = [0, 1, 2, 3, 4, 5].map((d) => facing(cell, d))
       const touching = around.filter((e) => e !== null).length
       // p8: tiles touch at least two others (the second tile can only touch one).
@@ -221,6 +237,7 @@ export function layMap(seed: number, options: MapgenOptions = DEFAULT_MAPGEN): L
   // p8 "Third and subsequent tiles" and p12 rule 13: keep drawing until no tile can be placed.
   const failures: Record<LandPack, number> = { highland: 0, lowland: 0, riverValley: 0, coastal: 0 }
   for (let guard = 0; guard < 5000; guard++) {
+    if (options.area && placed.size >= options.area) break
     const exposed = new Set<LandPack>()
     for (const p of placed.values())
       for (let d = 0; d < 6; d++) {
@@ -250,7 +267,10 @@ export function layMap(seed: number, options: MapgenOptions = DEFAULT_MAPGEN): L
   }
 
   const land = [...placed.values()]
-  return { land, sea: fillSea(placed, rand), capitalSites: pickCapitalSites(land, options.capitalTiles, rand) }
+  return { land, sea: fillSea(placed, rand), capitalSites: options.evenCapitals
+      ? evenCapitalSites(land, options.capitalTiles, rand)
+      : pickCapitalSites(land, options.capitalTiles, rand),
+  }
 }
 
 /**
@@ -457,6 +477,55 @@ function fillSea(placed: Map<string, PlacedTile>, rand: () => number): PlacedTil
  * ADAPTATION A3: the 1990 set has six capital tiles inside its packs (p7). Hexton has none, so six land
  * tiles are marked as capital tiles after laying, spaced by p12 rule 12 ("at least two tiles between").
  */
+/**
+ * Capitals for an equal footing (Damon, 2026-12-19: "evenly spaced, assigned"): `count` sites on one ring
+ * round the middle of the land, the same angle apart. Each is the land tile nearest its place on the ring,
+ * preferring one with land on all six sides so every realm starts the same size (p13: the realm is the
+ * capital and the tiles round it). Sites are never closer than three tiles (p12 rule 12).
+ */
+function evenCapitalSites(land: PlacedTile[], count: number, rand: () => number): string[] {
+  const pool = land.filter((t) => TILES[t.tile].pack !== 'sea' && TILES[t.tile].special !== 'swamp')
+  if (!pool.length || count < 1) return []
+  const at = new Set(land.map((t) => key(t.q, t.r)))
+  const flat = (t: Axial) => ({ x: 1.5 * t.q, y: Math.sqrt(3) * (t.r + t.q / 2) })
+  const pts = pool.map((t) => ({ t, ...flat(t), open: neighbors(t).filter((n) => !at.has(key(n.q, n.r))).length }))
+  const cx = pts.reduce((s, p) => s + p.x, 0) / pts.length
+  const cy = pts.reduce((s, p) => s + p.y, 0) / pts.length
+  const span = Math.max(...pts.map((p) => Math.hypot(p.x - cx, p.y - cy)))
+  // wide enough that neighbours on the ring are three tiles apart, and inside the coast
+  const need = (count * 3.3 * Math.sqrt(3)) / (2 * Math.PI)
+  const ring = count === 1 ? 0 : Math.min(Math.max(span * 0.6, need), span - 1.6)
+  let best: { sites: PlacedTile[]; err: number } | null = null
+  for (let turn = 0; turn < 24; turn++) {
+    const phase = ((turn + rand()) / 24) * Math.PI * 2
+    const sites: PlacedTile[] = []
+    let err = 0
+    for (let k = 0; k < count; k++) {
+      const a = phase + (k / count) * Math.PI * 2
+      const wx = cx + ring * Math.cos(a)
+      const wy = cy + ring * Math.sin(a)
+      let pick: (typeof pts)[number] | null = null
+      let cost = Infinity
+      for (const p of pts) {
+        if (sites.some((s) => distance(s, p.t) < 3)) continue
+        const c = Math.hypot(p.x - wx, p.y - wy) + p.open * 1.5
+        if (c < cost) {
+          cost = c
+          pick = p
+        }
+      }
+      if (!pick) {
+        err = Infinity
+        break
+      }
+      sites.push(pick.t)
+      err += cost * cost
+    }
+    if (err < Infinity && (!best || err < best.err)) best = { sites, err }
+  }
+  return (best?.sites ?? []).map((s) => key(s.q, s.r))
+}
+
 function pickCapitalSites(land: PlacedTile[], count: number, rand: () => number): string[] {
   const pool = shuffle(
     land.filter((t) => TILES[t.tile].pack !== 'sea' && TILES[t.tile].special !== 'swamp'),

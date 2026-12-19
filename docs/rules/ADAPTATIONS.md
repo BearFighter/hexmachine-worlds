@@ -63,6 +63,18 @@ mapping of Hexton tiles onto the 1990 procedure, or a blank waiting for Damon's 
   scrub in the south, plus heather, wildflowers, shingle or sand shores, regional roofing (slate north,
   terracotta south, thatch) and farmland crops. **None of this changes any rule**: a hex's pack, Terrain Table
   column and every number stay exactly as Mighty Empires sets them.
+- **A contained map on an equal footing** (Damon, 2026-12-19: "a tactical wargame fighting over territory
+  starting on equal footing ... relatively contained and focused on running campaigns of 10-12 session
+  maximum ... up to 20 players"; not "randomly generated island shapes"). His rulings:
+  - *Shape:* random tiles, compact shape. The Mighty Empires tile-matching rules are unchanged, but tiles
+    are only laid inside a round area centred on the first tile, and laying stops when the area is full
+    (`area` in `src/world/mapgen.ts`). One spare copy of the packs is on hand so the area can be filled.
+  - *Capitals:* evenly spaced and assigned, replacing p13 rule 4 (dice for first choice). One site per
+    player on a ring round the middle of the land, never closer than three tiles, preferring tiles with
+    land on all six sides so realms start the same size. Who gets which site is drawn at random. With no
+    unused capital tiles, a new map has no independent cities at the start.
+  - *Size:* **OPEN.** He will give the number of land hexes per player (`LAND_HEXES_PER_PLAYER` in
+    `src/campaign/map.ts`). Until then the map keeps its old size, about 59 land hexes a set.
 - **A continent in its sea** (Damon, 2026-12-19: no void spaces, no fog of war, and open water must not
   butt against raw hex edges: "we specifically made a rule for coastline tiles"). After the map is laid it
   is closed round with coast and river-mouth tiles by the laying rules themselves (land to land, coast to

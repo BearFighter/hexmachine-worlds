@@ -164,9 +164,9 @@ export default function CampaignScreen({ campaign, dispatch, display }: Props) {
   useEffect(() => setHoldArmed(false), [campaign.turnIndex, selectedHexId, campaign.pendingBattle])
 
   const calendar = calendarOf(campaign)
-  // a campaign nobody has founded a capital in yet is new: its map is laid tile by tile, once
+  // a campaign nobody has moved in yet is new: its map is laid tile by tile, once
   const [isNew] = useState(() => {
-    const fresh = campaign.phase === 'capitals' && campaign.players.every((p) => !p.capitalHexId)
+    const fresh = campaign.round === 1 && !campaign.log.some((e) => e.kind === 'move' || e.kind === 'battle')
     const key = `hexmachine-laid-${campaign.id}`
     if (!fresh || sessionStorage.getItem(key)) return false
     sessionStorage.setItem(key, '1')

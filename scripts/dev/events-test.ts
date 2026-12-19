@@ -13,7 +13,6 @@ function fresh(seed: number): Campaign {
     type: 'START',
     config: { players: [0, 1, 2].map((i) => ({ name: `P${i + 1}`, faction: 'Cygnar', heraldry: defaultHeraldry(i) })), rounds: 20, unusedCapitals: 'independent', seed },
   }) as Campaign
-  for (let i = 0; i < 3; i++) c = campaignReducer(c, { type: 'CHOOSE_CAPITAL', hexId: c.hexes.find((h) => h.capitalSite)!.id })!
   return c
 }
 const applied: Record<number, number> = {}

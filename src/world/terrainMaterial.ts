@@ -83,7 +83,7 @@ export function createTerrainMaterial(family: number, waterMm: number): THREE.Me
     uSeason: season,
   }
   mat.userData.uniforms = uniforms
-  mat.customProgramCacheKey = () => 'hexton-terrain-v9'
+  mat.customProgramCacheKey = () => 'hexton-terrain-v10'
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms, { uClimate: climate })
     shader.vertexShader = shader.vertexShader
@@ -317,7 +317,8 @@ float hx_edgeDist(vec2 p) {
   float southern = smoothstep(0.35, 0.75, temp);
   vec3 roof = townHash < 0.25 ? roofThatch : (townHash < 0.25 + 0.75 * southern ? roofTerracotta : roofSlate);
   // a realm's towns and farms are roofed in its colour (vState.w: the hex is held; castles keep stone)
-  if (vState.w > 0.0) roof = vRoof;
+  if (vState.w > 0.0 && vState.w < 1.5) roof = vRoof;
+  if (vState.w > 1.5) roof = vec3(0.090, 0.075, 0.065);   // razed: burned-out roofs
   roof *= (0.82 + 0.3 * cell) * (0.9 + 0.2 * n2);
   vec3 wall = mix(vec3(0.740, 0.690, 0.580), vec3(0.560, 0.510, 0.440), n1) * (0.9 + 0.2 * n2);
   vec3 stone = mix(vec3(0.450, 0.440, 0.420), vec3(0.620, 0.600, 0.560), n1) * (0.85 + 0.3 * n2);
@@ -348,6 +349,9 @@ float hx_edgeDist(vec2 p) {
     // towers, ruins and bridges standing on terrain tiles: old stone
     c = mix(c, slope > 0.72 ? stone : mix(stone, roofSlate, 0.4), built);
   }
+
+  // razed: soot and ash over the town
+  if (vState.w > 1.5) c *= mix(0.55, 0.85, n1);
 
   // the cut sides of the tile slab: earth, like the edge of a diorama base
   float side = smoothstep(0.80, 0.86, edge) * (1.0 - smoothstep(0.25, 0.45, abs(n.y)));

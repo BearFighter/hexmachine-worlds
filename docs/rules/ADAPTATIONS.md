@@ -41,6 +41,13 @@ mapping of Hexton tiles onto the 1990 procedure, or a blank waiting for Damon's 
   flavour: "system rolls each round, applies when applicable, throws away unusable random events, percentage
   each round for nothing to happen". Results that change "this year's revenue" apply to each round's revenue
   until the next Winter.
+- **Random events as built (src/campaign/events.ts).** Damon left the details to Claude ("whatever seems
+  fun", "figure it out"), so these are **Claude's choices**: every realm rolls a D6 each round and on 1-2 rolls
+  2D6 on the table (about three times the book's once a year); events that cannot apply are thrown away;
+  "troops wiped out" or "banner destroyed" puts the interim army on its 30-point floor and "loses troops"
+  costs 10 points (the interim loss for a lost battle); dragons that would fly off the map turn back; a
+  rebellious fortress's army falls back to its capital. Razing (p32) and Recovery (p46, D6 each Winter,
+  allegiance by p46 rules 3-5) are built as printed; rebuilding with crowns (p46) is not.
 - **2026-12-19: legendary site battles.** "Branching narrative path for 2 players, more and it's random":
   with two players the Oblivion scenario tree; with more, a random Oblivion scenario. Fewer legendary sites
   than sets is fine when there is no room with matching edges.
@@ -108,10 +115,8 @@ of the four packs and 6 capital tiles) per three players, rounded up:
    per player, march one hex, +5/-10 points, reinforce 5 pts for 5, upkeep 1 per 25 points), which is **not
    from any of the books**. Which Mighty Empires phases should the app run, and how do Oblivion tiers and
    scenarios attach to Mighty Empires battles?
-2. **Random events, details.** The chance each round that nothing happens; one roll per player or one for
-   the whole map; what Plague and Dragonrage do to the single interim army; and razing and Recovery (p46).
-3. **Iron Kingdoms lore on the map.** Decided: no fixed map (below). Still open: should realms,
+2. **Iron Kingdoms lore on the map.** Decided: no fixed map (below). Still open: should realms,
    settlements or regions carry Iron Kingdoms names, and does a faction's homeland terrain matter?
-4. **Oblivion player count.** Oblivion is written for 2-4 players (Guardians against Corruptors, two per side
+3. **Oblivion player count.** Oblivion is written for 2-4 players (Guardians against Corruptors, two per side
    at four). How does it run with 5-20 players?
-5. **Hexton extras.** Claude's proposals are in PROPOSALS.md.
+4. **Hexton extras.** Claude's proposals are in PROPOSALS.md.

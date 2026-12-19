@@ -2,6 +2,7 @@ import type { Army, Campaign, Heraldry, Hex, LogKind, Player, SetupConfig } from
 import { generateMap, hexDistance, landNeighbors, legendaryOf, pickSettlementTile, setsForPlayers } from './map'
 import { PACKS, SETTLEMENTS, TILE_TYPE_CHART, WEATHER_NAMES } from './data'
 import { calendarOf, MONTHS_PER_SEASON, weatherOnHex } from './weather'
+import { endYear, recover, rollEvents } from './events'
 
 export type Action =
   | { type: 'START'; config: SetupConfig }
@@ -14,8 +15,8 @@ export type Action =
   | { type: 'SET_HERALDRY'; playerId: string; heraldry: Heraldry }
   | { type: 'ADVANCE_WINTER' }
 
-export const MIN_POINTS = 30
-export const MAX_POINTS = 100
+export { MIN_POINTS, MAX_POINTS } from './constants'
+import { MIN_POINTS, MAX_POINTS } from './constants'
 export const REINFORCE_STEP = 5
 export const REINFORCE_COST = 5
 export const WIN_BONUS = 5
@@ -25,6 +26,8 @@ export const LOSS_PENALTY = 10
 export function hexLabel(hex: Hex): string {
   const site = legendaryOf(hex)
   if (site) return site
+  if (hex.razed && hex.settlement !== 'none' && hex.settlement !== 'barren')
+    return `ruins of the ${SETTLEMENTS[hex.settlement].label.toLowerCase()}`
   if (hex.settlement !== 'none' && hex.settlement !== 'barren') return SETTLEMENTS[hex.settlement].label.toLowerCase()
   return PACKS[hex.pack].label.toLowerCase()
 }
@@ -49,9 +52,9 @@ function addLog(c: Campaign, kind: LogKind, text: string): void {
 function clone(c: Campaign): Campaign {
   return {
     ...c,
-    players: c.players.map((p) => ({ ...p, heraldry: { ...p.heraldry } })),
+    players: c.players.map((p) => ({ ...p, heraldry: { ...p.heraldry }, revenueMods: p.revenueMods?.map((m) => ({ ...m })) })),
     armies: c.armies.map((a) => ({ ...a })),
-    hexes: c.hexes.map((h) => ({ ...h })),
+    hexes: c.hexes.map((h) => ({ ...h, razed: h.razed ? { ...h.razed } : undefined })),
     log: [...c.log],
     pendingBattle: c.pendingBattle ? { ...c.pendingBattle } : null,
   }
@@ -367,9 +370,12 @@ export function revenue(c: Campaign, player: Player): number {
       queue.push(n)
     }
   }
-  return c.hexes
-    .filter((h) => h.owner === player.id && linked.has(h.id))
+  const base = c.hexes
+    .filter((h) => h.owner === player.id && linked.has(h.id) && !h.razed && !h.noRevenue)
     .reduce((sum, h) => sum + SETTLEMENTS[h.settlement].revenue, 0)
+  // event effects (events.ts) until the Winter
+  const mods = (player.revenueMods ?? []).reduce((sum, m) => sum + m.perRound, 0)
+  return Math.max(0, base + mods)
 }
 
 function endTurn(c: Campaign): Campaign {
@@ -416,6 +422,7 @@ function beginRound(next: Campaign): void {
   addLog(next, 'system', `Round ${next.round} begins: ${calendarOf(next).label}.`)
   rollFirstPlayer(next)
   next.activePlayerIndex = next.firstPlayerIndex
+  rollEvents(next, (text) => addLog(next, 'event', text))
   runUpkeep(next)
 }
 
@@ -426,6 +433,9 @@ function advanceWinter(c: Campaign): Campaign {
   if (next.winter === 'autumn') {
     next.winter = 'winter'
     addLog(next, 'system', `Winter closes in. ${calendarOf(next).label}.`)
+    // p46 Recovery of razed settlements; then "this year" ends and event effects on revenue lapse
+    recover(next, (text) => addLog(next, 'event', text))
+    endYear(next)
     // PROPOSALS.md P1 (approved): holding a legendary site at the Winter adds 2 crowns
     for (const p of next.players) {
       const sites = next.hexes.filter((h) => h.owner === p.id && legendaryOf(h))

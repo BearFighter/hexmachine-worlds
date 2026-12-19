@@ -70,6 +70,16 @@ export default function HowToPlay({ onClose }: Props) {
           </section>
 
           <section className="battle-section">
+            <h3>Events</h3>
+            <p>
+              Each round every realm may be struck by an event: tithe riots, a turncoat castellan, plague,
+              brigands, a trade boom, a good harvest, a war tax, blight, treachery, or blighted dragonspawn
+              burning a trail out of the mountains (Mighty Empires' Winter Events, p40). Effects on revenue
+              last until the Winter. Razed settlements pay nothing until they are rebuilt in a Winter (p46).
+            </p>
+          </section>
+
+          <section className="battle-section">
             <h3>Heraldry</h3>
             <p>
               Click a player's banner (in setup or the Realms table) to choose its colours and icon. Held

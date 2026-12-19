@@ -25,6 +25,10 @@ export interface Hex {
   owner: string | null
   /** A capital tile (p7) that no player chose. */
   capitalSite: boolean
+  /** Razed (p32): no owner, no revenue, until it recovers in a Winter (p46). The realm it was taken from. */
+  razed?: { from: string | null }
+  /** An event stops this settlement's revenue until the next Winter. */
+  noRevenue?: boolean
 }
 
 export interface SeaCell {
@@ -46,6 +50,10 @@ export interface Player {
   name: string
   faction: string
   heraldry: Heraldry
+  /** Event effects on each round's revenue until the next Winter (Winter Events archetypes, p40). */
+  revenueMods?: { label: string; perRound: number }[]
+  /** Famine (p40, 10): no recovery roll for this realm's razed settlements this Winter. */
+  famine?: boolean
   warChest: number
   battlesWon: number
   capitalHexId: string
@@ -58,7 +66,7 @@ export interface Army {
   movedThisTurn: boolean
 }
 
-export type LogKind = 'system' | 'move' | 'conquest' | 'battle' | 'income' | 'reinforce'
+export type LogKind = 'system' | 'move' | 'conquest' | 'battle' | 'income' | 'reinforce' | 'event'
 
 export interface LogEntry {
   id: number

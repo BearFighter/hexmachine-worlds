@@ -273,6 +273,16 @@ function PlayerCard({ campaign, player, index, isActive, dispatch }: PlayerCardP
           Battles won <strong>{player.battlesWon}</strong>
         </span>
       </div>
+      {!!player.revenueMods?.length && (
+        <ul className="player-mods">
+          {player.revenueMods.map((m, i) => (
+            <li key={i}>
+              {m.label}: {m.perRound > 0 ? '+' : ''}
+              {m.perRound} revenue a round until the Winter
+            </li>
+          ))}
+        </ul>
+      )}
       {isActive && campaign.phase === 'play' && (
         <button
           className="btn btn-ghost"
@@ -373,6 +383,18 @@ function HexInfo({ campaign, hex, canMarch, onMarch, canFound, onFound }: HexInf
         <div className="hex-row">
           <span>Capital tile</span>
           <span>Unclaimed</span>
+        </div>
+      )}
+      {hex.razed && (
+        <div className="hex-row hex-razed">
+          <span>Razed</span>
+          <span>No revenue until it recovers in a Winter (p46)</span>
+        </div>
+      )}
+      {hex.noRevenue && !hex.razed && (
+        <div className="hex-row hex-razed">
+          <span>Revenue</span>
+          <span>None until the Winter (event)</span>
         </div>
       )}
       {legendaryOf(hex) && (

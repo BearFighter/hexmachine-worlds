@@ -510,14 +510,16 @@ export class WorldRenderer {
         let has = 0
         let roofs = 0
         const arms = hex?.owner ? heraldry.get(hex.owner) : undefined
+        // razed (p32): charred roofs and soot (state.w = 2)
+        if (hex?.razed) roofs = 2
         if (arms) {
           // lift the colour a little so the border reads on painted terrain
           color.set(arms.primary).offsetHSL(0, 0.15, 0.1).convertSRGBToLinear()
           // the realm's roofs: its primary colour, a touch darker, as painted tiles (sRGB, the shader's palette)
           roof.set(arms.primary).multiplyScalar(0.85)
           has = 1
-          roofs = 1
-        } else if (hex && hex.settlement === 'city' && !hex.owner) {
+          roofs = Math.max(roofs, 1)
+        } else if (hex && hex.settlement === 'city' && !hex.owner && !hex.razed) {
           color.set(INDEPENDENT).convertSRGBToLinear()
           has = 0.7
         }
@@ -599,6 +601,14 @@ export class WorldRenderer {
       const s = h.settlement
       if (s !== 'village' && s !== 'fortress' && s !== 'city' && s !== 'capital') continue
       const w = toWorld(h)
+      if (h.razed) {
+        // ruins (p32): a charred marker instead of a flag
+        const ruin = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTexture('✕', '#3a2a20', 70) }))
+        ruin.scale.set(0.18, 0.18, 1)
+        ruin.position.set(w.x, this.highestNear(w.x, w.z, 0.28).y + 0.22, w.z)
+        this.markers.add(ruin)
+        continue
+      }
       const arms = heraldryOf(h.owner)
       const height = s === 'capital' ? 0.62 : s === 'city' ? 0.52 : 0.42
       if (arms) {

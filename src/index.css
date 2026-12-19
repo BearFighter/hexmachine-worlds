@@ -411,6 +411,22 @@ h3 {
   color: var(--muted);
 }
 
+.log-event {
+  border-left: 2px solid #5a652c;
+  font-style: italic;
+}
+
+.player-mods {
+  margin: 0.3rem 0 0.4rem;
+  padding-left: 1.1rem;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.hex-razed span:last-child {
+  color: var(--accent);
+}
+
 .log-reinforce {
   border-left-color: #4a6a4a;
 }

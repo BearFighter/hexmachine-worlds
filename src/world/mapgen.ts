@@ -391,7 +391,9 @@ export function layIsland(seed: number, area: number, copies: number): { board: 
   const share = new Map<string, number>()
   for (const slot of new Set(tiles.filter((t) => !t.edges.some((e) => SEAWARD.has(edgeClass(e)))).map((t) => `${t.pack}|${slotOf(t)}`)))
     share.set(slot.split('|')[0], (share.get(slot.split('|')[0]) ?? 0) + 1)
-  for (let attempt = 0; attempt < 200; attempt++) {
+  // how many shapes the tiles could not fill: each one asks a little less of the next
+  let failed = 0
+  for (let attempt = 0; attempt < 400; attempt++) {
     // a compact shape with no spurs (islandShapes), a different one each attempt
     const shapes = islandShapes(area)
     if (!shapes.length) return null
@@ -412,14 +414,10 @@ export function layIsland(seed: number, area: number, copies: number): { board: 
       return n === 0 || (n <= 4 && starts === 1)
     }
     const sound = (set: Set<string>, list: Axial[]) => list.every((c) => seaRun(c, set))
-    const headlands = Math.max(0, Math.round(shore.length * (0.4 - attempt * 0.02)))
-    for (let grown = 0, tries = 0; grown < headlands && tries < headlands * 12; tries++) {
-      // grown from the ring itself, so the shore is never more than two tiles deep and cannot be taken
-      // for more of the board
-      const from = shore[Math.floor(rand() * shore.length)]
-      const n = neighbor(from, Math.floor(rand() * 6))
+    /** Add a cell of shore if the coast tiles can still make the shape; says whether it was added. */
+    const grow = (n: Axial): boolean => {
       const nk = key(n.q, n.r)
-      if (inside.has(nk)) continue
+      if (inside.has(nk)) return false
       inside.add(nk)
       const near = [n, ...[0, 1, 2, 3, 4, 5].map((d) => neighbor(n, d)).filter((c) => inside.has(key(c.q, c.r)) && !onBoard.has(key(c.q, c.r)))]
       // no pond shut inside the land either: every sea cell beside the new one still touches more sea
@@ -428,11 +426,54 @@ export function layIsland(seed: number, area: number, copies: number): { board: 
         .some((c) => !inside.has(key(c.q, c.r)) && [0, 1, 2, 3, 4, 5].every((d) => inside.has(key(neighbor(c, d).q, neighbor(c, d).r))))
       if (!sound(inside, near) || ponds) {
         inside.delete(nk)
-        continue
+        return false
       }
       cells.push(n)
-      grown++
+      return true
     }
+    const headlands = Math.max(0, Math.round(shore.length * (0.4 - failed * 0.02)))
+    for (let grown = 0, tries = 0; grown < headlands && tries < headlands * 12; tries++) {
+      const from = shore[Math.floor(rand() * shore.length)]
+      if (grow(neighbor(from, Math.floor(rand() * 6)))) grown++
+    }
+    // No long flat coast (Damon, 2026-12-19: "3 coast lines in this map are long flat edges ... make this
+    // impossible and add extra tiles if needed to make it not look like a geometric shape"). A flat run is
+    // a row of shore cells with open sea all along one side. Wherever one is longer than two cells, a
+    // cell is added out to sea from the middle of it, again and again, and a shape that still has one is
+    // thrown away.
+    const flatRun = (): { run: Axial[]; dir: number } | null => {
+      const open = (c: Axial, d: number) => !inside.has(key(neighbor(c, d).q, neighbor(c, d).r))
+      const flat = (c: Axial, dir: number) => inside.has(key(c.q, c.r)) && open(c, dir + 1) && open(c, dir + 2)
+      for (const c of cells)
+        for (let dir = 0; dir < 6; dir++) {
+          if (!flat(c, dir) || flat(neighbor(c, dir + 3), dir)) continue
+          const run: Axial[] = []
+          for (let x = c; flat(x, dir); x = neighbor(x, dir)) run.push(x)
+          if (run.length > 2) return { run, dir }
+        }
+      return null
+    }
+    let flatLeft = flatRun()
+    for (let fixes = 0; flatLeft && fixes < 60; fixes++) {
+      const { run, dir } = flatLeft
+      // out from the middle first, then from the cells either side of it, to either seaward corner
+      const order = run.map((c, i) => ({ c, k: Math.abs(i - (run.length - 1) / 2) + rand() * 0.4 })).sort((x, y) => x.k - y.k)
+      let mended = false
+      for (const { c } of order) {
+        for (const side of rand() < 0.5 ? [1, 2] : [2, 1])
+          if (grow(neighbor(c, dir + side))) {
+            // two cells wide where it can be: a cape one cell wide can only be flanked by river mouths
+            // (measured coast profiles), and each mouth sends a river into the board
+            if (!grow(neighbor(neighbor(c, dir + side), dir))) grow(neighbor(neighbor(c, dir + side), dir + 3))
+            mended = true
+            break
+          }
+        if (mended) break
+      }
+      if (!mended) break
+      flatLeft = flatRun()
+    }
+    if (flatLeft) continue
     // in one piece
     const seen = new Set([key(cells[0].q, cells[0].r)])
     const queue = [cells[0]]
@@ -481,7 +522,7 @@ export function layIsland(seed: number, area: number, copies: number): { board: 
     // middle of the board is reached its neighbours are plain and river, which a mountain may not touch.
     const range = new Set<string>()
     const inland = boardCells.filter((c) => [0, 1, 2, 3, 4, 5].every((d) => onBoard.has(key(neighbor(c, d).q, neighbor(c, d).r))))
-    const peaks = Math.max(0, Math.round((area * (share.get('highland') ?? 0)) / [...share.values()].reduce((a, b) => a + b, 0)) - Math.floor(attempt / 4))
+    const peaks = Math.max(0, Math.round((area * (share.get('highland') ?? 0)) / [...share.values()].reduce((a, b) => a + b, 0)) - Math.floor(failed / 4))
     for (let i = 0; i < peaks && inland.length; i++) {
       const beside = inland.filter((c) => !range.has(key(c.q, c.r)) && [0, 1, 2, 3, 4, 5].some((d) => range.has(key(neighbor(c, d).q, neighbor(c, d).r))))
       const free = inland.filter((c) => !range.has(key(c.q, c.r)))
@@ -565,7 +606,8 @@ export function layIsland(seed: number, area: number, copies: number): { board: 
       }
       return false
     }
-    if (solve()) {
+    if (!solve()) failed++
+    else {
       const board = new Map<string, PlacedTile>()
       const coast: PlacedTile[] = []
       for (const [k, t] of placed) onBoard.has(k) ? board.set(k, t) : coast.push(t)

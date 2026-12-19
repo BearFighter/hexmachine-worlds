@@ -324,6 +324,12 @@ These are rulings on how the campaign is shown, not on its rules.
   literal paper map.
 - **Borders**: a realm's outer frontier is a thick line of its colour; edges inside the realm are much
   thinner, so its tiles blend together.
+- **No flat coast** (Damon, 2026-12-19: "3 coast lines in this map are long flat edges ... make this
+  impossible and add extra tiles if needed to make it not look like a geometric shape"): a hard rule of the
+  layer. A flat run is a row of shore tiles with open sea all along one side. Wherever one is longer than
+  two tiles, scenery tiles are added out to sea from the middle of it (two wide, since a cape one tile wide
+  can only be flanked by river mouths), again and again, and a shape that still has a flat run is thrown
+  away. About 34 to 41 scenery coast tiles a map for 2 to 8 players, up from about 26 to 32.
 - **The ocean** (Damon, 2026-12-19: "the ocean tiles are breaking the texture of the actual water ... have
   it plonk down into an existing ocean and skip placing water tiles, and let's get an actual ocean
   simulation with waves"): AO01 ocean tiles stay in the campaign's data but are never drawn or laid. The

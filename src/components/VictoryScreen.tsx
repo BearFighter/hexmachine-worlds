@@ -1,6 +1,5 @@
 import { getStandings } from '../campaign/engine'
 import type { Campaign } from '../campaign/types'
-import { PLAYER_COLORS } from '../campaign/data'
 
 interface Props {
   campaign: Campaign
@@ -10,7 +9,6 @@ interface Props {
 export default function VictoryScreen({ campaign, onNewCampaign }: Props) {
   const standings = getStandings(campaign)
   const winner = standings[0]
-  const winnerIndex = campaign.players.findIndex((p) => p.id === winner.player.id)
 
   return (
     <div className="victory-screen">
@@ -19,7 +17,7 @@ export default function VictoryScreen({ campaign, onNewCampaign }: Props) {
         <div className="victory-body">
           <div className="eyebrow center">After {campaign.rounds} rounds of war</div>
           <h1>Campaign Complete</h1>
-          <p className="victory-winner" style={{ color: PLAYER_COLORS[winnerIndex] }}>
+          <p className="victory-winner" style={{ color: winner.player.heraldry.primary }}>
             {winner.player.name} of {winner.player.faction} claims Immoren
           </p>
           <table className="standings-table">

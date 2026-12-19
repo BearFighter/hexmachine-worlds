@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { FACTIONS, PLAYER_COLORS } from '../campaign/data'
+import { defaultHeraldry, FACTIONS } from '../campaign/data'
 import { setsForPlayers } from '../campaign/map'
-import type { SetupConfig } from '../campaign/types'
+import type { Heraldry, SetupConfig } from '../campaign/types'
+import { Banner, HeraldryEditor } from './Heraldry'
 
 interface Props {
   onStart: (config: SetupConfig) => void
@@ -19,14 +20,16 @@ const MAX_PLAYERS = 20
 interface PlayerRow {
   name: string
   faction: string
+  heraldry: Heraldry
 }
 
-const defaultRow = (i: number): PlayerRow => ({ name: '', faction: FACTIONS[i % FACTIONS.length] })
+const defaultRow = (i: number): PlayerRow => ({ name: '', faction: FACTIONS[i % FACTIONS.length], heraldry: defaultHeraldry(i) })
 
 export default function SetupScreen({ onStart }: Props) {
   const [players, setPlayers] = useState<PlayerRow[]>(() => [defaultRow(0), defaultRow(1)])
   const [rounds, setRounds] = useState(10)
   const [seed, setSeed] = useState('')
+  const [editing, setEditing] = useState<number | null>(null)
   const [unusedCapitals, setUnusedCapitals] = useState<'unexplored' | 'independent'>('unexplored')
 
   function setCount(n: number) {
@@ -39,7 +42,7 @@ export default function SetupScreen({ onStart }: Props) {
   function start() {
     const parsedSeed = seed.trim() ? Number(seed) : undefined
     onStart({
-      players: players.map((p, i) => ({ name: p.name || `Player ${i + 1}`, faction: p.faction })),
+      players: players.map((p, i) => ({ name: p.name || `Player ${i + 1}`, faction: p.faction, heraldry: p.heraldry })),
       rounds,
       unusedCapitals,
       seed: parsedSeed !== undefined && Number.isFinite(parsedSeed) ? parsedSeed : undefined,
@@ -76,7 +79,15 @@ export default function SetupScreen({ onStart }: Props) {
           <div className="setup-player-list">
             {players.map((p, i) => (
               <div className="setup-player-row" key={i}>
-                <span className="setup-player-swatch" style={{ background: PLAYER_COLORS[i % PLAYER_COLORS.length] }} />
+                <button
+                  type="button"
+                  className="setup-player-banner"
+                  title="Colours and icon"
+                  aria-label={`Player ${i + 1} colours and icon`}
+                  onClick={() => setEditing(i)}
+                >
+                  <Banner heraldry={p.heraldry} size={26} />
+                </button>
                 <input
                   aria-label={`Player ${i + 1} name`}
                   value={p.name}
@@ -135,6 +146,18 @@ export default function SetupScreen({ onStart }: Props) {
             </select>
           </label>
         </section>
+
+        {editing !== null && (
+          <HeraldryEditor
+            title={players[editing].name || `Player ${editing + 1}`}
+            heraldry={players[editing].heraldry}
+            onClose={() => setEditing(null)}
+            onSave={(h) => {
+              setRow(editing, { heraldry: h })
+              setEditing(null)
+            }}
+          />
+        )}
 
         <button className="btn btn-primary btn-start" onClick={start}>
           Begin the Campaign

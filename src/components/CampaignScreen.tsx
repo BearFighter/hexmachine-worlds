@@ -3,13 +3,15 @@ import type { Dispatch } from 'react'
 import type { Action } from '../campaign/engine'
 import { MAX_POINTS, REINFORCE_COST, REINFORCE_STEP, revenue } from '../campaign/engine'
 import type { Campaign, Hex, LogEntry, Player } from '../campaign/types'
-import { battlefieldText, encounterForPoints, PACKS, PLAYER_COLORS, SETTLEMENTS } from '../campaign/data'
+import { calendarOf, weatherMap } from '../campaign/weather'
+import { battlefieldText, encounterForPoints, PACKS, SETTLEMENTS, WEATHER_NAMES } from '../campaign/data'
 import { hexDistance } from '../campaign/map'
 import { hasSeenHelp, markHelpSeen } from '../campaign/storage'
 import { TILES } from '../world/catalog'
 import HexWorld from './HexWorld'
 import BattleDialog from './BattleDialog'
 import HowToPlay from './HowToPlay'
+import { Banner, HeraldryEditor } from './Heraldry'
 
 interface Props {
   campaign: Campaign
@@ -19,11 +21,13 @@ interface Props {
 export default function CampaignScreen({ campaign, dispatch }: Props) {
   const [selectedHexId, setSelectedHexId] = useState<string | null>(null)
   const [showHelp, setShowHelp] = useState(() => !hasSeenHelp())
+  const [editing, setEditing] = useState<Player | null>(null)
+  const calendar = calendarOf(campaign)
   const activePlayer = campaign.players[campaign.activePlayerIndex]
   const choosingCapitals = campaign.phase === 'capitals'
   const activeArmy = campaign.armies.find((a) => a.playerId === activePlayer.id)
   const armyHex = activeArmy ? campaign.hexes.find((h) => h.id === activeArmy.hexId) : undefined
-  const canMove = !!activeArmy && !activeArmy.movedThisTurn && !campaign.pendingBattle
+  const canMove = !!activeArmy && !activeArmy.movedThisTurn && !campaign.pendingBattle && !campaign.winter
 
   const reachable = useMemo(() => {
     const set = new Set<string>()
@@ -58,10 +62,11 @@ export default function CampaignScreen({ campaign, dispatch }: Props) {
     markHelpSeen()
   }
 
-  const activeColor = PLAYER_COLORS[campaign.activePlayerIndex % PLAYER_COLORS.length]
+  const activeColor = activePlayer.heraldry.primary
   const phase = choosingCapitals ? 'capital' : campaign.pendingBattle ? 'battle' : !activeArmy?.movedThisTurn ? 'march' : 'end'
-  const hint =
-    phase === 'capital'
+  const hint = campaign.winter
+    ? 'Winter: no campaign turns. Work through the winter at the table, then open the spring.'
+    : phase === 'capital'
       ? `${activePlayer.name}: choose a gold-ringed capital tile for your realm, then press Found Capital.`
       : phase === 'march'
       ? 'Select an adjacent hex on the map, then press March Here.'
@@ -78,11 +83,15 @@ export default function CampaignScreen({ campaign, dispatch }: Props) {
         </div>
         <div className="turn-info">
           <span className="round-line">
-            Round {campaign.round} of {campaign.rounds}
+            {calendar.label} · Round {Math.min(campaign.round, campaign.rounds)} of {campaign.rounds}
           </span>
-          <span className="turn-badge" style={{ color: activeColor }}>
-            ◆ {activePlayer.name}'s turn
-          </span>
+          {campaign.winter ? (
+            <span className="turn-badge">◆ Winter: no campaign turns</span>
+          ) : (
+            <span className="turn-badge" style={{ color: activeColor }}>
+              ◆ {activePlayer.name}'s turn
+            </span>
+          )}
         </div>
         <div className="header-actions">
           <button className="btn btn-ghost" onClick={() => setShowHelp(true)}>
@@ -90,7 +99,7 @@ export default function CampaignScreen({ campaign, dispatch }: Props) {
           </button>
           <button
             className="btn btn-primary"
-            disabled={!!campaign.pendingBattle || choosingCapitals}
+            disabled={!!campaign.pendingBattle || choosingCapitals || !!campaign.winter}
             onClick={endTurn}
           >
             End Turn
@@ -132,7 +141,8 @@ export default function CampaignScreen({ campaign, dispatch }: Props) {
             isActive
             dispatch={dispatch}
           />
-          <RealmsTable campaign={campaign} />
+          {campaign.winter && <WinterPanel campaign={campaign} dispatch={dispatch} />}
+          <RealmsTable campaign={campaign} onEdit={setEditing} />
           {selectedHex && (
             <HexInfo
               campaign={campaign}
@@ -152,6 +162,17 @@ export default function CampaignScreen({ campaign, dispatch }: Props) {
 
       {campaign.pendingBattle && <BattleDialog campaign={campaign} dispatch={dispatch} />}
       {showHelp && <HowToPlay onClose={closeHelp} />}
+      {editing && (
+        <HeraldryEditor
+          title={editing.name}
+          heraldry={editing.heraldry}
+          onClose={() => setEditing(null)}
+          onSave={(h) => {
+            dispatch({ type: 'SET_HERALDRY', playerId: editing.id, heraldry: h })
+            setEditing(null)
+          }}
+        />
+      )}
     </div>
   )
 }
@@ -209,15 +230,20 @@ function PlayerCard({ campaign, player, index, isActive, dispatch }: PlayerCardP
   const canReinforce =
     isActive &&
     !campaign.pendingBattle &&
+    !campaign.winter &&
     player.warChest >= REINFORCE_COST &&
     army.points + REINFORCE_STEP <= MAX_POINTS
-  const color = PLAYER_COLORS[index % PLAYER_COLORS.length]
+  const color = player.heraldry.primary
+  void index
 
   return (
     <section className="panel player-card" style={{ borderLeftColor: color }}>
       <div className="player-head">
-        <strong>{player.name}</strong>
-        {isActive && (
+        <span className="player-name-line">
+          <Banner heraldry={player.heraldry} size={20} />
+          <strong>{player.name}</strong>
+        </span>
+        {isActive && !campaign.winter && (
           <span className="turn-pill" style={{ color }}>
             ◆ turn
           </span>
@@ -261,7 +287,7 @@ function PlayerCard({ campaign, player, index, isActive, dispatch }: PlayerCardP
 }
 
 /** Every player at a glance, in turn order; the active player is marked. */
-function RealmsTable({ campaign }: { campaign: Campaign }) {
+function RealmsTable({ campaign, onEdit }: { campaign: Campaign; onEdit: (p: Player) => void }) {
   return (
     <section className="panel realms">
       <h2 className="panel-title">Realms</h2>
@@ -281,7 +307,14 @@ function RealmsTable({ campaign }: { campaign: Campaign }) {
             return (
               <tr key={p.id} className={i === campaign.activePlayerIndex ? 'is-active' : undefined}>
                 <td>
-                  <span className="legend-swatch" style={{ background: PLAYER_COLORS[i % PLAYER_COLORS.length] }} />
+                  <button
+                    type="button"
+                    className="realms-banner"
+                    title={`${p.name}: colours and icon`}
+                    onClick={() => onEdit(p)}
+                  >
+                    <Banner heraldry={p.heraldry} size={18} />
+                  </button>
                 </td>
                 <td>
                   <div className="realms-name">{p.name}</div>
@@ -342,6 +375,15 @@ function HexInfo({ campaign, hex, canMarch, onMarch, canFound, onFound }: HexInf
           <span>Unclaimed</span>
         </div>
       )}
+      <div className="hex-row">
+        <span>Weather</span>
+        <span>
+          {(() => {
+            const w = weatherMap(campaign).get(hex.id)
+            return w && w.kind !== 'clear' ? `${WEATHER_NAMES[w.kind]}${w.intensity > 0.5 ? ', heavy' : ''}` : 'Clear'
+          })()}
+        </span>
+      </div>
       {army && armyOwner && (
         <div className="hex-row">
           <span>Army</span>
@@ -365,6 +407,36 @@ function HexInfo({ campaign, hex, canMarch, onMarch, canFound, onFound }: HexInf
           March Here
         </button>
       )}
+    </section>
+  )
+}
+
+/** Mighty Empires p35 winter phases, as printed. */
+const WINTER_PHASES = [
+  'Autumn Equinox', 'Winter Quarters', 'Events', 'Revenue', 'Diplomacy', 'Recruitment',
+  'Recovery', 'Construction', 'Baggage', 'Deployment', 'Espionage', 'Spring Equinox',
+]
+
+/** p35: after the sixth month play ceases for the Winter. */
+function WinterPanel({ campaign, dispatch }: { campaign: Campaign; dispatch: Dispatch<Action> }) {
+  const autumn = campaign.winter === 'autumn'
+  return (
+    <section className="panel winter-panel">
+      <h2 className="panel-title">{autumn ? 'Autumn Equinox' : 'Winter'}</h2>
+      <p>
+        The campaign season is over (Mighty Empires p16). Winter lasts six months and has twelve phases
+        (p35); this app does not run them yet, so work through them at the table if you are using them.
+      </p>
+      <ol className="winter-phases">
+        {WINTER_PHASES.map((name, i) => (
+          <li key={name} className={(autumn ? i === 0 : i > 0 && i < 11) ? 'is-current' : undefined}>
+            {name}
+          </li>
+        ))}
+      </ol>
+      <button className="btn btn-primary" onClick={() => dispatch({ type: 'ADVANCE_WINTER' })}>
+        {autumn ? 'Into the winter' : 'Spring Equinox: begin the next campaign season'}
+      </button>
     </section>
   )
 }

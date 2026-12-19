@@ -1,3 +1,4 @@
+import { defaultHeraldry } from './data'
 import type { Campaign } from './types'
 
 const KEY = 'hexmachine-campaign-v3'
@@ -8,6 +9,11 @@ export function loadCampaign(): Campaign | null {
     if (!raw) return null
     const parsed = JSON.parse(raw) as Campaign
     if (!parsed || parsed.version !== 3 || !Array.isArray(parsed.hexes)) return null
+    // campaigns saved before heraldry and the calendar existed
+    parsed.players.forEach((p, i) => {
+      p.heraldry ??= defaultHeraldry(i)
+    })
+    parsed.winter ??= null
     return parsed
   } catch {
     return null

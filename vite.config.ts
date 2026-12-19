@@ -32,7 +32,8 @@ export default defineConfig({
       workbox: {
         // The terrain tiles are large: cache each one the first time it is shown, so the map works
         // offline afterwards, instead of downloading every tile at install.
-        globIgnores: ['**/tiles/**'],
+        // The 4,180 game-icons.net icons likewise: cached as they are shown (picker, flags).
+        globIgnores: ['**/tiles/**', '**/game-icons/**'],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         runtimeCaching: [
           {
@@ -41,6 +42,14 @@ export default defineConfig({
             options: {
               cacheName: 'hexton-tiles',
               expiration: { maxEntries: 400 },
+            },
+          },
+          {
+            urlPattern: ({ url }) => url.pathname.includes('/game-icons/'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'game-icons',
+              expiration: { maxEntries: 1000 },
             },
           },
         ],

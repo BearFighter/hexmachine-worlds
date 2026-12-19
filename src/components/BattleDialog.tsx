@@ -1,7 +1,8 @@
 import type { Dispatch } from 'react'
 import type { Action } from '../campaign/engine'
 import type { Campaign } from '../campaign/types'
-import { battlefieldText, encounterForPoints, PLAYER_COLORS } from '../campaign/data'
+import { battlefieldText, encounterForPoints, WEATHER_BATTLE_EFFECTS, WEATHER_NAMES } from '../campaign/data'
+import { Banner } from './Heraldry'
 import { hexLabel } from '../campaign/engine'
 
 interface Props {
@@ -14,14 +15,14 @@ export default function BattleDialog({ campaign, dispatch }: Props) {
   if (!pb) return null
   const attacker = campaign.players.find((p) => p.id === pb.attackerId)!
   const defender = campaign.players.find((p) => p.id === pb.defenderId)!
-  const attackerIndex = campaign.players.findIndex((p) => p.id === pb.attackerId)
-  const defenderIndex = campaign.players.findIndex((p) => p.id === pb.defenderId)
   const attackerArmy = campaign.armies.find((a) => a.playerId === pb.attackerId)!
   const defenderArmy = campaign.armies.find((a) => a.playerId === pb.defenderId)!
   const hex = campaign.hexes.find((h) => h.id === pb.hexId)!
   const level = encounterForPoints(Math.min(attackerArmy.points, defenderArmy.points))
-  const attackerColor = PLAYER_COLORS[attackerIndex % PLAYER_COLORS.length]
-  const defenderColor = PLAYER_COLORS[defenderIndex % PLAYER_COLORS.length]
+  const attackerColor = attacker.heraldry.primary
+  const defenderColor = defender.heraldry.primary
+  const weather = pb.weather ?? { kind: 'clear' as const, intensity: 0 }
+  const effect = WEATHER_BATTLE_EFFECTS[weather.kind]
 
   return (
     <div className="modal-backdrop">
@@ -35,6 +36,7 @@ export default function BattleDialog({ campaign, dispatch }: Props) {
 
           <div className="battle-sides">
             <div className="battle-side" style={{ borderTopColor: attackerColor }}>
+              <Banner heraldry={attacker.heraldry} size={30} />
               <span className="side-role">Attacker</span>
               <strong>{attacker.name}</strong>
               <span className="side-faction">{attacker.faction}</span>
@@ -44,6 +46,7 @@ export default function BattleDialog({ campaign, dispatch }: Props) {
             </div>
             <div className="battle-vs">⚔</div>
             <div className="battle-side" style={{ borderTopColor: defenderColor }}>
+              <Banner heraldry={defender.heraldry} size={30} />
               <span className="side-role">Defender</span>
               <strong>{defender.name}</strong>
               <span className="side-faction">{defender.faction}</span>
@@ -71,6 +74,20 @@ export default function BattleDialog({ campaign, dispatch }: Props) {
           <section className="battle-section">
             <h3>Battlefield</h3>
             <p className="battlefield-text">{battlefieldText(hex)}</p>
+          </section>
+
+          <section className={`battle-section battle-weather weather-${weather.kind}`}>
+            <h3>Weather</h3>
+            <p className="encounter-name">
+              {WEATHER_NAMES[weather.kind]}
+              {weather.kind !== 'clear' && weather.intensity > 0.5 ? ', heavy' : ''}
+            </p>
+            {weather.kind !== 'clear' && (
+              <p>
+                {effect ??
+                  `Battle effect: not decided yet. The campaign records that this battle is fought in ${WEATHER_NAMES[weather.kind].toLowerCase()}, but no rule for it has been written.`}
+              </p>
+            )}
           </section>
 
           <section className="battle-section">

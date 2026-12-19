@@ -34,8 +34,37 @@ mapping of Hexton tiles onto the 1990 procedure, or a blank waiting for Damon's 
   scrub in the south, plus heather, wildflowers, shingle or sand shores, regional roofing (slate north,
   terracotta south, thatch) and farmland crops. **None of this changes any rule**: a hex's pack, Terrain Table
   column and every number stay exactly as Mighty Empires sets them.
-- **Sea all round.** AO01 Ocean 01 fills two rings around the whole continent so no tile edge faces the
-  empty table. Sea hexes are not campaign hexes.
+- **Sea where the edges match.** AO01 Ocean 01 is laid around the continent only where every edge matches
+  (sea to sea, coast to coast with matching cliff and beach profiles); land at the map's edge faces the
+  table. Sea hexes are not campaign hexes.
+- **Heraldry** (Damon, 2026-12-19). Each player picks a primary colour, a secondary colour and an icon from
+  game-icons.net (CC BY 3.0; public/game-icons/LICENSE.txt). Held settlements fly a cloth flag in the
+  primary colour with the icon in the secondary (p4 and p59: coloured flags show who holds a settlement),
+  and the gabled roofs of towns and farms in every hex a realm holds are painted its primary colour. Fortress
+  tiles keep their stone. Independent settlements keep the orange flag (p13).
+- **Seasons on the map.** Spring green and blossom, summer-dried grass and ripe crops, autumn woods and
+  stubble, winter snow and bare trees, following the calendar below.
+
+## The calendar (from the rulebook, Damon asked 2026-12-19)
+
+Damon asked whether Mighty Empires plays one season per turn. It does not: p16 makes each campaign turn one
+**month**, six of them from the spring to the autumn equinox, and p35 then has the **Winter**, when play
+ceases (twelve winter phases, from the Autumn Equinox to the Spring Equinox). The app follows that: a
+round is a month (months 1-3 spring, 4-6 summer), after month 6 the campaign stops for the Winter, shown
+as the Autumn Equinox and then the winter, and the Spring Equinox opens the next year. The app does not
+run the twelve winter phases yet (see question 2). The campaign length setting still counts rounds, so
+"10 rounds" is one season of six months, a winter, and four months of the next.
+
+## Weather (Claude's simulation, numbers not approved)
+
+Damon asked (2026-12-19) for simulated weather systems, and for battles fought where it is snowing to get a
+battle effect. The simulation is mine and **its numbers are unapproved**: each campaign turn, weather fronts
+are drawn from the campaign seed and the turn (more in autumn, winter and spring, fewer in summer), drifting
+on a westerly wind; a hex under a front gets rain, or snow where its coarse temperature (latitude, highland,
+season) is below the snow line; the heaviest falls are thunderstorms and blizzards. The same turn always
+gives the same weather. Every battle records the weather on its hex and the battle dialog shows it.
+**What weather does to an MK4 battle is not decided** (`WEATHER_BATTLE_EFFECTS` in src/campaign/data.ts is
+blank); see question 7.
 
 ## Map size follows the player count (from the rulebook)
 
@@ -67,3 +96,7 @@ of the four packs and 6 capital tiles) per three players, rounded up:
 5. **Oblivion player count.** Oblivion is written for 2-4 players (Guardians against Corruptors, two per side
    at four). How does it run with 5-20 players?
 6. **Hexton extras.** Should road tiles, mines, camps and legendary tiles appear, and under which rule?
+7. **Weather in battle.** What should snow do to an MK4 battle fought in it, and do rain, thunderstorms
+   and blizzards do anything? Should the weather also touch the campaign (movement, scouting: Mighty Empires
+   has storms on the Scouting Event Chart, p21, and the Storm spell, p37)? And are the simulation's frequencies
+   (how often and where it snows) acceptable, or should they come from a table you choose?

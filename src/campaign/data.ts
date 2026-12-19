@@ -124,3 +124,47 @@ export function encounterForPoints(points: number): EncounterLevel {
   if (points < 87.5) return ENCOUNTER_LEVELS[2]
   return ENCOUNTER_LEVELS[3]
 }
+
+// ---- Heraldry (looks only). Icons are from game-icons.net (CC BY 3.0, see public/game-icons/LICENSE.txt).
+/** Icons offered first, and handed out as defaults so no two new players share one. */
+export const DEFAULT_ICONS = [
+  'lorc/crossed-swords', 'delapouite/bear-head', 'lorc/eagle-emblem', 'lorc/dragon-head',
+  'lorc/wolf-head', 'lorc/lion', 'delapouite/fleur-de-lys', 'lorc/stag-head',
+  'lorc/anvil', 'lorc/sun', 'lorc/crown', 'delapouite/horse-head',
+  'lorc/trident', 'lorc/rose', 'lorc/skull-crossed-bones', 'lorc/tree-branch',
+  'lorc/hammer-drop', 'delapouite/tower-flag', 'lorc/castle', 'lorc/crenulated-shield',
+]
+
+/** A charge colour that reads on the given field: parchment on dark fields, near-black on light ones. */
+export function contrastColor(hex: string): string {
+  const n = parseInt(hex.replace('#', ''), 16)
+  const lum = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255
+  return lum > 0.6 ? '#1c1711' : '#f4ead2'
+}
+
+export function defaultHeraldry(i: number): import('./types').Heraldry {
+  const primary = PLAYER_COLORS[i % PLAYER_COLORS.length]
+  return { primary, secondary: contrastColor(primary), icon: DEFAULT_ICONS[i % DEFAULT_ICONS.length] }
+}
+
+// ---- Weather in battle
+/**
+ * NOT YET DECIDED (Damon to rule): what each kind of weather does to an MK4 battle fought in it. The
+ * campaign records the weather on the battle hex and shows it in the battle dialog; no effect is applied
+ * until a rule is written here.
+ */
+export const WEATHER_BATTLE_EFFECTS: Record<import('./types').WeatherKind, string | null> = {
+  clear: null,
+  rain: null,
+  storm: null,
+  snow: null,
+  blizzard: null,
+}
+
+export const WEATHER_NAMES: Record<import('./types').WeatherKind, string> = {
+  clear: 'Clear',
+  rain: 'Rain',
+  storm: 'Thunderstorm',
+  snow: 'Snow',
+  blizzard: 'Blizzard',
+}

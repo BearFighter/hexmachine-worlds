@@ -1,6 +1,7 @@
-import type { Army, Campaign, Hex, LogKind, Player, SetupConfig } from './types'
+import type { Army, Campaign, Heraldry, Hex, LogKind, Player, SetupConfig } from './types'
 import { generateMap, hexDistance, landNeighbors, pickSettlementTile, setsForPlayers } from './map'
-import { PACKS, SETTLEMENTS, TILE_TYPE_CHART } from './data'
+import { PACKS, SETTLEMENTS, TILE_TYPE_CHART, WEATHER_NAMES } from './data'
+import { calendarOf, MONTHS_PER_SEASON, weatherOnHex } from './weather'
 
 export type Action =
   | { type: 'START'; config: SetupConfig }
@@ -10,6 +11,8 @@ export type Action =
   | { type: 'END_TURN' }
   | { type: 'REINFORCE'; playerId: string }
   | { type: 'CHOOSE_CAPITAL'; hexId: string }
+  | { type: 'SET_HERALDRY'; playerId: string; heraldry: Heraldry }
+  | { type: 'ADVANCE_WINTER' }
 
 export const MIN_POINTS = 30
 export const MAX_POINTS = 100
@@ -44,7 +47,7 @@ function addLog(c: Campaign, kind: LogKind, text: string): void {
 function clone(c: Campaign): Campaign {
   return {
     ...c,
-    players: c.players.map((p) => ({ ...p })),
+    players: c.players.map((p) => ({ ...p, heraldry: { ...p.heraldry } })),
     armies: c.armies.map((a) => ({ ...a })),
     hexes: c.hexes.map((h) => ({ ...h })),
     log: [...c.log],
@@ -93,6 +96,7 @@ export function createCampaign(config: SetupConfig): Campaign {
     id: `p${i + 1}`,
     name: p.name.trim() || `Player ${i + 1}`,
     faction: p.faction,
+    heraldry: { ...p.heraldry },
     warChest: 0,
     battlesWon: 0,
     capitalHexId: '',
@@ -117,6 +121,7 @@ export function createCampaign(config: SetupConfig): Campaign {
     log: [],
     nextLogId: 1,
     pendingBattle: null,
+    winter: null,
     status: 'active',
   }
   const land = hexes.length
@@ -209,7 +214,7 @@ function toShow(hex: Hex, settlement: Hex['settlement']): Pick<Hex, 'showTile' |
 }
 
 function moveArmy(c: Campaign, destId: string): Campaign {
-  if (c.status !== 'active' || c.phase !== 'play' || c.pendingBattle) return c
+  if (c.status !== 'active' || c.phase !== 'play' || c.pendingBattle || c.winter) return c
   const active = c.players[c.activePlayerIndex]
   const army = findArmy(c, active.id)
   if (!army || army.movedThisTurn) return c
@@ -229,11 +234,13 @@ function moveArmy(c: Campaign, destId: string): Campaign {
       defenderId: enemyArmy.playerId,
       turnIndex: next.turnIndex,
       round: next.round,
+      weather: weatherOnHex(next, destId),
     }
+    const sky = next.pendingBattle.weather!
     addLog(
       next,
       'battle',
-      `${active.name} marches into the ${hexLabel(destHex)} and engages ${playerName(next, enemyArmy.playerId)}. A battle must be fought.`,
+      `${active.name} marches into the ${hexLabel(destHex)} and engages ${playerName(next, enemyArmy.playerId)}. A battle must be fought${sky.kind === 'clear' ? '' : ` in the ${WEATHER_NAMES[sky.kind].toLowerCase()}`}.`,
     )
     return next
   }
@@ -364,7 +371,7 @@ export function revenue(c: Campaign, player: Player): number {
 }
 
 function endTurn(c: Campaign): Campaign {
-  if (c.status !== 'active' || c.phase !== 'play' || c.pendingBattle) return c
+  if (c.status !== 'active' || c.phase !== 'play' || c.pendingBattle || c.winter) return c
   const next = clone(c)
   const count = next.players.length
   const nextIndex = (next.activePlayerIndex + 1) % count
@@ -376,10 +383,20 @@ function endTurn(c: Campaign): Campaign {
       addLog(next, 'system', `The campaign is over after ${next.rounds} rounds.`)
       return next
     }
-    addLog(next, 'system', `Round ${next.round} begins.`)
-    rollFirstPlayer(next)
-    next.activePlayerIndex = next.firstPlayerIndex
-    runUpkeep(next)
+    if ((next.round - 1) % MONTHS_PER_SEASON === 0) {
+      // p16: the sixth month ends the campaign season at the autumn equinox; p35: then the Winter.
+      next.winter = 'autumn'
+      next.armies.forEach((a) => {
+        a.movedThisTurn = false
+      })
+      addLog(
+        next,
+        'system',
+        `The Autumn Equinox ends the campaign season of year ${calendarOf(next).year}. Winter begins (Mighty Empires p35); this app does not run the twelve winter phases yet.`,
+      )
+      return next
+    }
+    beginRound(next)
   } else {
     next.activePlayerIndex = nextIndex
   }
@@ -389,8 +406,39 @@ function endTurn(c: Campaign): Campaign {
   return next
 }
 
+/** A new campaign turn (one month): dice for who goes first, then upkeep. */
+function beginRound(next: Campaign): void {
+  addLog(next, 'system', `Round ${next.round} begins: ${calendarOf(next).label}.`)
+  rollFirstPlayer(next)
+  next.activePlayerIndex = next.firstPlayerIndex
+  runUpkeep(next)
+}
+
+/** Winter, step by step: the Autumn Equinox, the winter itself, then the Spring Equinox opens a new season. */
+function advanceWinter(c: Campaign): Campaign {
+  if (!c.winter || c.status !== 'active') return c
+  const next = clone(c)
+  if (next.winter === 'autumn') {
+    next.winter = 'winter'
+    addLog(next, 'system', `Winter closes in. ${calendarOf(next).label}.`)
+    return next
+  }
+  next.winter = null
+  addLog(next, 'system', `The Spring Equinox opens the campaign season of year ${calendarOf(next).year}.`)
+  beginRound(next)
+  return next
+}
+
+function setHeraldry(c: Campaign, playerId: string, heraldry: Heraldry): Campaign {
+  const next = clone(c)
+  const p = next.players.find((x) => x.id === playerId)
+  if (!p) return c
+  p.heraldry = { ...heraldry }
+  return next
+}
+
 function reinforce(c: Campaign, playerId: string): Campaign {
-  if (c.status !== 'active' || c.phase !== 'play' || c.pendingBattle) return c
+  if (c.status !== 'active' || c.phase !== 'play' || c.pendingBattle || c.winter) return c
   const active = c.players[c.activePlayerIndex]
   if (active.id !== playerId) return c
   const army = findArmy(c, playerId)
@@ -424,6 +472,10 @@ export function campaignReducer(state: Campaign | null, action: Action): Campaig
       return state ? reinforce(state, action.playerId) : state
     case 'CHOOSE_CAPITAL':
       return state ? chooseCapital(state, action.hexId) : state
+    case 'SET_HERALDRY':
+      return state ? setHeraldry(state, action.playerId, action.heraldry) : state
+    case 'ADVANCE_WINTER':
+      return state ? advanceWinter(state) : state
     default:
       return state
   }

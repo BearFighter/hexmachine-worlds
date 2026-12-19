@@ -58,6 +58,28 @@ export default function HowToPlay({ onClose }: Props) {
           </section>
 
           <section className="battle-section">
+            <h3>Seasons and weather</h3>
+            <p>
+              Each round is one month (Mighty Empires p16): six months from the spring to the autumn
+              equinox, then the Winter, when there are no campaign turns (p35). Press on through the
+              Autumn Equinox and the winter, and the Spring Equinox opens the next year. The map follows
+              the year, and weather fronts cross it each month: rain, thunderstorms, snow and blizzards.
+              A battle records the weather it is fought in; what that weather does to the battle has not
+              been decided yet.
+            </p>
+          </section>
+
+          <section className="battle-section">
+            <h3>Heraldry</h3>
+            <p>
+              Click a player's banner (in setup or the Realms table) to choose its colours and icon. Held
+              settlements fly that flag, and a realm's towns are roofed in its colour. Icons from{' '}
+              <a href="https://game-icons.net" target="_blank" rel="noreferrer">game-icons.net</a> by their
+              authors, CC BY 3.0.
+            </p>
+          </section>
+
+          <section className="battle-section">
             <h3>Your turn</h3>
             <ol className="how-list">
               <li>

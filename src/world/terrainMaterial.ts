@@ -56,10 +56,18 @@ float hx_fbm(vec3 p) {
  */
 export const climate = { value: new THREE.Vector4(0, 0, -10, 10) }
 
+/**
+ * The time of year (campaign/weather.ts): x = temperature shift of the season, y = spring, z = autumn,
+ * w = winter weight (summer is what is left). Shared by every terrain material.
+ */
+export const season = { value: new THREE.Vector4(0, 1, 0, 0) }
+
 export interface TerrainUniforms {
   uFamily: { value: number }
   uTime: { value: number }
   uWaterMm: { value: number }
+  /** the shared season uniform (above), reachable from each material */
+  uSeason: typeof season
 }
 
 export function createTerrainMaterial(family: number, waterMm: number): THREE.MeshStandardMaterial {
@@ -72,9 +80,10 @@ export function createTerrainMaterial(family: number, waterMm: number): THREE.Me
     uFamily: { value: family },
     uTime: { value: 0 },
     uWaterMm: { value: waterMm },
+    uSeason: season,
   }
   mat.userData.uniforms = uniforms
-  mat.customProgramCacheKey = () => 'hexton-terrain-v8'
+  mat.customProgramCacheKey = () => 'hexton-terrain-v9'
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms, { uClimate: climate })
     shader.vertexShader = shader.vertexShader
@@ -84,6 +93,8 @@ export function createTerrainMaterial(family: number, waterMm: number): THREE.Me
 attribute vec4 color;
 attribute vec3 aOwner;
 attribute vec4 aState;
+attribute vec3 aRoof;
+attribute vec3 aWeather;
 attribute float aProt;
 attribute vec2 aCanopy;
 varying float vProt;
@@ -94,6 +105,8 @@ varying vec3 vWorldN;
 varying vec2 vBake;
 varying vec3 vOwner;
 varying vec4 vState;
+varying vec3 vRoof;
+varying vec3 vWeather;
 varying vec3 vTile;`,
       )
       .replace(
@@ -106,9 +119,13 @@ vCanopy = aCanopy;
 #ifdef USE_INSTANCING
 vOwner = aOwner;
 vState = aState;
+vRoof = aRoof;
+vWeather = aWeather;
 #else
 vOwner = vec3(0.0);
 vState = vec4(0.0);
+vRoof = vec3(0.0);
+vWeather = vec3(0.0);
 #endif`,
       )
       .replace(
@@ -137,6 +154,9 @@ uniform int uFamily;
 uniform float uTime;
 uniform float uWaterMm;
 uniform vec4 uClimate;
+uniform vec4 uSeason;
+varying vec3 vRoof;
+varying vec3 vWeather;
 varying vec3 vLocal;
 varying vec3 vWorldPos;
 varying vec3 vWorldN;
@@ -178,6 +198,11 @@ float hx_edgeDist(vec2 p) {
   float cold = 1.0 - smoothstep(0.22, 0.45, temp);
   float hot = smoothstep(0.62, 0.85, temp);
   float mild = clamp(1.0 - cold - hot, 0.0, 1.0);
+  // the season: temp (above) is the place's climate, tempS the weather of this time of year
+  float spring = uSeason.y, autumnS = uSeason.z, winter = uSeason.w;
+  float summer = clamp(1.0 - spring - autumnS - winter, 0.0, 1.0);
+  float tempS = clamp(temp + uSeason.x, 0.0, 1.0);
+  float coldS = 1.0 - smoothstep(0.22, 0.45, tempS);
 
   // ---- ground cover per biome (sRGB)
   vec3 tundra  = vec3(0.560, 0.540, 0.440);   // cold dry: pale lichen
@@ -190,6 +215,11 @@ float hx_edgeDist(vec2 p) {
   vec3 c = g * (0.82 + 0.28 * n1);
   c = mix(c, c * vec3(1.08, 1.05, 0.85), smoothstep(0.5, 0.9, n3) * 0.6);   // sun-bleached patches
   c *= 0.9 + 0.2 * n2;
+  // grass through the year: fresh in spring, sun-dried in summer, browning in autumn, dead in winter
+  c = mix(c, c * vec3(0.96, 1.05, 0.9), spring * (1.0 - cold) * 0.5);
+  c = mix(c, mix(meadow, steppe, hot) * (0.85 + 0.3 * n1), summer * (1.0 - moist * 0.6) * (1.0 - cold) * 0.35);
+  c = mix(c, c * vec3(1.02, 0.9, 0.74), autumnS * 0.55);
+  c = mix(c, vec3(0.470, 0.430, 0.350) * (0.85 + 0.3 * n1), winter * (1.0 - hot * 0.5) * 0.55);
 
   // earth, worn paths in hollows, rock on slopes
   vec3 dirt = mix(vec3(0.420, 0.330, 0.220), vec3(0.560, 0.360, 0.220), hot) * (0.85 + 0.3 * n2);
@@ -201,7 +231,7 @@ float hx_edgeDist(vec2 p) {
   c = mix(c, rock, smoothstep(0.48, 0.70, slope));
 
   // heather on cool, wet hillsides
-  float heather = cold * 0.4 + mild * (1.0 - smoothstep(0.5, 0.7, temp));
+  float heather = (1.0 - winter * 0.6) * cold * 0.4 + mild * (1.0 - smoothstep(0.5, 0.7, temp));
   heather *= moist * smoothstep(0.12, 0.3, slope) * (1.0 - smoothstep(0.5, 0.65, slope)) * smoothstep(0.45, 0.75, n1);
   c = mix(c, vec3(0.440, 0.290, 0.360) * (0.85 + 0.3 * n2), clamp(heather * 1.4, 0.0, 0.8));
 
@@ -219,10 +249,15 @@ float hx_edgeDist(vec2 p) {
   vec3 broad   = mix(vec3(0.120, 0.210, 0.090), vec3(0.220, 0.320, 0.120), n2);
   vec3 dry     = mix(vec3(0.300, 0.320, 0.130), vec3(0.420, 0.400, 0.170), n2);
   vec3 leaf = cold * conifer + mild * broad + hot * dry;
-  // autumn woods in the cool-temperate belt: russet, orange and gold crowns among the green
-  float autumn = smoothstep(0.30, 0.38, temp) * (1.0 - smoothstep(0.50, 0.58, temp)) * smoothstep(0.55, 0.7, hx_fbm(vec3(cp * 0.3, 4.4)));
+  // broadleaf woods follow the year: blossom and fresh green in spring, russet, orange and gold in
+  // autumn (earliest in the cool belt), bare grey-brown twigs in winter; pines and southern scrub stay green
+  float decid = mild * step(0.25, tree);
   vec3 fall = tree < 0.5 ? vec3(0.640, 0.250, 0.070) : (tree < 0.75 ? vec3(0.760, 0.420, 0.090) : vec3(0.520, 0.120, 0.080));
-  leaf = mix(leaf, fall * (0.85 + 0.3 * n2), step(0.45, tree) * autumn);
+  float turning = autumnS * (0.55 + 0.45 * (1.0 - smoothstep(0.35, 0.65, temp)));
+  leaf = mix(leaf, leaf * vec3(1.08, 1.15, 1.0), spring * decid * 0.6);
+  leaf = mix(leaf, tree < 0.33 ? vec3(0.900, 0.760, 0.800) : vec3(0.920, 0.900, 0.860), spring * decid * step(tree, 0.36) * 0.9);
+  leaf = mix(leaf, fall * (0.85 + 0.3 * n2), decid * turning * step(0.15, hx_hash(floor(wp * 26.0) + 3.7)));
+  leaf = mix(leaf, vec3(0.330, 0.290, 0.250) * (0.85 + 0.3 * n2), decid * winter);
   leaf = mix(leaf, conifer, step(tree, 0.25) * mild);          // a few pines among the broadleaves
   leaf *= 0.78 + 0.4 * smoothstep(0.0, 0.6, conv);            // sunlit crowns, darker undersides
   // woods: anything standing above the wide-window ground that is also bumpy like crowns
@@ -238,16 +273,20 @@ float hx_edgeDist(vec2 p) {
     c = mix(c, rock * 1.05, max(hi * 0.9, smoothstep(0.28, 0.5, slope) * smoothstep(3.0, 8.0, hmm)));
     canopy *= 1.0 - smoothstep(14.0, 20.0, hmm);
   }
-  float snowLine = mix(6.0, 26.0, smoothstep(0.0, 0.7, temp)) + 3.0 * n1;
-  float snow = smoothstep(snowLine, snowLine + 3.0, hmm + 6.0 * cold) * (1.0 - smoothstep(0.45, 0.75, slope));
-  snow = max(snow, cold * smoothstep(0.55, 0.8, n1 + (1.0 - temp) * 0.4) * (1.0 - smoothstep(0.2, 0.45, slope)) * 0.85);
+  float snowLine = mix(6.0, 26.0, smoothstep(0.0, 0.7, tempS)) + 3.0 * n1;
+  float flatGround = 1.0 - smoothstep(0.2, 0.45, slope);
+  float snow = smoothstep(snowLine, snowLine + 3.0, hmm + 6.0 * coldS) * (1.0 - smoothstep(0.45, 0.75, slope));
+  snow = max(snow, coldS * smoothstep(0.55, 0.8, n1 + (1.0 - tempS) * 0.4) * flatGround * 0.85);
+  // winter lies on all the cold ground; fresh snow where it is snowing this turn
+  snow = max(snow, (1.0 - smoothstep(0.12, 0.3, tempS)) * winter * flatGround * smoothstep(0.25, 0.5, n1 + 0.25));
+  snow = max(snow, vWeather.x * (1.0 - smoothstep(0.35, 0.7, slope)) * smoothstep(0.15, 0.45, n1 + vWeather.x * 0.4));
 
   c = mix(c, leaf, canopy);
   c = mix(c, vec3(0.880, 0.900, 0.930) * (0.92 + 0.1 * n2), snow * (1.0 - canopy * 0.6));
 
   // wildflowers speckle the mild, moist meadows
   float fl = hx_hash(floor(wp * 240.0));
-  float flowers = step(0.982, fl) * mild * smoothstep(0.4, 0.7, moist) * (1.0 - lump) * (1.0 - smoothstep(0.1, 0.25, slope)) * (1.0 - snow);
+  float flowers = step(0.982, fl) * (spring * 1.0 + summer * 0.8 + autumnS * 0.15) * mild * smoothstep(0.4, 0.7, moist) * (1.0 - lump) * (1.0 - smoothstep(0.1, 0.25, slope)) * (1.0 - snow);
   vec3 bloom = fl > 0.994 ? vec3(0.900, 0.870, 0.800) : (fl > 0.988 ? vec3(0.850, 0.740, 0.200) : vec3(0.560, 0.420, 0.700));
   c = mix(c, bloom, flowers);
 
@@ -277,6 +316,8 @@ float hx_edgeDist(vec2 p) {
   vec3 roofThatch = vec3(0.540, 0.450, 0.260);
   float southern = smoothstep(0.35, 0.75, temp);
   vec3 roof = townHash < 0.25 ? roofThatch : (townHash < 0.25 + 0.75 * southern ? roofTerracotta : roofSlate);
+  // a realm's towns and farms are roofed in its colour (vState.w: the hex is held; castles keep stone)
+  if (vState.w > 0.0) roof = vRoof;
   roof *= (0.82 + 0.3 * cell) * (0.9 + 0.2 * n2);
   vec3 wall = mix(vec3(0.740, 0.690, 0.580), vec3(0.560, 0.510, 0.440), n1) * (0.9 + 0.2 * n2);
   vec3 stone = mix(vec3(0.450, 0.440, 0.420), vec3(0.620, 0.600, 0.560), n1) * (0.85 + 0.3 * n2);
@@ -293,8 +334,12 @@ float hx_edgeDist(vec2 p) {
     // hedges and shrubs green, barns and mills walled and roofed
     float bed = smoothstep(1.85, 2.2, hmm) * (1.0 - smoothstep(3.0, 3.4, hmm)) * (1.0 - smoothstep(0.35, 0.6, slope)) * (1.0 - lump) * (1.0 - built);
     float pick = hx_noise(vec3(floor(wp.xz * 2.6), 2.0) + 0.5);
-    vec3 crop = pick < 0.4 ? mix(vec3(0.760, 0.620, 0.270), vec3(0.640, 0.560, 0.240), hot)
-              : (pick < 0.75 ? vec3(0.420, 0.500, 0.190) : vec3(0.430, 0.320, 0.210));
+    vec3 ploughed = vec3(0.430, 0.320, 0.210);
+    vec3 cropSummer = pick < 0.4 ? mix(vec3(0.760, 0.620, 0.270), vec3(0.640, 0.560, 0.240), hot)
+                    : (pick < 0.75 ? vec3(0.420, 0.500, 0.190) : ploughed);
+    vec3 cropSpring = pick < 0.65 ? vec3(0.450, 0.560, 0.230) : ploughed;          // young shoots
+    vec3 cropAutumn = pick < 0.5 ? vec3(0.700, 0.620, 0.400) : ploughed;           // stubble after harvest
+    vec3 crop = cropSummer * summer + cropSpring * spring + cropAutumn * autumnS + ploughed * 0.85 * winter;
     crop *= 0.88 + 0.12 * sin(dot(wp.xz, vec2(0.8, 0.6)) * 260.0) + 0.1 * n2;
     c = mix(c, crop, bed);
     c = mix(c, leaf, lump * (1.0 - built));
@@ -312,6 +357,10 @@ float hx_edgeDist(vec2 p) {
   c *= mix(0.42, 1.0, ao);
   c += vec3(0.10, 0.09, 0.07) * max(conv, 0.0) * (1.0 - side);
   c *= 1.0 - 0.25 * max(-conv, 0.0);
+
+  // weather: cloud shadow, wet ground under rain
+  c *= 1.0 - 0.3 * vWeather.y;
+  c *= 1.0 - 0.18 * vWeather.z * (1.0 - snow);
 
   // palette above is authored in sRGB; lighting works in linear
   c = pow(clamp(c, 0.0, 1.0), vec3(2.2));

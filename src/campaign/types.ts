@@ -34,10 +34,18 @@ export interface SeaCell {
   rot: number
 }
 
+/** A player's heraldry: flag field, charge colour and a game-icons.net icon ("author/name"). */
+export interface Heraldry {
+  primary: string
+  secondary: string
+  icon: string
+}
+
 export interface Player {
   id: string
   name: string
   faction: string
+  heraldry: Heraldry
   warChest: number
   battlesWon: number
   capitalHexId: string
@@ -66,6 +74,8 @@ export interface PendingBattle {
   defenderId: string
   turnIndex: number
   round: number
+  /** The weather on the hex when the battle was joined (campaign/weather.ts). */
+  weather?: WeatherReport
 }
 
 /** 'capitals': players choose capital tiles in dice order (p13). 'play': the campaign runs. */
@@ -94,12 +104,26 @@ export interface Campaign {
   log: LogEntry[]
   nextLogId: number
   pendingBattle: PendingBattle | null
+  /**
+   * Mighty Empires p16/p35: six monthly campaign turns from the spring to the autumn equinox, then the
+   * Winter season, when play ceases. Null while a campaign season runs; otherwise the winter's step
+   * (the Autumn Equinox phase, then the winter itself until the Spring Equinox).
+   */
+  winter: null | 'autumn' | 'winter'
   status: 'active' | 'finished'
+}
+
+export type WeatherKind = 'clear' | 'rain' | 'storm' | 'snow' | 'blizzard'
+
+export interface WeatherReport {
+  kind: WeatherKind
+  /** 0..1 */
+  intensity: number
 }
 
 export interface SetupConfig {
   /** 2-20 players. */
-  players: { name: string; faction: string }[]
+  players: { name: string; faction: string; heraldry: Heraldry }[]
   rounds: number
   unusedCapitals: 'unexplored' | 'independent'
   seed?: number

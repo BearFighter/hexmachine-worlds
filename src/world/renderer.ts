@@ -5,11 +5,13 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { Sky } from 'three/examples/jsm/objects/Sky.js'
 import type { Campaign, Hex } from '../campaign/types'
-import { PLAYER_COLORS } from '../campaign/data'
+import { calendarOf, frontsAt, seasonalAnomaly, seasonWeights, weatherMap } from '../campaign/weather'
 import { asset } from '../campaign/assets'
 import { TILES } from './catalog'
 import { fromWorld, key, toWorld } from './hexgrid'
-import { climate, createTerrainMaterial, FAMILY, MM } from './terrainMaterial'
+import { climate, createTerrainMaterial, FAMILY, MM, season } from './terrainMaterial'
+import { flagTime, makeClothFlag } from './flags'
+import { WeatherLayer } from './weatherLayer'
 import { createWaterMaterial, hexSheet } from './waterMaterial'
 
 /** Water levels in print mm (see waterMaterial.ts). */
@@ -69,6 +71,9 @@ interface TileGroup {
   /** per item: owner colour (rgb) and state (owned, selected, highlighted, spare) */
   owner: Float32Array
   state: Float32Array
+  /** per item: roof colour (sRGB) for held hexes; weather (fresh snow, cloud, wet) */
+  roof: Float32Array
+  weather: Float32Array
   lo: THREE.InstancedMesh
   hi: THREE.InstancedMesh | null
   loSlots: number[]
@@ -90,6 +95,9 @@ export class WorldRenderer {
   private readonly groups = new Map<string, TileGroup>()
   private lodFrom = new THREE.Vector3(Infinity, 0, 0)
   private readonly sun = new THREE.DirectionalLight(0xffe2b8, 2.4)
+  private readonly hemi = new THREE.HemisphereLight(0xe6e2d8, 0x4a3d2c, 0.35)
+  private readonly weatherLayer = new WeatherLayer()
+  private seasonLight = { sun: 2.4, hemi: 0.35 }
   private builtFor = ''
   private view: WorldView | null = null
   private disposed = false
@@ -125,7 +133,7 @@ export class WorldRenderer {
     })
 
     this.setupAtmosphere()
-    this.scene.add(this.terrain, this.markers)
+    this.scene.add(this.terrain, this.markers, this.weatherLayer.group)
     this.loop()
   }
 
@@ -149,7 +157,7 @@ export class WorldRenderer {
     pmrem.dispose()
 
     this.scene.fog = new THREE.FogExp2(0xb9c3c6, 0.012)
-    this.scene.add(new THREE.HemisphereLight(0xe6e2d8, 0x4a3d2c, 0.35))
+    this.scene.add(this.hemi)
     this.sun.position.copy(sunDir).multiplyScalar(40)
     this.sun.castShadow = true
     this.sun.shadow.mapSize.set(4096, 4096)
@@ -292,6 +300,8 @@ export class WorldRenderer {
         centres,
         owner: new Float32Array(items.length * 3),
         state: new Float32Array(items.length * 4),
+        roof: new Float32Array(items.length * 3),
+        weather: new Float32Array(items.length * 3),
         lo: this.makeTileMesh(code, geo, items.length),
         hi: null,
         loSlots: [],
@@ -337,6 +347,8 @@ export class WorldRenderer {
     mesh.count = 0
     geo.setAttribute('aOwner', new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3))
     geo.setAttribute('aState', new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4))
+    geo.setAttribute('aRoof', new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3))
+    geo.setAttribute('aWeather', new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3))
     return mesh
   }
 
@@ -392,15 +404,21 @@ export class WorldRenderer {
   private fillMesh(g: TileGroup, mesh: THREE.InstancedMesh, slots: number[]): void {
     const owner = mesh.geometry.getAttribute('aOwner') as THREE.InstancedBufferAttribute
     const state = mesh.geometry.getAttribute('aState') as THREE.InstancedBufferAttribute
+    const roof = mesh.geometry.getAttribute('aRoof') as THREE.InstancedBufferAttribute
+    const weather = mesh.geometry.getAttribute('aWeather') as THREE.InstancedBufferAttribute
     slots.forEach((item, slot) => {
       mesh.setMatrixAt(slot, g.matrices[item])
       owner.setXYZ(slot, g.owner[item * 3], g.owner[item * 3 + 1], g.owner[item * 3 + 2])
       state.setXYZW(slot, g.state[item * 4], g.state[item * 4 + 1], g.state[item * 4 + 2], g.state[item * 4 + 3])
+      roof.setXYZ(slot, g.roof[item * 3], g.roof[item * 3 + 1], g.roof[item * 3 + 2])
+      weather.setXYZ(slot, g.weather[item * 3], g.weather[item * 3 + 1], g.weather[item * 3 + 2])
     })
     mesh.count = slots.length
     mesh.instanceMatrix.needsUpdate = true
     owner.needsUpdate = true
     state.needsUpdate = true
+    roof.needsUpdate = true
+    weather.needsUpdate = true
   }
 
   private bounds(c: Campaign): THREE.Box3 {
@@ -479,30 +497,71 @@ export class WorldRenderer {
   private updateStates(): void {
     const v = this.view
     if (!v) return
-    const byId = new Map(v.campaign.hexes.map((h) => [h.id, h]))
+    const c = v.campaign
+    const byId = new Map(c.hexes.map((h) => [h.id, h]))
+    const heraldry = new Map(c.players.map((p) => [p.id, p.heraldry]))
     const color = new THREE.Color()
+    const roof = new THREE.Color()
+    this.updateSky(c)
+    const sky = weatherMap(c)
     for (const g of this.groups.values()) {
       g.items.forEach((it, i) => {
         const hex = it.hexId ? byId.get(it.hexId) : undefined
         let has = 0
-        if (hex?.owner) {
-          const idx = v.campaign.players.findIndex((p) => p.id === hex.owner)
-          // the ink colours are made for parchment; lift them so the border reads on painted terrain
-          color.set(PLAYER_COLORS[idx % PLAYER_COLORS.length]).offsetHSL(0, 0.25, 0.18).convertSRGBToLinear()
+        let roofs = 0
+        const arms = hex?.owner ? heraldry.get(hex.owner) : undefined
+        if (arms) {
+          // lift the colour a little so the border reads on painted terrain
+          color.set(arms.primary).offsetHSL(0, 0.15, 0.1).convertSRGBToLinear()
+          // the realm's roofs: its primary colour, a touch darker, as painted tiles (sRGB, the shader's palette)
+          roof.set(arms.primary).multiplyScalar(0.85)
           has = 1
+          roofs = 1
         } else if (hex && hex.settlement === 'city' && !hex.owner) {
           color.set(INDEPENDENT).convertSRGBToLinear()
           has = 0.7
         }
         g.owner.set([color.r, color.g, color.b], i * 3)
+        g.roof.set([roof.r, roof.g, roof.b], i * 3)
         g.state.set(
-          [has, hex && hex.id === v.selectedHexId ? 1 : 0, hex && (v.reachable.has(hex.id) || v.highlight.has(hex.id)) ? 1 : 0, 0],
+          [has, hex && hex.id === v.selectedHexId ? 1 : 0, hex && (v.reachable.has(hex.id) || v.highlight.has(hex.id)) ? 1 : 0, roofs],
           i * 4,
         )
+        const w = sky.get(key(it.q, it.r))
+        const wet = w && (w.kind === 'rain' || w.kind === 'storm') ? 0.5 + 0.5 * w.intensity : 0
+        g.weather.set([w?.snowCover ?? 0, w?.cloud ?? 0, wet], i * 3)
       })
       this.fillMesh(g, g.lo, g.loSlots)
       if (g.hi) this.fillMesh(g, g.hi, g.hiSlots)
     }
+  }
+
+  /** The time of year and this turn's weather: shader uniforms, light, rain, snow and clouds. */
+  private updateSky(c: Campaign): void {
+    const cal = calendarOf(c)
+    const w = seasonWeights(cal.phase)
+    season.value.set(seasonalAnomaly(cal.phase), w.spring, w.autumn, w.winter)
+    // low winter sun, high summer sun: less light in the dark half of the year
+    this.seasonLight = { sun: 2.4 * (0.78 + 0.22 * (w.summer + w.spring * 0.7)), hemi: 0.35 + 0.08 * w.winter }
+    this.sun.color.set(0xffe2b8).lerp(new THREE.Color(0xdfe6f2), w.winter)
+    const fronts = frontsAt(c, cal)
+    const stormy = new Set(fronts.map((f, i) => (f.intensity >= 0.72 ? i : -1)).filter((i) => i >= 0))
+    this.weatherLayer.update(weatherMap(c), fronts, stormy, `${c.id}|${cal.step}|${c.hexes.length}`)
+  }
+
+  /** The highest point of the tile surface within radius r of (x, z): where a settlement's flag flies. */
+  private highestNear(x: number, z: number, r: number): THREE.Vector3 {
+    let best = new THREE.Vector3(x, this.groundAt(x, z), z)
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2
+      for (const f of [0.45, 1]) {
+        const px = x + Math.cos(a) * r * f
+        const pz = z + Math.sin(a) * r * f
+        const y = this.groundAt(px, pz)
+        if (y > best.y) best = new THREE.Vector3(px, y, pz)
+      }
+    }
+    return best
   }
 
   /** Ground height under a world point, from the tiles. */
@@ -521,8 +580,9 @@ export class WorldRenderer {
         if ('material' in m && m.material) {
           const mats = Array.isArray(m.material) ? m.material : [m.material]
           mats.forEach((mat) => {
-            ;(mat as THREE.SpriteMaterial).map?.dispose()
-            mat.dispose()
+            const map = (mat as THREE.SpriteMaterial).map
+            if (map && !map.userData.shared) map.dispose()
+            if (!mat.userData.shared) mat.dispose()
           })
         }
         if ((m as THREE.Mesh).geometry) (m as THREE.Mesh).geometry.dispose()
@@ -531,30 +591,44 @@ export class WorldRenderer {
     }
     if (!this.groups.size) return
     const c = v.campaign
-    const colorOf = (owner: string | null) => {
-      if (!owner) return INDEPENDENT
-      const idx = c.players.findIndex((p) => p.id === owner)
-      return PLAYER_COLORS[idx % PLAYER_COLORS.length]
-    }
-    // Settlement flags (p4: coloured flags show who controls a settlement).
+    const heraldryOf = (owner: string | null) => (owner ? c.players.find((p) => p.id === owner)?.heraldry : undefined)
+    // Settlement flags (p4: coloured flags show who controls a settlement; p59: the conqueror's flag goes
+    // up when a settlement is stormed). A held settlement flies its realm's banner over the town, an
+    // independent one the orange pennant (p13).
     for (const h of c.hexes) {
       const s = h.settlement
       if (s !== 'village' && s !== 'fortress' && s !== 'city' && s !== 'capital') continue
       const w = toWorld(h)
-      const x = w.x + 0.42
-      const z = w.z - 0.18
-      const flag = makeFlag(colorOf(h.owner), s === 'capital' ? 0.62 : s === 'city' ? 0.5 : 0.38, s)
-      flag.position.set(x, this.groundAt(x, z), z)
-      this.markers.add(flag)
+      const arms = heraldryOf(h.owner)
+      const height = s === 'capital' ? 0.62 : s === 'city' ? 0.52 : 0.42
+      if (arms) {
+        // above the settlement: on its highest ground near the centre of the tile
+        const spot = this.highestNear(w.x, w.z, 0.28)
+        const flag = makeClothFlag(arms, height, (h.q * 1.7 + h.r * 2.9) % 6.28)
+        flag.position.set(spot.x, spot.y, spot.z)
+        flag.add(glyph(s, arms.primary, height))
+        this.markers.add(flag)
+      } else {
+        const x = w.x + 0.42
+        const z = w.z - 0.18
+        const flag = makeFlag(INDEPENDENT, height * 0.9, s)
+        flag.position.set(x, this.groundAt(x, z), z)
+        this.markers.add(flag)
+      }
     }
     // Army banners with their point totals.
     for (const army of c.armies) {
       const h = c.hexes.find((x) => x.id === army.hexId)
-      if (!h) continue
+      const arms = heraldryOf(army.playerId)
+      if (!h || !arms) continue
       const w = toWorld(h)
       const x = w.x - 0.35
       const z = w.z + 0.3
-      const banner = makeArmy(colorOf(army.playerId), army.points)
+      const banner = makeClothFlag(arms, 0.95, (h.q * 2.3 + h.r) % 6.28)
+      const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTexture(String(army.points), arms.primary, 56) }))
+      label.scale.set(0.34, 0.34, 1)
+      label.position.y = 1.12
+      banner.add(label)
       banner.position.set(x, this.groundAt(x, z), z)
       this.markers.add(banner)
     }
@@ -565,7 +639,11 @@ export class WorldRenderer {
     const t = this.clock.getElapsedTime()
     for (const m of this.materials.values()) m.userData.uniforms.uTime.value = t
     this.water.userData.uniforms.uTime.value = t
+    flagTime.value = t
     this.controls.update()
+    const flash = this.weatherLayer.tick(t, this.camera, this.renderer.domElement.height, this.controls.target)
+    this.sun.intensity = this.seasonLight.sun
+    this.hemi.intensity = this.seasonLight.hemi + flash * 1.6
     this.updateLod()
     this.renderer.render(this.scene, this.camera)
     this.raf = requestAnimationFrame(this.loop)
@@ -579,6 +657,7 @@ export class WorldRenderer {
     for (const g of this.hiGeo.values()) g.dispose()
     for (const m of this.materials.values()) m.dispose()
     this.water.dispose()
+    this.weatherLayer.dispose()
     this.renderer.dispose()
     this.renderer.domElement.remove()
   }
@@ -645,17 +724,12 @@ function makeFlag(color: string, height: number, settlement: string): THREE.Grou
   return g
 }
 
-function makeArmy(color: string, points: number): THREE.Group {
-  const g = new THREE.Group()
-  g.add(pole(0.95))
-  const p = pennant(color, 0.42, 0.34)
-  p.position.set(0.01, 0.55, 0)
-  g.add(p)
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTexture(String(points), color, 56) }))
-  sprite.scale.set(0.34, 0.34, 1)
-  sprite.position.y = 1.12
-  g.add(sprite)
-  return g
+/** The settlement-type disc above a realm's flag. */
+function glyph(settlement: string, ring: string, height: number): THREE.Sprite {
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTexture(SETTLEMENT_GLYPH[settlement], ring, 66) }))
+  sprite.scale.set(0.18, 0.18, 1)
+  sprite.position.y = height + 0.14
+  return sprite
 }
 
 /**

@@ -298,7 +298,8 @@ button.plate:active {
 .table {
   position: fixed;
   inset: 0;
-  overflow: hidden;
+  /* clip, not hidden: a hidden box can still be scrolled by focus, which shifted the whole table */
+  overflow: clip;
   background: var(--soot);
 }
 
@@ -1139,11 +1140,21 @@ button.tape:hover {
 /* battle orders */
 .orders {
   position: relative;
-  width: min(760px, 100%);
   padding: 26px 36px 22px;
-  transform: rotate(-0.3deg);
-  max-height: calc(100vh - 30px);
+  max-height: 100%;
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(60, 40, 20, 0.55) transparent;
+}
+.orders::-webkit-scrollbar {
+  width: 8px;
+}
+.orders::-webkit-scrollbar-thumb {
+  background: rgba(60, 40, 20, 0.5);
+  border-radius: 4px;
+}
+.orders::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 .orders-stamp {
@@ -1988,8 +1999,54 @@ button.tape:hover {
   }
 }
 
-.sheet-backdrop[hidden] {
+.sheet-backdrop[hidden],
+.rim-sheet[hidden] {
   display: none;
+}
+
+/* ------------------------------------------------------------------ a sheet lying on the table's rim */
+/* Battle orders and dispatches lie at the right of the table, beside the illusion, not over it
+   (docs/CRITIQUE-2.md, problem 3). The map stays in play to their left. */
+.rim-sheet {
+  position: absolute;
+  inset: 0 0 var(--rail) 0;
+  z-index: 30;
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-start;
+  padding: 22px 22px 14px;
+  pointer-events: none;
+  perspective: 1800px;
+  perspective-origin: 30% 40%;
+}
+.rim-sheet > .paper {
+  pointer-events: auto;
+  width: min(40vw, 500px);
+  transform-origin: 100% 50%;
+  transform: rotateY(-5deg) rotateZ(0.4deg);
+  /* lit by the lamp over the table: bright toward the illusion, falling away at the far edge */
+  background-image: linear-gradient(100deg, rgba(255, 236, 190, 0.16), transparent 45%, rgba(30, 16, 6, 0.22)), var(--parchment);
+  box-shadow: -18px 22px 40px rgba(0, 0, 0, 0.8), -2px 2px 0 rgba(0, 0, 0, 0.5), inset 0 0 60px rgba(110, 70, 20, 0.3);
+  animation: rim-sheet-in 0.45s ease-out;
+}
+@keyframes rim-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateX(60%) rotateY(-14deg) rotateZ(2deg);
+  }
+}
+.rim-sheet .orders {
+  padding: 22px 24px 18px;
+}
+@media (max-width: 900px) {
+  .rim-sheet {
+    padding: 10px;
+    justify-content: center;
+  }
+  .rim-sheet > .paper {
+    width: min(760px, 100%);
+    transform: none;
+  }
 }
 
 /* ------------------------------------------------------------------ names lettered over the map */
@@ -2157,26 +2214,16 @@ button.tape:hover {
   position: absolute;
   inset: 0 0 var(--rail) 0;
   z-index: 30;
-  display: grid;
-  place-items: start center;
-  padding-top: 34px;
   cursor: pointer;
-  background: linear-gradient(180deg, rgba(5, 4, 3, 0.55), transparent 55%);
+  pointer-events: auto;
+}
+.rim-sheet.dispatch-layer > .paper {
+  width: min(38vw, 440px);
 }
 
 .dispatch {
-  width: min(560px, calc(100% - 40px));
   padding: 16px 26px 14px;
   text-align: center;
-  transform: rotate(-0.4deg);
-  animation: dispatch-in 0.35s ease-out;
-}
-
-@keyframes dispatch-in {
-  from {
-    opacity: 0;
-    transform: translateY(-18px) rotate(-1.5deg);
-  }
 }
 
 .dispatch h2 {

@@ -57,7 +57,7 @@ export default function Dispatch({ campaign, entries, onShow, onDone, auto }: Pr
   const realm = entry.players?.length ? campaign.players.find((p) => p.id === entry.players![0]) : null
   const season = !entry.hexId && !realm
   return (
-    <div className="dispatch-layer" onClick={next}>
+    <div className="rim-sheet dispatch-layer" onClick={next}>
       <div className={`dispatch paper${season ? ' season' : ''}`} key={entry.id} role="dialog" aria-label="Dispatch">
         <div className="orders-stamp">{entry.date ?? calendarOf(campaign).label}</div>
         <h2>

@@ -412,13 +412,7 @@ void main() {
     const fight = c.pendingBattle?.hexId ?? null
     const fought = p.pendingBattle?.hexId ?? null
     if (fight && fight !== fought) {
-      // battle joined: down to the low view of the tile, under storm-light
-      const at = hexAt(fight)
-      if (at) {
-        this.storm = true
-        this.lightOn(at, 1.5, 1, 1, 1e12, [0.75, 0.85, 1.0])
-        this.easeTo(at, 9, 1500, Math.PI * 0.42)
-      }
+      // battle joined: tickBeats sees it (also a battle already waiting when the table is opened)
     } else if (!fight && fought) {
       // the result: a held breath, the holder's colour floods out from the tile, then back up to the theatre
       const at = hexAt(fought)
@@ -477,6 +471,20 @@ void main() {
   /** Each frame: the beats' lights ease to their goals and the timed parts run. */
   private tickBeats(dt: number, t: number): void {
     const nowMs = performance.now()
+    // battle joined: down to the low view of the tile, under storm-light
+    const c = this.view?.campaign
+    const fight = c?.pendingBattle?.hexId ?? null
+    if (this.framed && !this.lay && fight !== this.battleAt) {
+      this.battleAt = fight
+      const h = fight ? c!.hexes.find((x) => x.id === fight) : null
+      if (h) {
+        const w = toWorld(h)
+        const at = new THREE.Vector3(w.x, 0, w.z)
+        this.storm = true
+        this.lightOn(at, 1.5, 1, 1, 1e12, [0.75, 0.85, 1.0])
+        this.easeTo(at, 9, 1500, Math.PI * 0.42)
+      }
+    }
     if (this.later.length) {
       const due = this.later.filter((x) => x.at <= nowMs)
       this.later = this.later.filter((x) => x.at > nowMs)
@@ -565,6 +573,10 @@ void main() {
   private storm = false
   private sweep: { start: number; from: number; to: number } | null = null
   private flood: { mesh: THREE.Mesh; start: number } | null = null
+  private battleAt: string | null = null
+  private dockGoal = 0
+  private dockNow = 0
+  private dockSig = ''
   /** The hall round the table (hall.ts). */
   private hall: THREE.Group | null = null
   private shoreTex: THREE.DataTexture | null = null
@@ -724,6 +736,26 @@ void main() {
     void this.loadHi(this.builtFor)
   }
 
+  /**
+   * A sheet lies on the rim at the right of the table, `px` wide (0: none): the picture slides left so
+   * what the camera looks at sits in the middle of the table still in view (docs/CRITIQUE-2.md, problem 3).
+   */
+  setDock(px: number): void {
+    this.dockGoal = px
+  }
+
+  private applyDock(dt: number): void {
+    this.dockNow += (this.dockGoal - this.dockNow) * (1 - Math.exp(-dt / 0.3))
+    if (Math.abs(this.dockGoal - this.dockNow) < 0.5) this.dockNow = this.dockGoal
+    const w = this.container.clientWidth
+    const h = this.container.clientHeight
+    const sig = `${Math.round(this.dockNow)}|${w}|${h}`
+    if (sig === this.dockSig || !w || !h) return
+    this.dockSig = sig
+    if (this.dockNow < 0.5) this.camera.clearViewOffset()
+    else this.camera.setViewOffset(w, h, this.dockNow / 2, 0, w, h)
+  }
+
   /** War Room display: the table turns slowly by itself. */
   setOrbit(on: boolean): void {
     this.orbit = on
@@ -739,6 +771,9 @@ void main() {
     const p = this.camera.position.clone()
     const fly = this.fly
     const moved = this.userMoved
+    // the picture is of the place itself, whatever lies on the rim
+    this.camera.clearViewOffset()
+    this.dockSig = ''
     if (hexId) {
       const h = this.view?.campaign.hexes.find((x) => x.id === hexId)
       if (!h) return null
@@ -1181,6 +1216,9 @@ void main() {
     const centre = box.getCenter(new THREE.Vector3())
     centre.y = 0
     const dir = REST_VIEW
+    // fitted to the whole table, whatever lies on the rim
+    this.camera.clearViewOffset()
+    this.dockSig = ''
     const corners: THREE.Vector3[] = []
     for (const x of [box.min.x, box.max.x])
       for (const y of [box.min.y, box.max.y])
@@ -1663,6 +1701,7 @@ void main() {
     const dt = Math.min(0.1, Math.max(0, t - this.lastT))
     this.lastT = t
     this.tickBeats(dt, t)
+    this.applyDock(dt)
     const k = 1 - Math.exp(-dt / 0.8)
     const now = this.lightNow
     const goal = this.lightGoal

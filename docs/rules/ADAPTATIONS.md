@@ -383,6 +383,13 @@ These are rulings on how the campaign is shown, not on its rules.
   camera pulls back to the whole table. The month turns: a band of light crosses the illusion. Any touch
   of the map cancels a camera move. Not built: a falling banner (an Oblivion campaign has no pieces on
   the map), a hum on selection.
+- **Sheets lie on the rim** (docs/CRITIQUE-2.md, build order 3). Battle orders and the round dispatch
+  are no longer laid over the map behind a dark backdrop: they lie at the right of the table, slightly
+  turned and lit from the illusion's side, and the picture slides left (`setDock` in
+  `src/world/renderer.ts`) so the place in question stays in the middle of the table still in view. The
+  text is ordinary HTML, so names stay typeable. The orders scroll inside the sheet on a thin ink bar,
+  and the table can no longer be shifted by focus (`overflow: clip`). A battle already waiting when the
+  table is opened gets the battle view too. Under 900px wide the sheet takes the width, as before.
 - **No flat coast** (Damon, 2026-12-19: "3 coast lines in this map are long flat edges ... make this
   impossible and add extra tiles if needed to make it not look like a geometric shape"): a hard rule of the
   layer. A flat run is a row of shore tiles with open sea all along one side. Wherever one is longer than

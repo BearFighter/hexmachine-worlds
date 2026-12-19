@@ -294,6 +294,14 @@ export default function CampaignScreen({ campaign, dispatch, display }: Props) {
       : 'Winter'
 
   const pb = campaign.pendingBattle
+  // a sheet on the rim (battle orders, a dispatch): the map slides aside so the place stays in view
+  const sheetOut = (!!pb && ordersOpen) || (!!cards && !pb && replay === null)
+  useEffect(() => {
+    const dock = () => worldRef.current?.setDock(sheetOut && window.innerWidth > 900 ? Math.min(500, window.innerWidth * 0.4) : 0)
+    dock()
+    window.addEventListener('resize', dock)
+    return () => window.removeEventListener('resize', dock)
+  }, [sheetOut])
   const battleNotice =
     pb && !ordersOpen ? (
       <>

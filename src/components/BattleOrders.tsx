@@ -54,7 +54,7 @@ export default function BattleOrders({ campaign, dispatch, rolls, onRoll, onMini
     dispatch({ type: 'RESOLVE_BATTLE', winner, record: { name, attackerCaster, defenderCaster, notes } })
 
   return (
-    <div className="sheet-backdrop" hidden={hidden}>
+    <div className="rim-sheet" hidden={hidden}>
       <div className="orders paper" role="dialog" aria-label="Battle orders">
         <button type="button" className="paper-close" onClick={onMinimise} title="Put the orders away and show the map">
           To the table ▾

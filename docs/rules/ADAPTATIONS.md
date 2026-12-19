@@ -25,6 +25,9 @@ mapping of Hexton tiles onto the 1990 procedure, or a blank waiting for Damon's 
 - **2026-12-19: 2 to 20 players, grand-scale campaigns.** "This is a multi use campaign framework for 2-20
   players for grand scale campaigns."
 - **2026-12-19: no fallback modes.** If the 3D map does not work, the app is broken; there is no 2D map.
+- **2026-12-19: snow in battle.** "Snow is rolled at the beginning of each round during maintenance phase
+  during the resolve triggers step. A D6 is rolled. On a 1-2, ranged attacks fire at -1 and LOS is 12", on
+  a 3-4 LOS is 24", on a 5-6 light snow, no effect."
 
 ## Presentation only (no rules effect)
 
@@ -96,7 +99,7 @@ of the four packs and 6 capital tiles) per three players, rounded up:
 5. **Oblivion player count.** Oblivion is written for 2-4 players (Guardians against Corruptors, two per side
    at four). How does it run with 5-20 players?
 6. **Hexton extras.** Should road tiles, mines, camps and legendary tiles appear, and under which rule?
-7. **Weather in battle.** What should snow do to an MK4 battle fought in it, and do rain, thunderstorms
-   and blizzards do anything? Should the weather also touch the campaign (movement, scouting: Mighty Empires
+7. **Weather in battle.** Snow is decided (above). Do blizzards use the snow rule, and do rain and
+   thunderstorms do anything? Should the weather also touch the campaign (movement, scouting: Mighty Empires
    has storms on the Scouting Event Chart, p21, and the Storm spell, p37)? And are the simulation's frequencies
    (how often and where it snows) acceptable, or should they come from a table you choose?

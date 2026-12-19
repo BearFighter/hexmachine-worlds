@@ -149,15 +149,16 @@ export function defaultHeraldry(i: number): import('./types').Heraldry {
 
 // ---- Weather in battle
 /**
- * NOT YET DECIDED (Damon to rule): what each kind of weather does to an MK4 battle fought in it. The
- * campaign records the weather on the battle hex and shows it in the battle dialog; no effect is applied
- * until a rule is written here.
+ * What each kind of weather does to an MK4 battle fought in it. null = NOT YET DECIDED (Damon to rule):
+ * the dialog then says no rule exists. Snow: Damon, 2026-12-19.
  */
 export const WEATHER_BATTLE_EFFECTS: Record<import('./types').WeatherKind, string | null> = {
   clear: null,
   rain: null,
   storm: null,
-  snow: null,
+  snow:
+    'Snow: at the beginning of each round, during the Maintenance Phase, in the resolve triggers step, roll a D6. ' +
+    '1-2: ranged attacks fire at -1 and LOS is 12". 3-4: LOS is 24". 5-6: light snow, no effect.',
   blizzard: null,
 }
 

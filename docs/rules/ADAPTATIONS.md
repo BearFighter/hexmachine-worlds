@@ -368,6 +368,13 @@ These are rulings on how the campaign is shown, not on its rules.
   literal paper map.
 - **Borders**: a realm's outer frontier is a thick line of its colour; edges inside the realm are much
   thinner, so its tiles blend together.
+- **A hall, a table with an edge, a low view** (docs/CRITIQUE-2.md, build order 1; Damon, 2026-12-19:
+  "the command center and place where the gods themselves look down", "the entire ui and table can be 3D").
+  The resting view is low and oblique, looking across the world to the far rim; the plan view is pulled
+  up to. The table ends in a raised oak rim bound in brass, and round it stand stone pillars with hanging
+  lamps and banners in the dark (`src/world/hall.ts`), lit only by their own lamps. The sea darkens and
+  loses its glints toward the edge of the illusion, the vignette is deeper, and the band of focus is kept
+  at the resting view.
 - **No flat coast** (Damon, 2026-12-19: "3 coast lines in this map are long flat edges ... make this
   impossible and add extra tiles if needed to make it not look like a geometric shape"): a hard rule of the
   layer. A flat run is a row of shore tiles with open sea all along one side. Wherever one is longer than

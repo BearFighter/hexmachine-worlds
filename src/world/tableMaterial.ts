@@ -6,6 +6,9 @@ import * as THREE from 'three'
  * a band of script turning slowly round the map, a lattice of light where the illusion stands, and the
  * glow it throws on the wood. The world itself floats above this (renderer.ts). Looks only.
  */
+/** Where the table ends, in radii of the working (the ellipse through the map's corners is 1). */
+export const TABLE_RIM = 1.42
+
 export function createTableMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
@@ -78,6 +81,8 @@ void main() {
   // the working is an ellipse about the map: r = 1 on the ellipse through the map's corners
   vec2 e = q / (uHalf * 1.4142);
   float r = length(e);
+  // the table has an edge (hall.ts builds its rim); beyond it is the hall
+  if (r > ${TABLE_RIM.toFixed(3)}) discard;
   float ang = atan(e.y, e.x);
   float unit = 1.0 / length(uHalf * 1.4142);         // one world unit in r, near enough
 
@@ -85,7 +90,7 @@ void main() {
   float grain = fbm(vec2(p.x * 0.35, p.y * 5.5) + fbm(p * 0.4) * 2.0);
   vec3 oak = mix(vec3(0.050, 0.036, 0.026), vec3(0.105, 0.070, 0.045), grain);
   oak *= 0.8 + 0.3 * vnoise(vec2(p.x * 0.2, p.y * 40.0));
-  oak *= 0.25 + 0.75 * (1.0 - smoothstep(0.7, 2.2, r));
+  oak *= 0.45 + 0.55 * (1.0 - smoothstep(0.7, 1.6, r));
   vec3 c = pow(oak, vec3(2.2));
 
   // the light of the working

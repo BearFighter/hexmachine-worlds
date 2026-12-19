@@ -55,7 +55,7 @@ void main() {
 
   // vignette
   vec2 v = vUv - 0.5;
-  c *= 1.0 - 0.35 * smoothstep(0.35, 0.85, length(v * vec2(1.0, 1.15)));
+  c *= 1.0 - 0.5 * smoothstep(0.32, 0.85, length(v * vec2(1.0, 1.15)));
 
   // grain
   c *= 1.0 + (g_hash(vUv * 937.0 + fract(uTime) * 31.0) - 0.5) * 0.04;

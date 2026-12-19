@@ -15,7 +15,8 @@ import { asset } from '../campaign/assets'
 import { allSites, objectiveOf } from '../campaign/oblivion'
 import { TILES } from './catalog'
 import { DIRECTIONS, fromWorld, key, toWorld } from './hexgrid'
-import { createTableMaterial } from './tableMaterial'
+import { createTableMaterial, TABLE_RIM } from './tableMaterial'
+import { buildHall, disposeHall } from './hall'
 import { climate, createTerrainMaterial, FAMILY, MM, political, season } from './terrainMaterial'
 import { flagTime, makeClothFlag } from './flags'
 import { WeatherLayer } from './weatherLayer'
@@ -79,6 +80,12 @@ function waterMm(code: string): number {
 
 /** How far the illusion of the world floats above the table (tile radii). */
 const TABLE_DROP = 0.9
+/**
+ * The resting view (docs/CRITIQUE-2.md, problem 2): low and oblique, looking across the world to the far
+ * rim of the table and the dark hall behind it, not down on it like a surveyor. The plan view is something
+ * the player pulls up to.
+ */
+const REST_VIEW = new THREE.Vector3(0, 0.43, 0.9).normalize()
 
 /** Tiles nearer the camera than this (in tile radii) are drawn with their full-detail mesh. */
 const HI_RANGE = 6
@@ -227,7 +234,7 @@ void main() {
     this.controls.screenSpacePanning = false
     this.controls.minDistance = 4
     this.controls.maxDistance = 60
-    this.controls.maxPolarAngle = Math.PI * 0.43
+    this.controls.maxPolarAngle = Math.PI * 0.455
     this.controls.minPolarAngle = 0.12
     // once the player pans, zooms or turns the map, stop refitting it on window resizes
     this.controls.addEventListener('start', () => {
@@ -391,6 +398,8 @@ void main() {
 
   /** The campaign whose shore field is baked (null: to be baked once the tiles stand). */
   private shoreFor: string | null = null
+  /** The hall round the table (hall.ts). */
+  private hall: THREE.Group | null = null
   private shoreTex: THREE.DataTexture | null = null
 
   /**
@@ -965,6 +974,17 @@ void main() {
     // the working on the table is drawn about the map
     this.chart.uniforms.uCentre.value.set(centre.x, centre.z)
     this.chart.uniforms.uHalf.value.set(size.x * 0.5, size.z * 0.5)
+    // the sea darkens toward the edge of the illusion, about the same centre
+    const wu = this.water.userData.uniforms
+    wu.uCentre.value.set(centre.x, centre.z)
+    wu.uHalf.value.set(size.x * 0.5, size.z * 0.5)
+    // the hall stands round the table, whatever size the map makes it
+    if (this.hall) {
+      this.scene.remove(this.hall)
+      disposeHall(this.hall)
+    }
+    this.hall = buildHall(new THREE.Vector2(centre.x, centre.z), size.x * 0.5 * Math.SQRT2 * TABLE_RIM, size.z * 0.5 * Math.SQRT2 * TABLE_RIM, -TABLE_DROP)
+    this.scene.add(this.hall)
   }
 
   private frame(c: Campaign): void {
@@ -992,7 +1012,7 @@ void main() {
     if (!box) return
     const centre = box.getCenter(new THREE.Vector3())
     centre.y = 0
-    const dir = new THREE.Vector3(0, 0.82, 0.62).normalize()
+    const dir = REST_VIEW
     const corners: THREE.Vector3[] = []
     for (const x of [box.min.x, box.max.x])
       for (const y of [box.min.y, box.max.y])
@@ -1003,7 +1023,8 @@ void main() {
       this.camera.updateMatrixWorld()
       return corners.every((p) => {
         const v = p.clone().project(this.camera)
-        return Math.abs(v.x) <= 0.88 && Math.abs(v.y) <= 0.86 && v.z < 1
+        // the map sits in the lower part of the frame: the far rim and the hall stand above it
+        return Math.abs(v.x) <= 0.8 && v.y <= 0.42 && v.y >= -0.86 && v.z < 1
       })
     }
     let lo = 1
@@ -1397,7 +1418,7 @@ void main() {
     if (!moved || this.fly || !this.framed) return
     const near = this.controls.minDistance
     const f = THREE.MathUtils.clamp(Math.log(dist / near) / Math.log(Math.max(this.fitDistance / near, 1.01)), 0, 1)
-    const want = THREE.MathUtils.lerp(Math.PI * 0.4, Math.atan2(0.62, 0.82), f * f * (3 - 2 * f))
+    const want = THREE.MathUtils.lerp(Math.PI * 0.42, Math.atan2(REST_VIEW.z, REST_VIEW.y), f * f * (3 - 2 * f))
     const at = this.controls.getPolarAngle()
     const lo = this.controls.minPolarAngle
     const hi = this.controls.maxPolarAngle
@@ -1492,7 +1513,8 @@ void main() {
     // far out the realms read as coloured territories; close in, the painting shows
     const far = this.camera.position.distanceTo(this.controls.target) / this.fitDistance
     political.value = THREE.MathUtils.smoothstep(far, 0.3, 0.85)
-    this.grade.uniforms.uTilt.value = 1 - THREE.MathUtils.smoothstep(far, 0.15, 0.7)
+    // a shallow band of focus at the resting view too: it is what makes the table read as miniature
+    this.grade.uniforms.uTilt.value = Math.max(0.32, 1 - THREE.MathUtils.smoothstep(far, 0.15, 0.7))
     this.grade.uniforms.uTime.value = t
     this.updateLod()
     this.composer.render(dt)

@@ -29,6 +29,9 @@ uniform float uTime;
 uniform sampler2D uShore;
 uniform vec4 uShoreBox;
 uniform float uShoreOn;
+// the map's centre and half-size: the illusion is brightest over the land and falls away to its edge
+uniform vec2 uCentre;
+uniform vec2 uHalf;
 float hxShore(vec2 p) {
   vec2 uv = vec2((p.x - uShoreBox.x) * uShoreBox.z, (uShoreBox.y - p.y) * uShoreBox.w);
   if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return 4.0;
@@ -85,9 +88,11 @@ export function createWaterMaterial(): THREE.MeshStandardMaterial {
     uShore: { value: null as THREE.Texture | null },
     uShoreBox: { value: new THREE.Vector4(0, 0, 1, 1) },
     uShoreOn: { value: 0 },
+    uCentre: { value: new THREE.Vector2(0, 0) },
+    uHalf: { value: new THREE.Vector2(20, 14) },
   }
   mat.userData.uniforms = uniforms
-  mat.customProgramCacheKey = () => 'hexton-water-v11'
+  mat.customProgramCacheKey = () => 'hexton-water-v14'
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms)
     shader.vertexShader = shader.vertexShader
@@ -108,7 +113,7 @@ vSea = aSea;
       )
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;')
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vWP;\nvarying vec3 vRest;\nvarying vec2 vSea;\nvec3 hxSurf;\nfloat hxFoam;\n${WAVES}\n${NOISE}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWP;\nvarying vec3 vRest;\nvarying vec2 vSea;\nvec3 hxSurf;\nfloat hxFoam;\nfloat hxDim;\n${WAVES}\n${NOISE}`)
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
@@ -165,18 +170,18 @@ vSea = aSea;
   // distance to shore: crests run along the coast and roll in. They rise, break into foam inside a
   // breaking range and are spent at the waterline (the shape of the shore wave in Unity's HDRP water).
   // Some are let pass and their length drifts along the coast, or they would come in like a drill.
-  float surf = vSea.x * (1.0 - smoothstep(0.30, 1.15, shore)) * uShoreOn;
+  float surf = vSea.x * (1.0 - smoothstep(0.18, 0.75, shore)) * uShoreOn;
   if (surf > 0.001) {
     float drift = w_fbm(vRest.xz * 0.7 + 5.1);
     float ph = shore * (13.0 + drift * 5.0) + uTime * 1.15 + drift * 9.0;
     float roll = pow(0.5 + 0.5 * sin(ph), 3.0);
-    float sets = smoothstep(0.30, 0.55, w_fbm(vRest.xz * 0.9 + vec2(uTime * 0.06, 7.0)));
+    float sets = smoothstep(0.42, 0.62, w_fbm(vRest.xz * 0.9 + vec2(uTime * 0.06, 7.0)));
     // the slope of the roller, toward the shore
     float e = 0.04;
     vec2 toSea = vec2(hxShore(vRest.xz + vec2(e, 0.0)) - hxShore(vRest.xz - vec2(e, 0.0)), hxShore(vRest.xz + vec2(0.0, e)) - hxShore(vRest.xz - vec2(0.0, e)));
     toSea = toSea / max(length(toSea), 1e-4);
-    hxSurf.xz -= toSea * cos(ph) * 0.22 * surf * sets;
-    diffuseColor.rgb += vec3(0.020, 0.070, 0.070) * roll * surf * sets;
+    hxSurf.xz -= toSea * cos(ph) * 0.10 * surf * sets;
+    diffuseColor.rgb += vec3(0.008, 0.028, 0.028) * roll * surf * sets;
     // breaking: the crest whitens as it comes into the last stretch, in torn lines
     float breaking = smoothstep(0.55, 0.9, roll) * (1.0 - smoothstep(0.10, 0.55, shore)) * sets;
     breaking *= smoothstep(0.30, 0.62, w_fbm(vRest.xz * 23.0 + vec2(0.0, uTime * 0.25)));
@@ -185,6 +190,12 @@ vSea = aSea;
     float wash = (1.0 - smoothstep(reach * 0.55, reach, shore)) * smoothstep(0.25, 0.55, w_fbm(vRest.xz * 37.0 - vec2(uTime * 0.2, 0.0)) + (1.0 - shore / reach) * 0.35);
     hxFoam = max(hxFoam, max(breaking, wash) * vSea.x);
   }
+  // The illusion is a thing of light in a dark hall (CRITIQUE-2, problem 7): the land holds the light, and
+  // the far sea goes down into mist and darkness toward the edge of the working.
+  float hxEdge = smoothstep(0.36, 0.93, length((vRest.xz - uCentre) / (uHalf * 1.4142)));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.010, 0.020, 0.032), hxEdge * 0.9);
+  hxFoam *= 1.0 - hxEdge * 0.8;
+  hxDim = hxEdge;
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.700, 0.770, 0.790), hxFoam * 0.7);
   diffuseColor.a = mix(diffuseColor.a, 1.0, hxFoam);
   // the sea thins to nothing where it meets the land, so it lies on the beach and is not cut off by it
@@ -197,7 +208,8 @@ vSea = aSea;
 // painted-model water: keep the sky reflection a sheen, not a mirror at low angles
 reflectedLight.indirectSpecular = min(reflectedLight.indirectSpecular, vec3(0.06));
 // and the lamp a soft glint, not a white sheet across the far sea
-reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(0.10));`,
+reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(0.10)) * (1.0 - hxDim * 0.9);
+reflectedLight.indirectSpecular *= 1.0 - hxDim * 0.9;`,
       )
   }
   return mat

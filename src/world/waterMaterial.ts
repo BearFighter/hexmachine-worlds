@@ -18,15 +18,15 @@ float w_fbm(vec2 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s +=
 export function createWaterMaterial(): THREE.MeshStandardMaterial {
   const mat = new THREE.MeshStandardMaterial({
     color: new THREE.Color(0.035, 0.09, 0.1),
-    roughness: 0.22,
+    roughness: 0.5,
     metalness: 0.0,
     transparent: true,
-    opacity: 0.9,
-    envMapIntensity: 0.55,
+    opacity: 0.93,
+    envMapIntensity: 0.22,
   })
   const uniforms = { uTime: { value: 0 } }
   mat.userData.uniforms = uniforms
-  mat.customProgramCacheKey = () => 'hexton-water-v1'
+  mat.customProgramCacheKey = () => 'hexton-water-v2'
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms)
     shader.vertexShader = shader.vertexShader
@@ -44,7 +44,9 @@ export function createWaterMaterial(): THREE.MeshStandardMaterial {
   float h0 = w_fbm(p + vec2(t, t * 0.6));
   float hx = w_fbm(p + vec2(e, 0.0) + vec2(t, t * 0.6));
   float hz = w_fbm(p + vec2(0.0, e) + vec2(t, t * 0.6));
-  vec3 bump = normalize(vec3((h0 - hx) * 1.6, 1.0, (h0 - hz) * 1.6));
+  // ripples fade out with distance so far water does not shimmer
+  float near = 1.0 - smoothstep(4.0, 18.0, length(vWP - cameraPosition));
+  vec3 bump = normalize(vec3((h0 - hx) * 0.7 * near, 1.0, (h0 - hz) * 0.7 * near));
   normal = normalize((viewMatrix * vec4(bump, 0.0)).xyz);
 }`,
       )
@@ -52,6 +54,12 @@ export function createWaterMaterial(): THREE.MeshStandardMaterial {
         '#include <color_fragment>',
         `#include <color_fragment>
 diffuseColor.rgb *= 0.85 + 0.3 * w_fbm(vWP.xz * 3.0);`,
+      )
+      .replace(
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>
+// painted-model water: keep the sky reflection a sheen, not a mirror at low angles
+reflectedLight.indirectSpecular = min(reflectedLight.indirectSpecular, vec3(0.06));`,
       )
   }
   return mat

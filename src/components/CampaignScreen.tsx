@@ -4,7 +4,7 @@ import type { Action } from '../campaign/engine'
 import { MAX_POINTS, REINFORCE_COST, REINFORCE_STEP, revenue } from '../campaign/engine'
 import type { Campaign, Hex, LogEntry, Player } from '../campaign/types'
 import { calendarOf, weatherMap } from '../campaign/weather'
-import { battlefieldText, encounterForPoints, PACKS, SETTLEMENTS, WEATHER_NAMES } from '../campaign/data'
+import { battlefieldText, encounterForPoints, inkFor, PACKS, SETTLEMENTS, WEATHER_NAMES } from '../campaign/data'
 import { hexDistance, legendaryOf } from '../campaign/map'
 import { hasSeenHelp, markHelpSeen } from '../campaign/storage'
 import { TILES } from '../world/catalog'
@@ -62,7 +62,7 @@ export default function CampaignScreen({ campaign, dispatch }: Props) {
     markHelpSeen()
   }
 
-  const activeColor = activePlayer.heraldry.primary
+  const activeColor = inkFor(activePlayer.heraldry.primary)
   const phase = choosingCapitals ? 'capital' : campaign.pendingBattle ? 'battle' : !activeArmy?.movedThisTurn ? 'march' : 'end'
   const hint = campaign.winter
     ? 'Winter: no campaign turns. Work through the winter at the table, then open the spring.'
@@ -233,7 +233,7 @@ function PlayerCard({ campaign, player, index, isActive, dispatch }: PlayerCardP
     !campaign.winter &&
     player.warChest >= REINFORCE_COST &&
     army.points + REINFORCE_STEP <= MAX_POINTS
-  const color = player.heraldry.primary
+  const color = inkFor(player.heraldry.primary)
   void index
 
   return (

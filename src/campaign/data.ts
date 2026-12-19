@@ -157,6 +157,11 @@ export function contrastColor(hex: string): string {
   return lum > 0.6 ? '#1c1711' : '#f4ead2'
 }
 
+/** A realm's colour as text or a border on parchment: pale colours fall back to dark ink so they stay readable. */
+export function inkFor(hex: string): string {
+  return contrastColor(hex) === '#1c1711' ? '#3a342d' : hex
+}
+
 export function defaultHeraldry(i: number): import('./types').Heraldry {
   const primary = PLAYER_COLORS[i % PLAYER_COLORS.length]
   return { primary, secondary: contrastColor(primary), icon: DEFAULT_ICONS[i % DEFAULT_ICONS.length] }

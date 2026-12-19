@@ -1,7 +1,7 @@
 import type { Dispatch } from 'react'
 import type { Action } from '../campaign/engine'
 import type { Campaign } from '../campaign/types'
-import { battlefieldText, encounterForPoints, WEATHER_BATTLE_EFFECTS, WEATHER_NAMES } from '../campaign/data'
+import { battlefieldText, encounterForPoints, inkFor, WEATHER_BATTLE_EFFECTS, WEATHER_NAMES } from '../campaign/data'
 import { Banner } from './Heraldry'
 import { hexLabel } from '../campaign/engine'
 
@@ -19,8 +19,8 @@ export default function BattleDialog({ campaign, dispatch }: Props) {
   const defenderArmy = campaign.armies.find((a) => a.playerId === pb.defenderId)!
   const hex = campaign.hexes.find((h) => h.id === pb.hexId)!
   const level = encounterForPoints(Math.min(attackerArmy.points, defenderArmy.points))
-  const attackerColor = attacker.heraldry.primary
-  const defenderColor = defender.heraldry.primary
+  const attackerColor = inkFor(attacker.heraldry.primary)
+  const defenderColor = inkFor(defender.heraldry.primary)
   const weather = pb.weather ?? { kind: 'clear' as const, intensity: 0 }
   const effect = WEATHER_BATTLE_EFFECTS[weather.kind]
 

@@ -83,7 +83,7 @@ export function createTerrainMaterial(family: number, waterMm: number): THREE.Me
     uSeason: season,
   }
   mat.userData.uniforms = uniforms
-  mat.customProgramCacheKey = () => 'hexton-terrain-v10'
+  mat.customProgramCacheKey = () => 'hexton-terrain-v11'
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms, { uClimate: climate })
     shader.vertexShader = shader.vertexShader
@@ -251,7 +251,8 @@ float hx_edgeDist(vec2 p) {
   vec3 leaf = cold * conifer + mild * broad + hot * dry;
   // broadleaf woods follow the year: blossom and fresh green in spring, russet, orange and gold in
   // autumn (earliest in the cool belt), bare grey-brown twigs in winter; pines and southern scrub stay green
-  float decid = mild * step(0.25, tree);
+  // highland woods are pine forest: they stay green the year round
+  float decid = mild * step(0.25, tree) * (uFamily == 2 ? 0.15 : 1.0);
   vec3 fall = tree < 0.5 ? vec3(0.640, 0.250, 0.070) : (tree < 0.75 ? vec3(0.760, 0.420, 0.090) : vec3(0.520, 0.120, 0.080));
   float turning = autumnS * (0.55 + 0.45 * (1.0 - smoothstep(0.35, 0.65, temp)));
   leaf = mix(leaf, leaf * vec3(1.08, 1.15, 1.0), spring * decid * 0.6);

@@ -1,3 +1,4 @@
+import { inkFor } from '../campaign/data'
 import { getStandings } from '../campaign/engine'
 import type { Campaign } from '../campaign/types'
 
@@ -17,7 +18,7 @@ export default function VictoryScreen({ campaign, onNewCampaign }: Props) {
         <div className="victory-body">
           <div className="eyebrow center">After {campaign.rounds} rounds of war</div>
           <h1>Campaign Complete</h1>
-          <p className="victory-winner" style={{ color: winner.player.heraldry.primary }}>
+          <p className="victory-winner" style={{ color: inkFor(winner.player.heraldry.primary) }}>
             {winner.player.name} of {winner.player.faction} claims Immoren
           </p>
           <table className="standings-table">

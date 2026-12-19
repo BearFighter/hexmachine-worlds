@@ -44,6 +44,8 @@ interface Instance {
   r: number
   rot: number
   hexId: string | null
+  /** the order the tile was laid in (land first, as the map was drawn; then the sea) */
+  order: number
 }
 
 /** Paint family from the tile catalogue (docs/tiles/hexton-tiles.md). */
@@ -170,7 +172,7 @@ void main() {
   private readonly labelRenderer = new CSS2DRenderer()
   private readonly labels = new THREE.Group()
   /** Glowing rings (the army to move, a battle being fought): one pulse for all of them. */
-  private readonly ember = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 0.95, 0.22), transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })
+  private readonly ember = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.7, 0.5, 0.1), transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })
   private readonly shaft = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 1.1, 1.5), transparent: true, opacity: 0.1, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })
   /** Where each army's piece stands, and the march it is making across the table. */
   private readonly marches = new Map<string, { obj: THREE.Object3D | null; hexId: string; from: THREE.Vector3; to: THREE.Vector3; start: number }>()
@@ -197,6 +199,12 @@ void main() {
   onReady: (() => void) | null = null
   /** Lightning has just struck somewhere on the map. */
   onLightning: (() => void) | null = null
+  /** A tile has just been set down in the laying of the map. */
+  onTileLaid: (() => void) | null = null
+  /** The laying of the map (Mighty Empires' own ritual): tiles come down one after another. */
+  private lay: { start: number; step: number; total: number; last: number } | null = null
+  private layWanted = false
+  private orbit = false
   private wasFlash = false
 
   constructor(private readonly container: HTMLElement) {
@@ -351,6 +359,100 @@ void main() {
     this.flyTo(toT, toP)
   }
 
+  /** Ask for the next map built to be laid tile by tile (a new campaign only). */
+  layOnBuild(): void {
+    this.layWanted = true
+  }
+
+  private beginLaying(total: number): void {
+    this.layWanted = false
+    const step = Math.min(45, 6500 / Math.max(total, 1))
+    this.lay = { start: performance.now() + 500, step, total, last: -1 }
+    this.markers.visible = false
+    this.labels.visible = false
+    for (const o of this.terrain.children) if (o.userData.water) o.visible = false
+    // the camera comes down over the table as the map is laid
+    const toT = this.controls.target.clone()
+    const toP = this.camera.position.clone()
+    this.camera.position.copy(toT).add(toP.clone().sub(toT).multiplyScalar(1.3))
+    this.controls.update()
+    this.flyTo(toT, toP, total * step + 1200)
+    const skip = () => this.finishLaying()
+    window.addEventListener('keydown', skip, { once: true })
+    this.renderer.domElement.addEventListener('pointerdown', skip, { once: true })
+  }
+
+  private readonly layTmp = new THREE.Matrix4()
+  private layMatrix(g: TileGroup, item: number): THREE.Matrix4 {
+    const lay = this.lay!
+    const u = (performance.now() - lay.start - g.items[item].order * lay.step) / 320
+    if (u >= 1) return g.matrices[item]
+    if (u <= 0) return this.layTmp.makeScale(0, 0, 0)
+    const e = 1 - (1 - u) * (1 - u)
+    return this.layTmp.copy(g.matrices[item]).setPosition(g.centres[item].x, (1 - e) * 1.1, g.centres[item].z)
+  }
+
+  private finishLaying(): void {
+    if (!this.lay) return
+    this.lay = null
+    this.markers.visible = true
+    this.labels.visible = true
+    for (const o of this.terrain.children) if (o.userData.water) o.visible = true
+    this.fly = null
+    this.fitCamera()
+    this.updateLod(true)
+    this.buildMarkers()
+    void this.loadHi(this.builtFor)
+  }
+
+  /** War Room display: the table turns slowly by itself. */
+  setOrbit(on: boolean): void {
+    this.orbit = on
+  }
+
+  /**
+   * A picture of the table as a JPEG data URL: one hex close up, or the whole map. The frame is drawn and
+   * read in the same tick, then the camera is put back, so nothing on screen moves.
+   */
+  snapshot(hexId?: string): string | null {
+    if (this.lay || !this.groups.size) return null
+    const t = this.controls.target.clone()
+    const p = this.camera.position.clone()
+    const fly = this.fly
+    const moved = this.userMoved
+    if (hexId) {
+      const h = this.view?.campaign.hexes.find((x) => x.id === hexId)
+      if (!h) return null
+      const w = toWorld(h)
+      this.controls.target.set(w.x, 0.1, w.z)
+      this.camera.position.set(w.x + 0.6, 3.3, w.z + 4.6)
+    } else {
+      this.fitCamera()
+    }
+    this.camera.lookAt(this.controls.target)
+    this.camera.updateMatrixWorld()
+    this.lodFrom.set(Infinity, 0, 0)
+    this.updateLod(true)
+    const tilt = this.grade.uniforms.uTilt.value
+    this.grade.uniforms.uTilt.value = hexId ? 0.6 : 0
+    this.composer.render(0)
+    let url: string | null = null
+    try {
+      url = this.renderer.domElement.toDataURL('image/jpeg', 0.82)
+    } catch {
+      url = null
+    }
+    this.grade.uniforms.uTilt.value = tilt
+    this.controls.target.copy(t)
+    this.camera.position.copy(p)
+    this.camera.lookAt(t)
+    this.fly = fly
+    this.userMoved = moved
+    this.lodFrom.set(Infinity, 0, 0)
+    this.updateLod(true)
+    return url
+  }
+
   /** Keys (CRITIQUE 3.9): Space the whole map, Home the army to move, WASD pan, Q and E turn the table. */
   private onKey = (e: KeyboardEvent): void => {
     const el = e.target as HTMLElement | null
@@ -449,8 +551,8 @@ void main() {
       if (!groups.has(code)) groups.set(code, [])
       groups.get(code)!.push(item)
     }
-    for (const h of c.hexes) add(h.showTile, { q: h.q, r: h.r, rot: h.showRot, hexId: h.id })
-    for (const s of c.sea) add(s.tile, { q: s.q, r: s.r, rot: s.rot, hexId: null })
+    c.hexes.forEach((h, i) => add(h.showTile, { q: h.q, r: h.r, rot: h.showRot, hexId: h.id, order: i }))
+    c.sea.forEach((s, i) => add(s.tile, { q: s.q, r: s.r, rot: s.rot, hexId: null, order: c.hexes.length + i }))
 
     // Biome climate (looks only): runs from the map's south edge to its north edge; seeded per campaign.
     const northness = c.hexes.map((h) => -toWorld(h).z)
@@ -552,7 +654,8 @@ void main() {
     this.updateLod(true)
     this.buildMarkers()
     this.onReady?.()
-    void this.loadHi(sig)
+    if (this.layWanted) this.beginLaying(c.hexes.length + c.sea.length)
+    else void this.loadHi(sig)
   }
 
   private makeTileMesh(code: string, geo: THREE.BufferGeometry, n: number): THREE.InstancedMesh {
@@ -629,7 +732,7 @@ void main() {
     const weather = mesh.geometry.getAttribute('aWeather') as THREE.InstancedBufferAttribute
     const edges = mesh.geometry.getAttribute('aEdges') as THREE.InstancedBufferAttribute
     slots.forEach((item, slot) => {
-      mesh.setMatrixAt(slot, g.matrices[item])
+      mesh.setMatrixAt(slot, this.lay ? this.layMatrix(g, item) : g.matrices[item])
       owner.setXYZ(slot, g.owner[item * 3], g.owner[item * 3 + 1], g.owner[item * 3 + 2])
       state.setXYZW(slot, g.state[item * 4], g.state[item * 4 + 1], g.state[item * 4 + 2], g.state[item * 4 + 3])
       roof.setXYZ(slot, g.roof[item * 3], g.roof[item * 3 + 1], g.roof[item * 3 + 2])
@@ -1026,7 +1129,8 @@ void main() {
     }
     // every battle fought leaves its name on the field (the last one there, where there were several)
     const fields = new Map<string, string>()
-    for (const e of c.log) if (e.battle?.winnerId && e.hexId) fields.set(e.hexId, e.battle.name)
+    // (the log is kept newest first)
+    for (const e of c.log) if (e.battle?.winnerId && e.hexId && !fields.has(e.hexId)) fields.set(e.hexId, e.battle.name)
     for (const [hexId, name] of fields) {
       const h = c.hexes.find((x) => x.id === hexId)
       if (!h) continue
@@ -1093,6 +1197,18 @@ void main() {
       this.controls.target.lerpVectors(f.fromT, f.toT, e)
       this.camera.position.lerpVectors(f.fromP, f.toP, e)
       if (u >= 1) this.fly = null
+    }
+    if (this.lay) {
+      const lay = this.lay
+      const n = Math.floor((performance.now() - lay.start) / lay.step)
+      for (const g of this.groups.values()) this.fillMesh(g, g.lo, g.loSlots)
+      if (n > lay.last && n < lay.total && n % Math.max(1, Math.round(90 / lay.step)) === 0) this.onTileLaid?.()
+      lay.last = Math.max(lay.last, n)
+      if (n > lay.total + 320 / lay.step + 4) this.finishLaying()
+    }
+    if (this.orbit && !this.fly && !this.lay) {
+      const off = this.camera.position.clone().sub(this.controls.target).applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.00035)
+      this.camera.position.copy(this.controls.target).add(off)
     }
     this.controls.update()
     this.couplePitch()
@@ -1343,4 +1459,5 @@ function surfaceMasks(pos: Float32Array): { prot: Float32Array; canopy: Float32A
   }
   return { prot: out, canopy, built }
 }
+
 

@@ -21,17 +21,22 @@ import { loadTablePrefs, saveTablePrefs } from '../ui/prefs'
 import { audio, THUNDER } from '../audio'
 import type { AmbienceWeather } from '../audio'
 import SoundDesk from './SoundDesk'
+import DispatchCards from './Dispatch'
+import PrintGazette, { gazetteText } from './PrintGazette'
+import type { LogEntry } from '../campaign/types'
 
 interface Props {
   campaign: Campaign
   dispatch: Dispatch<Action>
+  /** War Room display: the same map with the controls put away; it follows the table and takes no orders. */
+  display?: boolean
 }
 
 const NONE: ReadonlySet<string> = new Set()
 
-export default function CampaignScreen({ campaign, dispatch }: Props) {
+export default function CampaignScreen({ campaign, dispatch, display }: Props) {
   const [selectedHexId, setSelectedHexId] = useState<string | null>(null)
-  const [showHelp, setShowHelp] = useState(() => !hasSeenHelp())
+  const [showHelp, setShowHelp] = useState(() => !display && !hasSeenHelp())
   const [editing, setEditing] = useState<Player | null>(null)
   const [gazetteOpen, setGazetteOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -78,10 +83,41 @@ export default function CampaignScreen({ campaign, dispatch }: Props) {
   const battleKey = campaign.pendingBattle ? `${campaign.pendingBattle.hexId}|${campaign.pendingBattle.turnIndex}` : ''
   const [ordersOpen, setOrdersOpen] = useState(true)
   const [rolls, setRolls] = useState<number[]>([])
+  const [picture, setPicture] = useState<string | null>(null)
   useEffect(() => {
     setOrdersOpen(true)
     setRolls([])
+    setPicture(null)
+    if (!battleKey) return
+    // once the piece has marched in, take the picture of the field for the orders
+    const hexId = battleKey.split('|')[0]
+    const t = window.setTimeout(() => setPicture(worldRef.current?.snapshot(hexId) ?? null), 1300)
+    return () => window.clearTimeout(t)
   }, [battleKey])
+
+  // The round dispatch: when the month or the season turns, what came over the wire is read out card by card.
+  const [cards, setCards] = useState<LogEntry[] | null>(null)
+  const turnKey = `${campaign.id}|${campaign.round}|${campaign.winter ?? ''}`
+  const seen = useRef({ key: turnKey, id: campaign.log[0]?.id ?? 0 })
+  useEffect(() => {
+    const latest = campaign.log[0]?.id ?? 0
+    if (seen.current.key !== turnKey) {
+      // the log is kept newest first; the cards are read oldest first
+      const fresh = campaign.log.filter((e) => e.id > seen.current.id && e.story && (e.kind === 'system' || e.kind === 'event')).reverse()
+      // the season's own card first, then the events
+      fresh.sort((a, b) => Number(!!a.hexId || !!a.players?.length) - Number(!!b.hexId || !!b.players?.length))
+      if (fresh.length && seen.current.key.split('|')[0] === campaign.id) setCards(fresh)
+    }
+    seen.current = { key: turnKey, id: latest }
+  }, [campaign]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Print the gazette: a picture of the map is taken, then the browser's print sheet opens.
+  const [printPicture, setPrintPicture] = useState<string | null>(null)
+  function printGazette() {
+    setPrintPicture(worldRef.current?.snapshot() ?? null)
+    setMenuOpen(false)
+    window.setTimeout(() => window.print(), 250)
+  }
 
   useEffect(() => saveTablePrefs(prefs), [prefs])
 
@@ -108,13 +144,16 @@ export default function CampaignScreen({ campaign, dispatch }: Props) {
     }
   }, [battleKey])
   useEffect(() => () => audio.setMusic('none'), [])
-  const latestStory = campaign.log.length ? campaign.log[campaign.log.length - 1].id : 0
+  const latestStory = campaign.log[0]?.id ?? 0
   const printed = useRef(latestStory)
   useEffect(() => {
     if (latestStory === printed.current) return
     printed.current = latestStory
     audio.play('tickerTick')
     audio.play('tickerCarriage', { delayMs: 420, volume: 0.7 })
+    // the War Room display goes to wherever the news is
+    const e = campaign.log[0]
+    if (display && e?.hexId && e.story) worldRef.current?.flyToHex(e.hexId)
   }, [latestStory])
   useEffect(() => {
     audio.play(gazetteOpen ? 'paperPull' : 'paperRustle', { volume: 0.8 })
@@ -125,6 +164,14 @@ export default function CampaignScreen({ campaign, dispatch }: Props) {
   useEffect(() => setHoldArmed(false), [campaign.turnIndex, selectedHexId, campaign.pendingBattle])
 
   const calendar = calendarOf(campaign)
+  // a campaign nobody has founded a capital in yet is new: its map is laid tile by tile, once
+  const [isNew] = useState(() => {
+    const fresh = campaign.phase === 'capitals' && campaign.players.every((p) => !p.capitalHexId)
+    const key = `hexmachine-laid-${campaign.id}`
+    if (!fresh || sessionStorage.getItem(key)) return false
+    sessionStorage.setItem(key, '1')
+    return true
+  })
   const activePlayer = campaign.players[campaign.activePlayerIndex]
   const choosingCapitals = campaign.phase === 'capitals'
   const activeArmy = campaign.armies.find((a) => a.playerId === activePlayer.id)
@@ -231,11 +278,11 @@ export default function CampaignScreen({ campaign, dispatch }: Props) {
     ) : undefined
 
   return (
-    <div className="table">
+    <div className={`table${display ? ' display' : ''}`}>
       <HexWorld
         campaign={shown}
         selectedHexId={replay === null ? selectedHexId : null}
-        reachable={replay === null ? reachable : NONE}
+        reachable={replay === null && !display ? reachable : NONE}
         highlight={choosingCapitals && replay === null ? capitalSites : undefined}
         onSelectHex={(id) => replay === null && setSelectedHexId(id)}
         onActivateHex={(id) => {
@@ -244,8 +291,11 @@ export default function CampaignScreen({ campaign, dispatch }: Props) {
           else if (choosingCapitals && capitalSites.has(id)) found(id)
         }}
         options={{ clouds: prefs.clouds, labels: prefs.labels }}
+        lay={isNew}
+        orbit={display}
         onWorld={(w) => {
           worldRef.current = w
+          if (w) w.onTileLaid = () => audio.play('tileClack', { volume: 0.5, rate: 0.9 + Math.random() * 0.3 })
           if (w)
             w.onLightning = () =>
               audio.play(THUNDER[Math.floor(Math.random() * THUNDER.length)], { delayMs: 250 + Math.random() * 1400, volume: 0.55 + Math.random() * 0.3 })
@@ -374,10 +424,14 @@ export default function CampaignScreen({ campaign, dispatch }: Props) {
           rolls={rolls}
           onRoll={() => setRolls((r) => [...r, 1 + Math.floor(Math.random() * 6)])}
           onMinimise={() => setOrdersOpen(false)}
-          picture={null}
+          picture={picture}
           hidden={!ordersOpen}
         />
       )}
+      {cards && !pb && replay === null && (
+        <DispatchCards campaign={campaign} entries={cards} onShow={show} onDone={() => (setCards(null), worldRef.current?.showWholeMap())} auto={display} />
+      )}
+      <PrintGazette campaign={campaign} picture={printPicture} />
       {menuOpen && (
         <Menu
           campaign={campaign}
@@ -393,6 +447,19 @@ export default function CampaignScreen({ campaign, dispatch }: Props) {
           }}
           onNewCampaign={() => dispatch({ type: 'RESET' })}
           sound={<SoundDesk />}
+          extras={
+            <>
+              <button type="button" className="btn" onClick={printGazette}>
+                Print the gazette
+              </button>
+              <button type="button" className="btn" onClick={() => void navigator.clipboard?.writeText(gazetteText(campaign))}>
+                Copy it as text
+              </button>
+              <button type="button" className="btn" title="The same map for a TV at the gaming table" onClick={() => window.open(`${location.pathname}?display=1`, 'hexmachine-war-room')}>
+                War Room display
+              </button>
+            </>
+          }
         />
       )}
       {showHelp && (
@@ -513,3 +580,4 @@ function Readout({ campaign, hex, active, hint, canMarch, canFound, onMarch, onF
     </div>
   )
 }
+

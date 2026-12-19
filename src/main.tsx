@@ -17,7 +17,8 @@ import './index.css'
 import { audio } from './audio'
 
 // Browsers only let sound start from a touch or a key press (docs/AUDIO.md).
-audio.attachUnlock()
+// The War Room display stays silent: it runs beside the table on the same device.
+if (!new URLSearchParams(location.search).has('display')) audio.attachUnlock()
 
 // Paper objects (the gazette, battle orders, the rules) are printed on the parchment texture in public/.
 document.documentElement.style.setProperty('--parchment', `url(${import.meta.env.BASE_URL}art/parchment.png)`)
@@ -37,4 +38,5 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 )
+
 

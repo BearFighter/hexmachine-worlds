@@ -1,56 +1,115 @@
+import { useEffect, useMemo, useState } from 'react'
 import { Shield } from './Heraldry'
+import HexWorld from './HexWorld'
+import { gazetteEntries } from './Gazette'
 import { getStandings } from '../campaign/engine'
 import type { Campaign } from '../campaign/types'
 
 interface Props {
   campaign: Campaign
-  onNewCampaign: () => void
+  /** Not given on the War Room display, which takes no orders. */
+  onNewCampaign?: () => void
 }
 
+const NONE: ReadonlySet<string> = new Set()
+
+/**
+ * The end of the campaign (CRITIQUE 5.5): the world is replayed from the first month, the headlines
+ * passing as they happened, beside the standings as the engine computes them and each realm's record.
+ * The record is a tally of what the log holds; nothing here scores anything.
+ */
 export default function VictoryScreen({ campaign, onNewCampaign }: Props) {
   const standings = getStandings(campaign)
   const winner = standings[0]
+  const frames = campaign.timeline
+  const [at, setAt] = useState(0)
+  useEffect(() => {
+    if (frames.length < 2) return
+    const t = window.setTimeout(() => setAt((at + 1) % frames.length), at === frames.length - 1 ? 6000 : 1300)
+    return () => window.clearTimeout(t)
+  }, [at, frames.length])
+  const frame = frames[at]
+  const shown = useMemo(() => {
+    if (!frame) return campaign
+    return {
+      ...campaign,
+      round: frame.round,
+      winter: frame.winter,
+      armies: [],
+      pendingBattle: null,
+      log: campaign.log.filter((e) => e.round <= frame.round),
+      hexes: campaign.hexes.map((h, i) => ({ ...h, owner: frame.owners[i] >= 0 ? (campaign.players[frame.owners[i]]?.id ?? null) : null })),
+    }
+  }, [campaign, frame])
+  const headlines = useMemo(() => gazetteEntries(shown).slice(0, 3), [shown])
+  const record = (id: string) => {
+    const battles = campaign.log.filter((e) => e.battle?.winnerId && (e.battle.attackerId === id || e.battle.defenderId === id))
+    return {
+      fought: battles.length,
+      won: battles.filter((e) => e.battle!.winnerId === id).length,
+      taken: campaign.log.filter((e) => e.kind === 'conquest' && e.players?.[0] === id).length,
+      lost: campaign.log.filter((e) => e.kind === 'conquest' && e.from === id).length,
+    }
+  }
 
   return (
-    <div className="victory-screen">
-      <div className="victory-card">
-        <div className="victory-body">
-          <div className="eyebrow center">After {campaign.rounds} rounds of war</div>
-          <h1>Campaign Complete</h1>
-          <p className="victory-winner">
-            <Shield heraldry={winner.player.heraldry} size={40} /> {winner.player.name} of {winner.player.faction} holds the field
-          </p>
-          <table className="standings-table">
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>Player</th>
-                <th>Hexes</th>
-                <th>Army</th>
-                <th>Battles Won</th>
-              </tr>
-            </thead>
-            <tbody>
-              {standings.map((s) => (
+    <div className="table victory">
+      <HexWorld campaign={shown} selectedHexId={null} reachable={NONE} onSelectHex={() => {}} options={{ clouds: true, labels: true }} orbit />
+      <div className="table-lip" />
+      {frame && (
+        <div className="victory-wire">
+          <span className="plate brassm engrave">{frame.date}</span>
+          {headlines.map((e) => (
+            <span className="victory-headline" key={e.id}>
+              {e.story!.headline}
+            </span>
+          ))}
+        </div>
+      )}
+      <div className="victory-card paper">
+        <div className="eyebrow center">After {campaign.rounds} rounds of war</div>
+        <h1>Campaign Complete</h1>
+        <p className="victory-winner">
+          <Shield heraldry={winner.player.heraldry} size={40} /> {winner.player.name} of {winner.player.faction} holds the field
+        </p>
+        <table className="standings-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Realm</th>
+              <th>Hexes</th>
+              <th title="Battles won of battles fought">Battles</th>
+              <th title="Hexes taken from others, and lost to them">Taken / lost</th>
+            </tr>
+          </thead>
+          <tbody>
+            {standings.map((s) => {
+              const r = record(s.player.id)
+              return (
                 <tr key={s.player.id}>
                   <td>{s.rank}</td>
                   <td>
-                    <Shield heraldry={s.player.heraldry} size={18} /> {s.player.name}{' '}
-                    <span className="muted">· {s.player.faction}</span>
+                    <Shield heraldry={s.player.heraldry} size={18} /> {s.player.name} <span className="muted">· {s.player.faction}</span>
                   </td>
                   <td>{s.hexes}</td>
-                  <td>{s.army.points} pts</td>
-                  <td>{s.player.battlesWon}</td>
+                  <td>
+                    {r.won} of {r.fought}
+                  </td>
+                  <td>
+                    {r.taken} / {r.lost}
+                  </td>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-          <div className="ornament">◆ ◆ ◆</div>
+              )
+            })}
+          </tbody>
+        </table>
+        {onNewCampaign && (
           <button className="btn btn-primary" onClick={onNewCampaign}>
             Start a New Campaign
           </button>
-        </div>
+        )}
       </div>
     </div>
   )
 }
+

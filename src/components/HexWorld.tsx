@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Campaign } from '../campaign/types'
+import { PACKS, SETTLEMENTS, WEATHER_NAMES } from '../campaign/data'
+import { legendaryOf } from '../campaign/map'
+import { weatherMap } from '../campaign/weather'
 import { WorldRenderer } from '../world/renderer'
 import type { WorldOptions } from '../world/renderer'
 
@@ -12,12 +15,16 @@ interface Props {
   /** Double-click or double-tap on a hex: select and act in one gesture. */
   onActivateHex?: (id: string) => void
   options?: WorldOptions
+  /** A new campaign: lay the map tile by tile before play. */
+  lay?: boolean
+  /** War Room display: the table turns by itself and takes no orders. */
+  orbit?: boolean
   onWorld?: (world: WorldRenderer | null) => void
 }
 
 const EMPTY: ReadonlySet<string> = new Set()
 
-export default function HexWorld({ campaign, selectedHexId, reachable, highlight = EMPTY, onSelectHex, onActivateHex, options, onWorld }: Props) {
+export default function HexWorld({ campaign, selectedHexId, reachable, highlight = EMPTY, onSelectHex, onActivateHex, options, lay, orbit, onWorld }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const worldRef = useRef<WorldRenderer | null>(null)
   const selectRef = useRef(onSelectHex)
@@ -27,6 +34,9 @@ export default function HexWorld({ campaign, selectedHexId, reachable, highlight
   const worldCb = useRef(onWorld)
   worldCb.current = onWorld
   const [loading, setLoading] = useState(true)
+  const campaignRef = useRef(campaign)
+  campaignRef.current = campaign
+  const [hover, setHover] = useState<{ id: string; x: number; y: number } | null>(null)
 
   useEffect(() => {
     const container = containerRef.current!
@@ -34,6 +44,8 @@ export default function HexWorld({ campaign, selectedHexId, reachable, highlight
     worldRef.current = world
     worldCb.current?.(world)
     world.onReady = () => setLoading(false)
+    if (lay) world.layOnBuild()
+    if (orbit) world.setOrbit(true)
     ;(window as unknown as { __hexWorld?: WorldRenderer }).__hexWorld = world
     const observer = new ResizeObserver(() => world.resize())
     observer.observe(container)
@@ -62,9 +74,31 @@ export default function HexWorld({ campaign, selectedHexId, reachable, highlight
       lastAt = now
       selectRef.current(id)
     }
+    // hover (mouse only): a small plate by the cursor says what the hex is
+    let pending = 0
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse' || e.buttons) {
+        setHover(null)
+        return
+      }
+      if (pending) return
+      const { clientX, clientY } = e
+      pending = requestAnimationFrame(() => {
+        pending = 0
+        const id = world.pick(clientX, clientY)
+        const rect = container.getBoundingClientRect()
+        setHover(id ? { id, x: clientX - rect.left, y: clientY - rect.top } : null)
+      })
+    }
+    const onLeave = () => setHover(null)
+    el.addEventListener('pointermove', onMove)
+    el.addEventListener('pointerleave', onLeave)
     el.addEventListener('pointerdown', onDown)
     el.addEventListener('pointerup', onUp)
     return () => {
+      el.removeEventListener('pointermove', onMove)
+      el.removeEventListener('pointerleave', onLeave)
+      cancelAnimationFrame(pending)
       el.removeEventListener('pointerdown', onDown)
       el.removeEventListener('pointerup', onUp)
       observer.disconnect()
@@ -85,6 +119,35 @@ export default function HexWorld({ campaign, selectedHexId, reachable, highlight
   return (
     <div className="hex-world" ref={containerRef}>
       {loading && <div className="hex-world-loading">Laying the tiles…</div>}
+      {hover && <HoverPlate campaign={campaign} hexId={hover.id} x={hover.x} y={hover.y} />}
+    </div>
+  )
+}
+
+
+/** What a hex is, by the cursor: the place, who holds it, the weather, and the battles fought there. */
+function HoverPlate({ campaign, hexId, x, y }: { campaign: Campaign; hexId: string; x: number; y: number }) {
+  const hex = campaign.hexes.find((h) => h.id === hexId)
+  if (!hex) return null
+  const settled = hex.settlement !== 'none' && hex.settlement !== 'barren'
+  const title = legendaryOf(hex) ?? (hex.razed ? 'Ruins' : settled ? SETTLEMENTS[hex.settlement].label : PACKS[hex.pack].label)
+  const owner = hex.owner ? campaign.players.find((p) => p.id === hex.owner) : null
+  const army = campaign.armies.find((a) => a.hexId === hex.id)
+  const armyOwner = army ? campaign.players.find((p) => p.id === army.playerId) : null
+  const w = weatherMap(campaign).get(hex.id)
+  const battles = campaign.log.filter((e) => e.hexId === hex.id && e.battle?.winnerId)
+  return (
+    <div className="hover-plate" style={{ left: x + 16, top: y + 14 }}>
+      <b>{title}</b>
+      <span>{owner ? `Held by ${owner.name}` : 'Unclaimed'}</span>
+      {armyOwner && <span>{armyOwner.name}'s army is here</span>}
+      {w && w.kind !== 'clear' && <span>{WEATHER_NAMES[w.kind]}</span>}
+      {battles.map((e) => (
+        <i key={e.id}>
+          {e.battle!.name}
+          {e.date ? `, ${e.date.split(' · ').slice(1).join(' ')}` : ''}: {campaign.players.find((p) => p.id === e.battle!.winnerId)?.name} held the field
+        </i>
+      ))}
     </div>
   )
 }

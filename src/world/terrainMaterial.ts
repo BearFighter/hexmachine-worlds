@@ -89,7 +89,7 @@ export function createTerrainMaterial(family: number, waterMm: number): THREE.Me
     uSeason: season,
   }
   mat.userData.uniforms = uniforms
-  mat.customProgramCacheKey = () => 'hexton-terrain-v14'
+  mat.customProgramCacheKey = () => 'hexton-terrain-v17'
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms, { uClimate: climate, uPolitical: political })
     shader.vertexShader = shader.vertexShader
@@ -338,10 +338,15 @@ float hx_edgeDist(vec2 p) {
   float southern = smoothstep(0.35, 0.75, temp);
   vec3 roof = townHash < 0.25 ? roofThatch : (townHash < 0.25 + 0.75 * southern ? roofTerracotta : roofSlate);
   // a realm's towns and farms are roofed in its colour (vState.w: the hex is held; castles keep stone)
-  if (vState.w > 0.0 && vState.w < 1.5) roof = vRoof;
+  // ... painted slate under the same grime as everything else, not plastic (CRITIQUE 3.4)
+  if (vState.w > 0.0 && vState.w < 1.5) roof = mix(vRoof, vRoof * 0.55, 0.35 + 0.3 * n2);
   if (vState.w > 1.5) roof = vec3(0.090, 0.075, 0.065);   // razed: burned-out roofs
   roof *= (0.82 + 0.3 * cell) * (0.9 + 0.2 * n2);
-  vec3 wall = mix(vec3(0.740, 0.690, 0.580), vec3(0.560, 0.510, 0.440), n1) * (0.9 + 0.2 * n2);
+  roof = mix(roof, vec3(0.10, 0.09, 0.08), smoothstep(0.55, 0.9, n1) * 0.45);     // chimney soot
+  // walls per town: soot-stained brick, dark timber and plaster, or grey stone
+  float wallPick = hx_hash(floor(vTile * 7.0) + 9.5);
+  vec3 wallBase = wallPick < 0.4 ? vec3(0.420, 0.240, 0.180) : (wallPick < 0.75 ? vec3(0.550, 0.500, 0.420) : vec3(0.470, 0.460, 0.440));
+  vec3 wall = mix(wallBase, wallBase * 0.74, n1) * (0.9 + 0.2 * n2);
   vec3 stone = mix(vec3(0.450, 0.440, 0.420), vec3(0.620, 0.600, 0.560), n1) * (0.85 + 0.3 * n2);
   vec3 b = slope > 0.72 ? wall : roof;
   if (fort) {
@@ -366,6 +371,11 @@ float hx_edgeDist(vec2 p) {
   if (town) {
     float above = max(lump, smoothstep(3.5, 4.5, hmm));
     c = mix(c, b, above);
+    c *= 1.0 - 0.18 * smoothstep(0.5, 4.0, vBuilt);            // soot lies on the whole built-up quarter
+    // lit windows: at dusk, in the Winter and under storm cloud some of the walls show a lamp (3.7)
+    float duskAmt = max(max(uSeason.w, 0.6 * uSeason.z), vWeather.y * 0.8);
+    float pane = step(0.78, hx_hash(floor(vec3(wp.x * 64.0, hmm * 1.3, wp.z * 64.0)) + 3.5)) * step(0.25, fract(hmm * 1.3)) * step(fract(hmm * 1.3), 0.8);
+    if (vState.w < 1.5) totalEmissiveRadiance += vec3(1.0, 0.56, 0.20) * pane * above * step(0.72, slope) * duskAmt * 1.7;
     vec3 street = vec3(0.420, 0.390, 0.340) * (0.85 + 0.3 * n2);
     float streetMask = (1.0 - above) * smoothstep(0.85, 0.55, slope) * smoothstep(1.4, 1.0, hmm + 0.4);
     c = mix(c, street, streetMask * 0.7);
@@ -407,6 +417,9 @@ float hx_edgeDist(vec2 p) {
   c *= 1.0 - 0.3 * vWeather.y;
   c *= 1.0 - 0.18 * vWeather.z * (1.0 - snow);
 
+  // a shade grimmer overall: less saturated, a little darker (3.4)
+  c = mix(vec3(dot(c, vec3(0.30, 0.59, 0.11))), c, 0.88) * 0.94;
+
   // palette above is authored in sRGB; lighting works in linear
   c = pow(clamp(c, 0.0, 1.0), vec3(2.2));
 
@@ -436,17 +449,23 @@ float hx_edgeDist(vec2 p) {
     c = mix(c, vOwner, held * hair * 0.22);
     c = mix(c, vOwner, held * outer * 0.94);
   }
-  // selection and reach are galvanic blue-white; orange is left to independent settlements
-  vec3 galvanic = vec3(0.205, 0.570, 0.830);
+  // where the army may march, and the capital tiles on offer: ringed in gold, since the illusion's own
+  // light is galvanic blue and a blue ring is lost in it. The chosen hex is ringed white-hot.
+  vec3 gold = vec3(1.0, 0.62, 0.12);
   float pulse = 0.65 + 0.35 * sin(uTime * 3.0);
   if (vState.z > 0.0) {
-    c = mix(c, galvanic, inner * 0.16 * pulse);
-    c = mix(c, galvanic * 1.25, band * 0.85 * pulse);       // reachable / capital tile
+    c = mix(c, gold, inner * 0.07 * pulse);
+    c = mix(c, gold * 1.3, band * 0.92 * pulse);
+    totalEmissiveRadiance += gold * band * 0.5 * pulse;
   }
-  if (vState.y > 0.0) c = mix(c, vec3(0.80, 0.95, 1.0) * 1.5, band);     // selected
+  if (vState.y > 0.0) {
+    c = mix(c, vec3(1.0, 0.95, 0.85) * 1.5, band);
+    totalEmissiveRadiance += vec3(1.0, 0.9, 0.7) * band * 0.6;
+  }
   diffuseColor.rgb = c;
 }`,
       )
   }
   return mat
 }
+

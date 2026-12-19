@@ -27,6 +27,8 @@ interface Props {
   dispatch: Dispatch<Action>
 }
 
+const NONE: ReadonlySet<string> = new Set()
+
 export default function CampaignScreen({ campaign, dispatch }: Props) {
   const [selectedHexId, setSelectedHexId] = useState<string | null>(null)
   const [showHelp, setShowHelp] = useState(() => !hasSeenHelp())
@@ -37,6 +39,40 @@ export default function CampaignScreen({ campaign, dispatch }: Props) {
   const [holdArmed, setHoldArmed] = useState(false)
   const [prefs, setPrefs] = useState(loadTablePrefs)
   const worldRef = useRef<WorldRenderer | null>(null)
+
+  // The chronicle: look back through the campaign's timeline and watch the world change hands. Read-only.
+  const [replay, setReplay] = useState<number | null>(null)
+  const [playing, setPlaying] = useState(false)
+  const frames = campaign.timeline
+  useEffect(() => {
+    if (!playing || replay === null) return
+    if (replay >= frames.length - 1) {
+      setPlaying(false)
+      return
+    }
+    const t = window.setTimeout(() => setReplay(replay + 1), 1100)
+    return () => window.clearTimeout(t)
+  }, [playing, replay, frames.length])
+  const shown = useMemo(() => {
+    const f = replay === null ? null : frames[replay]
+    if (!f) return campaign
+    return {
+      ...campaign,
+      round: f.round,
+      winter: f.winter,
+      armies: [],
+      pendingBattle: null,
+      log: campaign.log.filter((e) => e.round <= f.round),
+      hexes: campaign.hexes.map((h, i) => ({ ...h, owner: f.owners[i] >= 0 ? (campaign.players[f.owners[i]]?.id ?? null) : null })),
+    }
+  }, [campaign, frames, replay])
+  // back after a break: the gazette comes out, so the table opens on the story so far
+  useEffect(() => {
+    const KEY = 'hexmachine-last-played'
+    const last = Number(localStorage.getItem(KEY) ?? 0)
+    if (last && Date.now() - last > 8 * 3600 * 1000 && campaign.log.some((e) => e.story)) setGazetteOpen(true)
+    localStorage.setItem(KEY, String(Date.now()))
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // the battle at the table: is its sheet out, and the weather dice rolled so far
   const battleKey = campaign.pendingBattle ? `${campaign.pendingBattle.hexId}|${campaign.pendingBattle.turnIndex}` : ''
@@ -197,12 +233,13 @@ export default function CampaignScreen({ campaign, dispatch }: Props) {
   return (
     <div className="table">
       <HexWorld
-        campaign={campaign}
-        selectedHexId={selectedHexId}
-        reachable={reachable}
-        highlight={choosingCapitals ? capitalSites : undefined}
-        onSelectHex={setSelectedHexId}
+        campaign={shown}
+        selectedHexId={replay === null ? selectedHexId : null}
+        reachable={replay === null ? reachable : NONE}
+        highlight={choosingCapitals && replay === null ? capitalSites : undefined}
+        onSelectHex={(id) => replay === null && setSelectedHexId(id)}
         onActivateHex={(id) => {
+          if (replay !== null) return
           if (reachable.has(id)) march(id)
           else if (choosingCapitals && capitalSites.has(id)) found(id)
         }}
@@ -215,6 +252,29 @@ export default function CampaignScreen({ campaign, dispatch }: Props) {
         }}
       />
       <div className="table-lip" />
+      {replay !== null && frames[replay] && (
+        <div className="chronicle iron">
+          <span className="plate brassm engrave">{frames[replay].date}</span>
+          <button type="button" className="btn" onClick={() => setPlaying((p) => !p)}>
+            {playing ? 'Pause' : 'Play'}
+          </button>
+          <input
+            type="range"
+            min={0}
+            max={frames.length - 1}
+            step={1}
+            value={replay}
+            aria-label="Chronicle"
+            onChange={(e) => {
+              setPlaying(false)
+              setReplay(Number(e.target.value))
+            }}
+          />
+          <button type="button" className="btn btn-fire" onClick={() => (setPlaying(false), setReplay(null))}>
+            Back to now
+          </button>
+        </div>
+      )}
 
       {gazetteOpen && <Gazette campaign={campaign} onClose={() => setGazetteOpen(false)} onShow={show} />}
       {setupOpen && selectedHex && (
@@ -234,6 +294,26 @@ export default function CampaignScreen({ campaign, dispatch }: Props) {
         <div className="rail-top">
           <Ticker entries={stories} open={gazetteOpen} onToggle={() => setGazetteOpen((o) => !o)} notice={battleNotice} />
           <span className="cap rail-gazette-cap">{gazetteOpen ? 'Gazette · press to put away' : 'Gazette · press to read'}</span>
+          {frames.length > 1 && (
+            <button
+              type="button"
+              className="plate brassm engrave rail-menu"
+              title="Watch the world change hands"
+              onClick={() => {
+                audio.play('leverClunk')
+                if (replay === null) {
+                  setReplay(0)
+                  setPlaying(true)
+                  worldRef.current?.showWholeMap()
+                } else {
+                  setPlaying(false)
+                  setReplay(null)
+                }
+              }}
+            >
+              Chronicle
+            </button>
+          )}
           <button type="button" className="plate brassm engrave rail-menu" onClick={() => setMenuOpen(true)}>
             Menu
           </button>
@@ -273,6 +353,11 @@ export default function CampaignScreen({ campaign, dispatch }: Props) {
             caption={caption}
             mood={mood}
             onPress={() => {
+              if (replay !== null) {
+                setPlaying(false)
+                setReplay(null)
+                return
+              }
               audio.play(mood === 'dark' ? 'uiTick' : 'leverClunk')
               if (mood !== 'dark') audio.play('furnaceWhoosh', { delayMs: 90, volume: 0.6 })
               press()

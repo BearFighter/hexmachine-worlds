@@ -966,6 +966,21 @@ void main() {
       label.userData.band = 'far'
       this.labels.add(label)
     }
+    // every battle fought leaves its name on the field (the last one there, where there were several)
+    const fields = new Map<string, string>()
+    for (const e of c.log) if (e.battle?.winnerId && e.hexId) fields.set(e.hexId, e.battle.name)
+    for (const [hexId, name] of fields) {
+      const h = c.hexes.find((x) => x.id === hexId)
+      if (!h) continue
+      const el = document.createElement('div')
+      el.className = 'battle-label'
+      el.textContent = `\u2694 ${name}`
+      const label = new CSS2DObject(el)
+      const w = toWorld(h)
+      label.position.set(w.x, 0.45, w.z + 0.45)
+      label.userData.band = 'near'
+      this.labels.add(label)
+    }
     for (const h of c.hexes) {
       const tile = TILES[h.tile]
       if (!tile?.legendary) continue

@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { defaultHeraldry, FACTIONS } from '../campaign/data'
+import { defaultHeraldry, FACTION_HERALDRY, FACTIONS } from '../campaign/data'
 import { setsForPlayers } from '../campaign/map'
 import type { Heraldry, SetupConfig } from '../campaign/types'
-import { Banner, HeraldryEditor } from './Heraldry'
+import { HeraldryEditor, Shield } from './Heraldry'
 
 interface Props {
   onStart: (config: SetupConfig) => void
@@ -21,19 +21,38 @@ interface PlayerRow {
   name: string
   faction: string
   heraldry: Heraldry
+  /** The player chose this heraldry by hand: changing faction leaves it alone. */
+  custom?: boolean
 }
 
-const defaultRow = (i: number): PlayerRow => ({ name: '', faction: FACTIONS[i % FACTIONS.length], heraldry: defaultHeraldry(i) })
+/** A faction's starting colours; if another row already flies them, the numbered default instead. */
+function heraldryFor(faction: string, i: number, others: PlayerRow[]): Heraldry {
+  const f = FACTION_HERALDRY[faction]
+  if (f && !others.some((o) => o.heraldry.primary === f.primary)) return { ...f }
+  return defaultHeraldry(i)
+}
+
+const defaultRow = (i: number, others: PlayerRow[] = []): PlayerRow => {
+  const faction = FACTIONS[i % FACTIONS.length]
+  return { name: '', faction, heraldry: heraldryFor(faction, i, others) }
+}
 
 export default function SetupScreen({ onStart }: Props) {
-  const [players, setPlayers] = useState<PlayerRow[]>(() => [defaultRow(0), defaultRow(1)])
+  const [players, setPlayers] = useState<PlayerRow[]>(() => {
+    const a = defaultRow(0)
+    return [a, defaultRow(1, [a])]
+  })
   const [rounds, setRounds] = useState(10)
   const [seed, setSeed] = useState('')
   const [editing, setEditing] = useState<number | null>(null)
   const [unusedCapitals, setUnusedCapitals] = useState<'unexplored' | 'independent'>('unexplored')
 
   function setCount(n: number) {
-    setPlayers((rows) => Array.from({ length: n }, (_, i) => rows[i] ?? defaultRow(i)))
+    setPlayers((rows) => {
+      const next = rows.slice(0, n)
+      while (next.length < n) next.push(defaultRow(next.length, next))
+      return next
+    })
   }
   function setRow(i: number, patch: Partial<PlayerRow>) {
     setPlayers((rows) => rows.map((r, k) => (k === i ? { ...r, ...patch } : r)))
@@ -53,8 +72,8 @@ export default function SetupScreen({ onStart }: Props) {
     <div className="setup-screen">
       <div className="setup-card">
         <header className="setup-header">
-          <img className="setup-logo" src="/art/warmachine-logo.png" alt="Warmachine" />
-          <h1>Immoren Campaign</h1>
+          <div className="eyebrow">Warmachine MK4 · the muster roll</div>
+          <h1>HexMachine: Worlds</h1>
           <p className="setup-subtitle">
             A Warmachine MK4 campaign for 2 to 20 players. Every campaign lays a new Mighty Empires
             map from Hexton Hills tiles; the battles are fought on the tabletop.
@@ -86,7 +105,7 @@ export default function SetupScreen({ onStart }: Props) {
                   aria-label={`Player ${i + 1} colours and icon`}
                   onClick={() => setEditing(i)}
                 >
-                  <Banner heraldry={p.heraldry} size={26} />
+                  <Shield heraldry={p.heraldry} size={30} />
                 </button>
                 <input
                   aria-label={`Player ${i + 1} name`}
@@ -97,7 +116,12 @@ export default function SetupScreen({ onStart }: Props) {
                 <select
                   aria-label={`Player ${i + 1} faction`}
                   value={p.faction}
-                  onChange={(e) => setRow(i, { faction: e.target.value })}
+                  onChange={(e) =>
+                    setRow(i, {
+                      faction: e.target.value,
+                      ...(p.custom ? {} : { heraldry: heraldryFor(e.target.value, i, players.filter((_, k) => k !== i)) }),
+                    })
+                  }
                 >
                   {FACTIONS.map((f) => (
                     <option key={f} value={f}>
@@ -153,7 +177,7 @@ export default function SetupScreen({ onStart }: Props) {
             heraldry={players[editing].heraldry}
             onClose={() => setEditing(null)}
             onSave={(h) => {
-              setRow(editing, { heraldry: h })
+              setRow(editing, { heraldry: h, custom: true })
               setEditing(null)
             }}
           />
@@ -164,8 +188,8 @@ export default function SetupScreen({ onStart }: Props) {
         </button>
 
         <footer className="setup-footer muted">
-          Armies start at 30 points (Recon) and can grow to 100 (Grand Melee). Battles are played
-          with the MK4 rules on the battlefield the hex provides.
+          Armies start at 30 points (Recon) and can grow to 100 (Grand Melee). Battles are played with the MK4
+          rules on the battlefield the hex provides.
         </footer>
       </div>
     </div>

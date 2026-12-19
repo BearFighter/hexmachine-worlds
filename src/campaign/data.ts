@@ -82,7 +82,7 @@ export function battlefieldText(hex: Hex, scenario?: string): string {
   if (site?.legendary)
     return scenario
       ? `${site.name}, a legendary site: fight the Oblivion scenario ${scenario}, rolled at random.`
-      : `${site.name}, a legendary site: fight the next scenario on Oblivion's scenario tree (p88). The app does not track the tree yet.`
+      : `${site.name}, a legendary site: fight the next scenario on Oblivion's scenario tree (p88).`
   return `Roll the battlefield on the Mighty Empires Terrain Table (p52), ${PACKS[hex.pack].terrainTableColumn} column.`
 }
 
@@ -193,4 +193,49 @@ export const WEATHER_NAMES: Record<import('./types').WeatherKind, string> = {
   storm: 'Thunderstorm',
   snow: 'Snow',
   blizzard: 'Blizzard',
+}
+
+/**
+ * The same rulings as WEATHER_BATTLE_EFFECTS, laid out as the D6 table they are, for the battle orders'
+ * roll aid. Each row: the D6 faces it covers and Damon's words for the result. Nothing here is new.
+ */
+export const WEATHER_ROLLS: Partial<Record<import('./types').WeatherKind, { on: number[]; result: string }[]>> = {
+  rain: [
+    { on: [1, 2, 3], result: 'LOS is 24".' },
+    { on: [4, 5, 6], result: 'No effect.' },
+  ],
+  storm: [
+    { on: [1], result: 'LOS is 24" and each player selects a warjack of their own to suffer Disruption for one round.' },
+    { on: [2, 3], result: 'LOS is 24".' },
+    { on: [4, 5, 6], result: 'No effect.' },
+  ],
+  blizzard: [
+    { on: [1, 2], result: 'Ranged attacks fire at -1 and LOS is 12".' },
+    { on: [3, 4], result: 'LOS is 24".' },
+    { on: [5, 6], result: 'Light snow, no effect.' },
+  ],
+}
+
+/**
+ * Starting colours for a faction when it is picked in setup (looks only; players can change them).
+ * Approximations of the studio paint schemes from docs/CRITIQUE.md 1.7, for Damon to correct.
+ */
+export const FACTION_HERALDRY: Record<string, { primary: string; secondary: string; icon: string }> = {
+  Cygnar: { primary: '#1f4e9c', secondary: '#e0b93a', icon: 'delapouite/griffin-symbol' },
+  Khador: { primary: '#a3161a', secondary: '#d8c06a', icon: 'lorc/anvil' },
+  'Protectorate of Menoth': { primary: '#e6dcc0', secondary: '#7d1a2a', icon: 'lorc/barbed-sun' },
+  Cryx: { primary: '#1c241a', secondary: '#8fd13a', icon: 'lorc/broken-skull' },
+  'Retribution of Scyrah': { primary: '#dfe5e3', secondary: '#2f8f86', icon: 'lorc/sun' },
+  'Circle Orboros': { primary: '#3d5a2a', secondary: '#b98a4a', icon: 'lorc/stag-head' },
+  'Legion of Everblight': { primary: '#aac3d6', secondary: '#4a2f5a', icon: 'lorc/dragon-head' },
+  Skorne: { primary: '#8a1f1a', secondary: '#c9a23a', icon: 'lorc/crossed-swords' },
+  Trollbloods: { primary: '#3f6f8f', secondary: '#c9b48a', icon: 'lorc/hammer-drop' },
+  'Convergence of Cyriss': { primary: '#8a6a2f', secondary: '#d9dde2', icon: 'lorc/gears' },
+  'Crucible Guard': { primary: '#c79a1e', secondary: '#2a2a2e', icon: 'lorc/fizzing-flask' },
+  Grymkin: { primary: '#5a2f6b', secondary: '#e58a2b', icon: 'lorc/evil-moon' },
+  Infernals: { primary: '#1a1418', secondary: '#b0527f', icon: 'lorc/horned-skull' },
+  'Dusk House Kallyss': { primary: '#3a2f5c', secondary: '#c9ccd6', icon: 'lorc/moon' },
+  'Orgoth Sea Raiders': { primary: '#5c1616', secondary: '#b07a3a', icon: 'lorc/trident' },
+  Mercenaries: { primary: '#5c4a36', secondary: '#c9c2b0', icon: 'lorc/crown-coin' },
+  Minions: { primary: '#4f5a3a', secondary: '#c9c2b0', icon: 'lorc/animal-skull' },
 }

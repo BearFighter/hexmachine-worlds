@@ -51,8 +51,7 @@ export default function HowToPlay({ onClose }: Props) {
               <li>Each player takes one turn.</li>
               <li>
                 When the last player ends their turn, the round closes: every realm collects its revenue
-                less army upkeep, then a new round begins. (Interim rules: the full Mighty Empires season is
-                not wired in yet.)
+                less army upkeep, then a new round begins.
               </li>
             </ol>
           </section>
@@ -65,7 +64,7 @@ export default function HowToPlay({ onClose }: Props) {
               Autumn Equinox and the winter, and the Spring Equinox opens the next year. The map follows
               the year, and weather fronts cross it each month: rain, thunderstorms, snow and blizzards.
               A battle records the weather it is fought in: rain, thunderstorms and blizzards each have a D6
-              roll at the start of every battle round (shown in the battle dialog); plain snow is scenery.
+              roll at the start of every battle round (printed on the battle orders); plain snow is scenery.
             </p>
           </section>
 
@@ -82,7 +81,7 @@ export default function HowToPlay({ onClose }: Props) {
           <section className="battle-section">
             <h3>Heraldry</h3>
             <p>
-              Click a player's banner (in setup or the Realms table) to choose its colours and icon. Held
+              Click a realm's shield (in setup, or under Menu on the table) to choose its colours and icon. Held
               settlements fly that flag, and a realm's towns are roofed in its colour. Icons from{' '}
               <a href="https://game-icons.net" target="_blank" rel="noreferrer">game-icons.net</a> by their
               authors, CC BY 3.0.
@@ -93,22 +92,37 @@ export default function HowToPlay({ onClose }: Props) {
             <h3>Your turn</h3>
             <ol className="how-list">
               <li>
-                <strong>March.</strong> Select an adjacent hex, then press March Here. Any hex you
-                enter becomes yours.
+                <strong>March.</strong> The hexes your army can reach are lit. Press one, then press the
+                furnace button (or double-click the hex). Any hex you enter becomes yours.
               </li>
               <li>
-                <strong>Battle.</strong> If you march onto the enemy army, a battle is declared.
-                The app shows the encounter level and the battlefield; fight the MK4 game, then
-                record the winner.
+                <strong>Battle.</strong> If you march onto an enemy army, battle orders are printed: the
+                encounter level, the battlefield and the weather. Fight the MK4 game, then record the
+                winner on the orders.
               </li>
               <li>
-                <strong>Reinforce.</strong> Spend War Chest on +5 army points (5 WC each, up to
-                100).
-              </li>
-              <li>
-                <strong>End Turn.</strong> The other player takes theirs.
+                <strong>End turn.</strong> Press the furnace button again and the next realm moves. To
+                hold your ground instead of marching, press it twice.
               </li>
             </ol>
+          </section>
+
+          <section className="battle-section">
+            <h3>The table</h3>
+            <ul className="how-list">
+              <li>
+                <strong>The ticker</strong> prints the latest headline. Press it to pull out the Campaign
+                Gazette and read every dispatch; press a dispatch to see where it happened.
+              </li>
+              <li>
+                <strong>The rail</strong> shows the season, the month, the rounds left before the Winter,
+                and each realm's shield with the hexes it holds. The lamp marks whose turn it is.
+              </li>
+              <li>
+                The table shows the world, not a player's books: army lists, war chests and purchases are
+                kept away from the table.
+              </li>
+            </ul>
           </section>
 
           <section className="battle-section">

@@ -1,4 +1,4 @@
-import { inkFor } from '../campaign/data'
+import { Shield } from './Heraldry'
 import { getStandings } from '../campaign/engine'
 import type { Campaign } from '../campaign/types'
 
@@ -14,12 +14,11 @@ export default function VictoryScreen({ campaign, onNewCampaign }: Props) {
   return (
     <div className="victory-screen">
       <div className="victory-card">
-        <img className="victory-art" src="/art/infernals.png" alt="" />
         <div className="victory-body">
           <div className="eyebrow center">After {campaign.rounds} rounds of war</div>
           <h1>Campaign Complete</h1>
-          <p className="victory-winner" style={{ color: inkFor(winner.player.heraldry.primary) }}>
-            {winner.player.name} of {winner.player.faction} claims Immoren
+          <p className="victory-winner">
+            <Shield heraldry={winner.player.heraldry} size={40} /> {winner.player.name} of {winner.player.faction} holds the field
           </p>
           <table className="standings-table">
             <thead>
@@ -36,7 +35,8 @@ export default function VictoryScreen({ campaign, onNewCampaign }: Props) {
                 <tr key={s.player.id}>
                   <td>{s.rank}</td>
                   <td>
-                    {s.player.name} <span className="muted">· {s.player.faction}</span>
+                    <Shield heraldry={s.player.heraldry} size={18} /> {s.player.name}{' '}
+                    <span className="muted">· {s.player.faction}</span>
                   </td>
                   <td>{s.hexes}</td>
                   <td>{s.army.points} pts</td>

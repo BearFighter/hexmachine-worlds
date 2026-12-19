@@ -27,6 +27,12 @@ export interface WorldView {
   highlight: ReadonlySet<string>
 }
 
+/** How the table is shown (the rail's switches). */
+export interface WorldOptions {
+  clouds: boolean
+  labels: boolean
+}
+
 interface Instance {
   q: number
   r: number
@@ -183,6 +189,24 @@ export class WorldRenderer {
     this.camera.aspect = w / h
     this.camera.updateProjectionMatrix()
     if (!this.userMoved) this.fitCamera()
+  }
+
+  private options: WorldOptions = { clouds: true, labels: true }
+
+  setOptions(o: WorldOptions): void {
+    this.options = { ...o }
+    this.weatherLayer.setCloudsVisible(o.clouds)
+  }
+
+  /** Bring a hex to the middle of the view. */
+  flyToHex(hexId: string): void {
+    const h = this.view?.campaign.hexes.find((x) => x.id === hexId)
+    if (!h) return
+    const w = toWorld(h)
+    const move = new THREE.Vector3(w.x, 0, w.z).sub(this.controls.target)
+    this.controls.target.add(move)
+    this.camera.position.add(move)
+    this.userMoved = true
   }
 
   /** The hex under a pointer position (client coordinates), or null. */

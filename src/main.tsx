@@ -3,23 +3,34 @@ import { createRoot } from 'react-dom/client'
 import '@fontsource/oswald/400.css'
 import '@fontsource/oswald/500.css'
 import '@fontsource/oswald/600.css'
-import '@fontsource/oswald/700.css'
 import '@fontsource/eb-garamond/400.css'
 import '@fontsource/eb-garamond/400-italic.css'
 import '@fontsource/eb-garamond/600.css'
-import '@fontsource/eb-garamond/700.css'
+import '@fontsource/grenze-gotisch/700.css'
+import '@fontsource/grenze-gotisch/900.css'
+import '@fontsource/im-fell-english/400.css'
+import '@fontsource/im-fell-english/400-italic.css'
+import '@fontsource/special-elite/400.css'
 import App from './App'
+import { installMaterials, SVG_DEFS } from './ui/materials'
 import './index.css'
 
-// The parchment texture lives in public/; fall back to CSS gradients when it
-// is not deployed (the book art is intentionally not published).
-document.documentElement.style.setProperty(
-  '--parchment',
-  `url(${import.meta.env.BASE_URL}art/parchment.png)`,
-)
+// Paper objects (the gazette, battle orders, the rules) are printed on the parchment texture in public/.
+document.documentElement.style.setProperty('--parchment', `url(${import.meta.env.BASE_URL}art/parchment.png)`)
+installMaterials()
+
+// Gradients and filters the rail's instruments share, referenced by id from their SVGs.
+const defs = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+defs.setAttribute('width', '0')
+defs.setAttribute('height', '0')
+defs.setAttribute('aria-hidden', 'true')
+defs.style.position = 'absolute'
+defs.innerHTML = `<defs>${SVG_DEFS}</defs>`
+document.body.prepend(defs)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
   </StrictMode>,
 )
+

@@ -21,6 +21,22 @@ export function GameIcon({ icon, color, size = 24 }: { icon: string; color: stri
   )
 }
 
+/** A heater shield in the realm's colours with a brass rim: how a realm is shown everywhere on the table. */
+export function Shield({ heraldry, size = 30 }: { heraldry: Heraldry; size?: number }) {
+  const h = size * 1.2
+  return (
+    <span className="shield" style={{ width: size, height: h }}>
+      <svg viewBox="0 0 34 40" width={size} height={h} aria-hidden="true">
+        <path d="M2 2 H32 V20 C32 30 24 36 17 39 C10 36 2 30 2 20 Z" fill={heraldry.primary} stroke="url(#gBrass)" strokeWidth="2.4" />
+        <path d="M4 4 H30 V12 C20 9 12 9 4 12 Z" fill="#fff" opacity=".16" />
+      </svg>
+      <span className="shield-charge" style={{ top: size * 0.2 }}>
+        <GameIcon icon={heraldry.icon} color={heraldry.secondary} size={size * 0.6} />
+      </span>
+    </span>
+  )
+}
+
 /** The player's flag: field in the primary colour, icon in the secondary. */
 export function Banner({ heraldry, size = 28 }: { heraldry: Heraldry; size?: number }) {
   return (

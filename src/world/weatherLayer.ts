@@ -93,9 +93,12 @@ void main() {
   }
   vec2 drift = vec2(uTime * 0.035, uTime * 0.008);
   float n = fbm(vec3((vWorld.xz - drift) * 0.55, uTime * 0.02));
-  float a = smoothstep(0.35, 0.75, dens * 0.8 + n * 0.75 - 0.25) * 0.78 * uFade;
+  float body = dens * 0.8 + n * 0.75 - 0.25;
+  float a = smoothstep(0.35, 0.75, body) * 0.78 * uFade;
   if (a < 0.01) discard;
-  vec3 col = mix(vec3(0.93, 0.93, 0.92), vec3(0.42, 0.44, 0.48), clamp(dark * 1.3, 0.0, 1.0));
+  // the storm's darkness follows the cloud's own shape (its thick heart), never the front's bare ellipse
+  float heavy = min(0.6, dark * 1.3) * smoothstep(0.45, 0.95, body);
+  vec3 col = mix(vec3(0.93, 0.93, 0.92), vec3(0.42, 0.44, 0.48), heavy);
   col *= 0.82 + 0.25 * n;
   col += uFlash * vec3(0.7, 0.72, 0.8) * dark;
   gl_FragColor = vec4(col, a);
@@ -196,12 +199,21 @@ export class WeatherLayer {
     if (!this.clouds && isFinite(minX)) {
       this.clouds = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), this.cloudMat)
       this.clouds.renderOrder = 4
+      this.clouds.visible = this.cloudsVisible
       this.group.add(this.clouds)
     }
     if (this.clouds && isFinite(minX)) {
       this.clouds.position.set((minX + maxX) / 2, CLOUD_Y, (minZ + maxZ) / 2)
       this.clouds.scale.set(maxX - minX + 8, 1, maxZ - minZ + 8)
     }
+  }
+
+  private cloudsVisible = true
+
+  /** Show or hide the cloud banks (the rail's switch). Rain and snow stay. */
+  setCloudsVisible(on: boolean): void {
+    this.cloudsVisible = on
+    if (this.clouds) this.clouds.visible = on
   }
 
   /** Per frame. Returns the lightning flash (0..1) for the scene lights. */

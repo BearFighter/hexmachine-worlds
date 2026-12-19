@@ -34,8 +34,8 @@ export default function HowToPlay({ onClose }: Props) {
             <ol className="how-list">
               <li>Capitals are set evenly round the map and one is assigned to each player.</li>
               <li>
-                Your realm is the capital plus the tiles around it. The app rolls 2D6 on the Tile
-                Type chart for each: barren land, a village, a fortress or a city.
+                Your realm starts as the capital alone. The first time anyone takes a tile, the app
+                rolls 2D6 on the Tile Type chart for it: barren land, a village, a fortress or a city.
               </li>
               <li>
                 Revenue: capital 4 crowns, city 2, village 1, fortress 1. A lost capital, or a

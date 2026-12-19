@@ -2,6 +2,7 @@
 import { campaignReducer, revenue } from '../../src/campaign/engine'
 import { defaultHeraldry } from '../../src/campaign/data'
 import { applyEvent, endYear, raze, recover } from '../../src/campaign/events'
+import { hexDistance } from '../../src/campaign/map'
 import type { Campaign } from '../../src/campaign/types'
 
 const fail = (m: string) => {
@@ -35,7 +36,11 @@ console.log('thrown away by roll:', JSON.stringify(thrown))
 
 // razing and recovery (p32, p46)
 const c = fresh(3)
-const village = c.hexes.find((h) => h.owner === c.players[0].id && h.settlement === 'village')!
+// a realm starts as its capital only (Damon, 2026-12-19), so give the first player a village to raze
+const home = c.hexes.find((h) => h.id === c.players[0].capitalHexId)!
+const village = c.hexes.find((h) => !h.owner && h.settlement === 'none' && hexDistance(h, home) === 1)!
+village.owner = c.players[0].id
+village.settlement = 'village'
 const r0 = revenue(c, c.players[0])
 raze(village)
 if (village.owner !== null || revenue(c, c.players[0]) !== r0 - 1) fail('razed village still pays')

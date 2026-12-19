@@ -34,24 +34,28 @@ export function setsForPlayers(players: number): number {
 }
 
 /**
- * OPEN, waiting for Damon (2026-12-19: the map should be smaller than it is, "I'll say"): land hexes per
- * player. Until he gives the number, the map keeps the size the packs gave before, about 59 hexes a set.
+ * Land hexes per player. Damon, 2026-12-19: "3-4. In a 10 player campaign you need to have each player
+ * fight each other once", and work out which from research and simulation. Whole campaigns played through
+ * the rules at every size (scripts/dev/map-size-sim.ts, results in docs/rules/ADAPTATIONS.md): the smaller
+ * the map the more pairs of players meet. 4 and not 3, because at 3 the land is too tight to keep
+ * capitals apart: about a third of them start directly beside another capital, which is no equal
+ * footing. At 4 no capital touches another, for a few points fewer meetings.
  */
-export const LAND_HEXES_PER_PLAYER: number | null = null
+export const LAND_HEXES_PER_PLAYER: number | null = 4
 const LAND_HEXES_PER_SET = 59
 
 /**
  * `players` given: the contained map with evenly spaced capitals, one per player (Damon, 2026-12-19).
  * Without it: the plain Mighty Empires laying with 6 capital tiles a set.
  */
-export function generateMap(seed: number, sets = 1, players?: number): GeneratedMap {
+export function generateMap(seed: number, sets = 1, players?: number, perPlayer = LAND_HEXES_PER_PLAYER): GeneratedMap {
   const laid = players
     ? layMap(seed, {
         ...DEFAULT_MAPGEN,
         // a spare copy of the packs, so the area can be filled when tiles are put back unplaced
         packCopies: sets + 1,
         capitalTiles: players,
-        area: LAND_HEXES_PER_PLAYER ? LAND_HEXES_PER_PLAYER * players : LAND_HEXES_PER_SET * sets,
+        area: perPlayer ? Math.round(perPlayer * players) : LAND_HEXES_PER_SET * sets,
         evenCapitals: true,
       })
     : layMap(seed, { ...DEFAULT_MAPGEN, packCopies: sets, capitalTiles: DEFAULT_MAPGEN.capitalTiles * sets })

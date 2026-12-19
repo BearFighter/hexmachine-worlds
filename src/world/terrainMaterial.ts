@@ -89,7 +89,7 @@ export function createTerrainMaterial(family: number, waterMm: number): THREE.Me
     uSeason: season,
   }
   mat.userData.uniforms = uniforms
-  mat.customProgramCacheKey = () => 'hexton-terrain-v20'
+  mat.customProgramCacheKey = () => 'hexton-terrain-v21'
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms, { uClimate: climate, uPolitical: political })
     shader.vertexShader = shader.vertexShader
@@ -420,7 +420,7 @@ float hx_edgeDist(vec2 p) {
   c = mix(vec3(dot(c, vec3(0.30, 0.59, 0.11))), c, 0.88) * 0.94;
   // land beyond the campaign map (the coast that closes it round) is scenery: paler and hazed, so the
   // hexes that can be fought over read as the board
-  if (vState.x < -0.5) c = mix(vec3(dot(c, vec3(0.30, 0.59, 0.11))) * vec3(0.92, 1.0, 1.08), c, 0.42) * 0.78;
+  if (vState.x < -0.5) c = mix(vec3(dot(c, vec3(0.30, 0.59, 0.11))) * vec3(0.90, 1.0, 1.10), c, 0.28) * 0.66;
 
   // palette above is authored in sRGB; lighting works in linear
   c = pow(clamp(c, 0.0, 1.0), vec3(2.2));

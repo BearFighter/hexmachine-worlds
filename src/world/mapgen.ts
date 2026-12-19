@@ -478,52 +478,107 @@ function fillSea(placed: Map<string, PlacedTile>, rand: () => number): PlacedTil
  * tiles are marked as capital tiles after laying, spaced by p12 rule 12 ("at least two tiles between").
  */
 /**
- * Capitals for an equal footing (Damon, 2026-12-19: "evenly spaced, assigned"): `count` sites on one ring
- * round the middle of the land, the same angle apart. Each is the land tile nearest its place on the ring,
- * preferring one with land on all six sides so every realm starts the same size (p13: the realm is the
- * capital and the tiles round it). Sites are never closer than three tiles (p12 rule 12).
+ * Capitals for an equal footing (Damon, 2026-12-19: "evenly spaced, assigned", spread "evenly through the
+ * map"): `count` sites that share the land out as evenly as it can be shared. Sites start as far from each
+ * other as possible, then each is moved to the middle of the land nearest to it, over and over, until
+ * every site sits in the centre of an equal patch. On a map this small capitals can be two tiles apart,
+ * so p12 rule 12 (capital tiles at least two tiles apart) is not kept.
  */
 function evenCapitalSites(land: PlacedTile[], count: number, rand: () => number): string[] {
+  // several tries from different starts; the one whose closest pair of capitals is furthest apart wins
+  let best: { sites: string[]; gap: number } | null = null
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const sites = spreadCapitalSites(land, count, rand)
+    const at = sites.map(parseKey)
+    let gap = Infinity
+    for (let i = 0; i < at.length; i++) for (let k = i + 1; k < at.length; k++) gap = Math.min(gap, distance(at[i], at[k]))
+    if (!best || gap > best.gap) best = { sites, gap }
+    if (gap >= 2 || count < 2) break
+  }
+  return best?.sites ?? []
+}
+
+function spreadCapitalSites(land: PlacedTile[], count: number, rand: () => number): string[] {
   const pool = land.filter((t) => TILES[t.tile].pack !== 'sea' && TILES[t.tile].special !== 'swamp')
-  if (!pool.length || count < 1) return []
-  const at = new Set(land.map((t) => key(t.q, t.r)))
+  if (pool.length < count || count < 1) return []
   const flat = (t: Axial) => ({ x: 1.5 * t.q, y: Math.sqrt(3) * (t.r + t.q / 2) })
-  const pts = pool.map((t) => ({ t, ...flat(t), open: neighbors(t).filter((n) => !at.has(key(n.q, n.r))).length }))
-  const cx = pts.reduce((s, p) => s + p.x, 0) / pts.length
-  const cy = pts.reduce((s, p) => s + p.y, 0) / pts.length
-  const span = Math.max(...pts.map((p) => Math.hypot(p.x - cx, p.y - cy)))
-  // wide enough that neighbours on the ring are three tiles apart, and inside the coast
-  const need = (count * 3.3 * Math.sqrt(3)) / (2 * Math.PI)
-  const ring = count === 1 ? 0 : Math.min(Math.max(span * 0.6, need), span - 1.6)
-  let best: { sites: PlacedTile[]; err: number } | null = null
-  for (let turn = 0; turn < 24; turn++) {
-    const phase = ((turn + rand()) / 24) * Math.PI * 2
-    const sites: PlacedTile[] = []
-    let err = 0
-    for (let k = 0; k < count; k++) {
-      const a = phase + (k / count) * Math.PI * 2
-      const wx = cx + ring * Math.cos(a)
-      const wy = cy + ring * Math.sin(a)
-      let pick: (typeof pts)[number] | null = null
-      let cost = Infinity
+  const all = land.map((t) => ({ t, ...flat(t) }))
+  const pts = pool.map((t) => ({ t, ...flat(t) }))
+  type P = (typeof pts)[number]
+  let sites: P[] = [pts[Math.floor(rand() * pts.length)]]
+  while (sites.length < count) {
+    let far: P | null = null
+    let gap = -1
+    for (const p of pts) {
+      if (sites.includes(p)) continue
+      const d = Math.min(...sites.map((s) => Math.hypot(s.x - p.x, s.y - p.y))) + rand() * 0.01
+      if (d > gap) {
+        gap = d
+        far = p
+      }
+    }
+    sites.push(far!)
+  }
+  for (let pass = 0; pass < 16; pass++) {
+    const sum = sites.map(() => ({ x: 0, y: 0, n: 0 }))
+    for (const h of all) {
+      let k = 0
+      let near = Infinity
+      sites.forEach((s, i) => {
+        const d = (s.x - h.x) ** 2 + (s.y - h.y) ** 2
+        if (d < near) {
+          near = d
+          k = i
+        }
+      })
+      sum[k].x += h.x
+      sum[k].y += h.y
+      sum[k].n++
+    }
+    const next: P[] = []
+    sites.forEach((s, i) => {
+      const cx = sum[i].n ? sum[i].x / sum[i].n : s.x
+      const cy = sum[i].n ? sum[i].y / sum[i].n : s.y
+      let pick = s
+      let near = Infinity
       for (const p of pts) {
-        if (sites.some((s) => distance(s, p.t) < 3)) continue
-        const c = Math.hypot(p.x - wx, p.y - wy) + p.open * 1.5
-        if (c < cost) {
-          cost = c
+        if (next.includes(p)) continue
+        const d = (p.x - cx) ** 2 + (p.y - cy) ** 2
+        if (d < near) {
+          near = d
           pick = p
         }
       }
-      if (!pick) {
-        err = Infinity
-        break
-      }
-      sites.push(pick.t)
-      err += cost * cost
-    }
-    if (err < Infinity && (!best || err < best.err)) best = { sites, err }
+      next.push(pick)
+    })
+    if (next.every((p, i) => p === sites[i])) break
+    sites = next
   }
-  return (best?.sites ?? []).map((s) => key(s.q, s.r))
+  // No capital crowded by another: while a site can step to a tile beside it that is further from its
+  // nearest neighbour, it does.
+  const gapOf = (p: P, i: number) => Math.min(...sites.filter((_, k) => k !== i).map((o) => distance(o.t, p.t)))
+  for (let pass = 0; pass < 40 && count > 1; pass++) {
+    let moved = false
+    sites.forEach((s, i) => {
+      const now = gapOf(s, i)
+      let pick = s
+      let best = now
+      for (const p of pts) {
+        if (sites.includes(p) || distance(p.t, s.t) > 1) continue
+        const g = gapOf(p, i)
+        if (g > best) {
+          best = g
+          pick = p
+        }
+      }
+      if (pick !== s) {
+        sites[i] = pick
+        moved = true
+      }
+    })
+    if (!moved) break
+  }
+  return sites.map((s) => key(s.t.q, s.t.r))
 }
 
 function pickCapitalSites(land: PlacedTile[], count: number, rand: () => number): string[] {

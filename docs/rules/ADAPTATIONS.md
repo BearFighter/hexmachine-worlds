@@ -69,12 +69,39 @@ mapping of Hexton tiles onto the 1990 procedure, or a blank waiting for Damon's 
   - *Shape:* random tiles, compact shape. The Mighty Empires tile-matching rules are unchanged, but tiles
     are only laid inside a round area centred on the first tile, and laying stops when the area is full
     (`area` in `src/world/mapgen.ts`). One spare copy of the packs is on hand so the area can be filled.
-  - *Capitals:* evenly spaced and assigned, replacing p13 rule 4 (dice for first choice). One site per
-    player on a ring round the middle of the land, never closer than three tiles, preferring tiles with
-    land on all six sides so realms start the same size. Who gets which site is drawn at random. With no
-    unused capital tiles, a new map has no independent cities at the start.
-  - *Size:* **OPEN.** He will give the number of land hexes per player (`LAND_HEXES_PER_PLAYER` in
-    `src/campaign/map.ts`). Until then the map keeps its old size, about 59 land hexes a set.
+  - *Capitals:* evenly spaced, assigned, spread "evenly through the map". This replaces p13 rule 4 (dice
+    for first choice). One site per player, each in the middle of an equal share of the land
+    (`evenCapitalSites`); who gets which is drawn at random. Capitals can be two tiles apart, so p12
+    rule 12 (capital tiles at least two tiles apart) is not kept. With no unused capital tiles, a new map
+    has no independent cities at the start.
+  - *Starting realm:* the capital only. This replaces p13 rules 7-9 (the one-tile band round the capital).
+    **INTERIM, Claude's reading, not ruled:** what lies in any other tile is settled the first time it is
+    taken, by 2D6 on the Tile Type chart (p13). Mighty Empires does this by scouting (p18-19, Scouting
+    Charts with events and settlements that resist), which the app does not run.
+  - *Size:* **4 land hexes per player** (`LAND_HEXES_PER_PLAYER` in `src/campaign/map.ts`). Damon gave
+    "3-4" and the test "in a 10 player campaign you need to have each player fight each other once", and
+    told Claude to settle it by research and simulation.
+    Research: the published sources give no figure. Warhammer 6th edition's campaign appendix says only
+    "it helps to keep map-based campaigns quite small"; Mighty Empires itself is for two or three players
+    with seven-tile realms.
+    Simulation (`scripts/dev/map-size-sim.ts`, 10 whole campaigns a row through the real rules, share of
+    all pairs of players that fought at least once in 10 rounds):
+
+    | Players | 3 a player | 4 | 5 | 10 | 20 (the old size) |
+    |---|---|---|---|---|---|
+    | 6, every army hunting a new opponent | 100% | 100% | 99% | 95% | 89% |
+    | 10, hunting | 95% | 90% | 86% | 68% | 45% |
+    | 20, hunting | 60% | 50% | 46% | 30% | 20% |
+    | 10, taking free land first | 54% | 40% | 32% | 11% | 2% |
+    | 20, taking free land first | 28% | 21% | 16% | 5% | 1% |
+
+    With 12 rounds and every army hunting: 10 players 98% at 3 a player, 20 players 68%. So ten players
+    can all but meet each other once; twenty cannot in 10 to 12 rounds at any map size, because each
+    player has one army that marches one hex a turn. That limit is the rules', not the map's.
+    Why 4 and not 3: capitals no closer than two tiles need a third of the land each at the very least,
+    so at 3 a player it cannot be done on a real coastline. Measured over 40 maps, at 3 a player 25% of
+    capitals in a 10-player map and 33% in a 20-player map start directly beside another capital; at 4 a
+    player it is under 3% before the placement retries, and the retries remove most of those.
 - **A continent in its sea** (Damon, 2026-12-19: no void spaces, no fog of war, and open water must not
   butt against raw hex edges: "we specifically made a rule for coastline tiles"). After the map is laid it
   is closed round with coast and river-mouth tiles by the laying rules themselves (land to land, coast to

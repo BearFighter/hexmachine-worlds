@@ -118,15 +118,15 @@ function rollFirstPlayer(c: Campaign): number {
   return candidates[0]
 }
 
-export function createCampaign(config: SetupConfig): Campaign {
+export function createCampaign(config: SetupConfig, perPlayer?: number): Campaign {
   const count = config.players.length
   const sets = setsForPlayers(count)
   let seed = config.seed ?? Math.floor(Math.random() * 0x7fffffff)
-  let { hexes, sea } = generateMap(seed, sets, count)
+  let { hexes, sea } = generateMap(seed, sets, count, perPlayer)
   // Every player needs a capital tile (p12 rule 14); with too few, lay the map again.
   for (let tries = 0; hexes.filter((h) => h.capitalSite).length < count && tries < 20; tries++) {
     seed = (seed + 1) % 0x7fffffff
-    ;({ hexes, sea } = generateMap(seed, sets, count))
+    ;({ hexes, sea } = generateMap(seed, sets, count, perPlayer))
   }
   const players: Player[] = config.players.map((p, i) => ({
     id: `p${i + 1}`,
@@ -181,7 +181,22 @@ export function createCampaign(config: SetupConfig): Campaign {
   return founded
 }
 
-/** p13: found a capital on a capital tile, then roll the Tile Type chart for the realm around it. */
+/**
+ * What lies in a tile nobody has held yet, settled the first time it is taken: 2D6 on the Tile Type
+ * chart (p13), the same roll a founding realm made for its tiles. Mighty Empires finds this by scouting
+ * (p18-19, the Scouting Charts, with events and settlements that resist); scouting is not run, so this is
+ * the nearest rule the app has. INTERIM, see docs/rules/ADAPTATIONS.md.
+ */
+function discover(hex: Hex): string | null {
+  if (hex.settlement !== 'none') return null
+  const roll = d6() + d6()
+  const result = TILE_TYPE_CHART[hex.pack][roll - 2]
+  hex.settlement = result
+  Object.assign(hex, toShow(hex, result))
+  return `${PACKS[hex.pack].label} ${roll}: ${SETTLEMENTS[result].label}`
+}
+
+/** Found a capital on a capital tile (p13). */
 function chooseCapital(c: Campaign, hexId: string): Campaign {
   if (c.phase !== 'capitals') return c
   const site = findHex(c, hexId)
@@ -195,24 +210,14 @@ function chooseCapital(c: Campaign, hexId: string): Campaign {
   capital.settlement = 'capital'
   capital.capitalSite = false
   Object.assign(capital, toShow(capital, 'capital'))
-  // p13 rule 7-9: the realm is the capital plus a one-tile band; tiles lost to the sea or map edge are lost.
-  const realm = landNeighbors(byId, capital)
-  const rolls: string[] = []
-  for (const hex of realm) {
-    if (hex.owner) continue
-    const roll = d6() + d6()
-    const result = TILE_TYPE_CHART[hex.pack][roll - 2]
-    hex.owner = player.id
-    hex.settlement = result
-    hex.capitalSite = false
-    Object.assign(hex, toShow(hex, result))
-    rolls.push(`${PACKS[hex.pack].label} ${roll}: ${SETTLEMENTS[result].label}`)
-  }
+  // Damon, 2026-12-19: each player starts holding the capital only (this replaces p13 rules 7-9, the
+  // one-tile band round it, which no longer fits a map of a few tiles per player). What lies in every
+  // other tile is found when it is first taken (see discover).
   addLog(
     next,
     'system',
-    `${player.name} founds a capital city in the ${PACKS[capital.pack].label.toLowerCase()} (${realm.length + 1}-tile realm). Tile Type rolls: ${rolls.join('; ')}.`,
-    { hexId: capital.id, players: [player.id], story: foundingStory(player, capital, realm.length + 1) },
+    `${player.name} founds a capital city in the ${PACKS[capital.pack].label.toLowerCase()}.`,
+    { hexId: capital.id, players: [player.id], story: foundingStory(player, capital, 1) },
   )
   const pos = next.capitalOrder.indexOf(next.activePlayerIndex)
   if (pos + 1 < next.capitalOrder.length) {
@@ -297,8 +302,10 @@ function moveArmy(c: Campaign, destId: string): Campaign {
   activeArmy.movedThisTurn = true
   if (destHex.owner !== active.id) {
     const previous = destHex.owner ? (next.players.find((p) => p.id === destHex.owner) ?? null) : null
+    const found = discover(destHex)
     const story = conquestStory(next, active, destHex, previous, next.nextLogId)
     destHex.owner = active.id
+    if (found) addLog(next, 'system', `Tile Type roll for the new land: ${found}.`, { hexId: destId, players: [active.id] })
     addLog(next, 'conquest', story.effect, {
       hexId: destId,
       players: previous ? [active.id, previous.id] : [active.id],
@@ -351,6 +358,7 @@ function resolveBattle(c: Campaign, side: 'attacker' | 'defender', notes: Battle
 
   const heldBefore = hex.owner
   hex.owner = winnerId
+  discover(hex)
 
   winner.battlesWon += 1
   next.pendingBattle = null

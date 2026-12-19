@@ -133,7 +133,7 @@ function HoverPlate({ campaign, hexId, x, y }: { campaign: Campaign; hexId: stri
   const settled = hex.settlement !== 'none' && hex.settlement !== 'barren'
   const title = legendaryOf(hex) ?? (hex.razed ? 'Ruins' : settled ? SETTLEMENTS[hex.settlement].label : PACKS[hex.pack].label)
   const owner = hex.owner ? campaign.players.find((p) => p.id === hex.owner) : null
-  const army = campaign.armies.find((a) => a.hexId === hex.id)
+  const army = campaign.oblivion ? undefined : campaign.armies.find((a) => a.hexId === hex.id)
   const armyOwner = army ? campaign.players.find((p) => p.id === army.playerId) : null
   const w = weatherMap(campaign).get(hex.id)
   const battles = campaign.log.filter((e) => e.hexId === hex.id && e.battle?.winnerId)

@@ -4,6 +4,8 @@ import {
   AGENDAS,
   agendaSplitError,
   defaultAgenda,
+  challengers,
+  claimTargets,
   layOutOblivion,
   missionAt,
   OBLIVION_MAX_PLAYERS,
@@ -35,6 +37,10 @@ export type Action =
   | { type: 'START'; config: SetupConfig }
   | { type: 'RESET' }
   | { type: 'MOVE'; hexId: string }
+  /** An Oblivion campaign: a player whose land touches a claimed tile tries to stop the claim. */
+  | { type: 'CONTEST'; playerId: string }
+  /** An Oblivion campaign: nobody stops the claim. */
+  | { type: 'ALLOW_CLAIM' }
   | { type: 'RESOLVE_BATTLE'; winner: 'attacker' | 'defender'; record?: BattleNotes }
   | { type: 'END_TURN' }
   | { type: 'REINFORCE'; playerId: string }
@@ -136,7 +142,7 @@ export function createCampaign(config: SetupConfig, perPlayer?: number): Campaig
   const count = config.players.length
   const sets = setsForPlayers(count)
   let seed = config.seed ?? Math.floor(Math.random() * 0x7fffffff)
-  // 2 to 4 players: an Oblivion campaign (Damon, 2026-12-19), on a map of one tile for every scenario of
+  // Two players: an Oblivion campaign (Damon, 2026-12-19), on a map of one tile for every scenario of
   // its tree and a capital each. More players: the open war over territory.
   const oblivion = count <= OBLIVION_MAX_PLAYERS
   let agendas: Agenda[] = config.players.map((p, i) => p.agenda ?? defaultAgenda(i))
@@ -146,7 +152,6 @@ export function createCampaign(config: SetupConfig, perPlayer?: number): Campaig
   const setOut = (m: { hexes: Hex[]; sea: Campaign['sea'] }, s: number) =>
     layOutOblivion(
       m.hexes,
-      m.hexes.filter((h) => h.capitalSite).map((h) => h.id),
       // the Portal stands only where its tile fits
       new Set(portalSites(m.hexes, m.sea).map((h) => h.id)),
       agendas,
@@ -158,7 +163,7 @@ export function createCampaign(config: SetupConfig, perPlayer?: number): Campaig
   // is kept (equal marches for both sides, see placeSites).
   for (
     let tries = 0, good = layout ? 1 : 0;
-    (hexes.filter((h) => h.capitalSite).length < count || (oblivion && (!layout || (good < OBLIVION_MAPS && layout.cost > 0)))) && tries < 40;
+    (oblivion ? !layout || (good < OBLIVION_MAPS && layout.cost > 0) : hexes.filter((h) => h.capitalSite).length < count) && tries < 40;
     tries++
   ) {
     seed = (seed + 1) % 0x7fffffff
@@ -169,7 +174,11 @@ export function createCampaign(config: SetupConfig, perPlayer?: number): Campaig
     ;({ hexes, sea } = again)
     layout = next
   }
-  if (layout) placePortal(hexes.find((h) => h.id === layout!.sites.gateway)!)
+  if (layout) {
+    placePortal(hexes.find((h) => h.id === layout!.sites.gateway)!)
+    // the capitals stand where the realms are set out, not on the sites the map layer marked
+    for (const h of hexes) h.capitalSite = layout.capitals.includes(h.id)
+  }
   const players: Player[] = config.players.map((p, i) => ({
     id: `p${i + 1}`,
     name: p.name.trim() || `Player ${i + 1}`,
@@ -227,7 +236,7 @@ export function createCampaign(config: SetupConfig, perPlayer?: number): Campaig
     addLog(
       campaign,
       'system',
-      `An Oblivion campaign, Stygian Prophecies (p92). Guardians: ${side('guardian')}. Corruptors: ${side('corruptor')}. Each side holds the tiles of its own scenarios; the prologue is fought on the neutral ground between them.`,
+      `An Oblivion campaign, Stygian Prophecies (p92). Guardians: ${side('guardian')}. Corruptors: ${side('corruptor')}. Each realm is four tiles; the rest of the land is neutral, and the first battle is fought over the centre tile between the realms.`,
       {
         story: {
           headline: 'Stygian Prophecies',
@@ -242,18 +251,14 @@ export function createCampaign(config: SetupConfig, perPlayer?: number): Campaig
   for (let i = 0; i < count && founded.phase === 'capitals'; i++)
     founded = chooseCapital(founded, layout ? layout.capitals[i] : sites[(first + i) % sites.length])
   if (layout) {
-    // Damon, 2026-12-19: each realm starts holding the land up to the neutral ground. What stands on each
-    // tile is rolled on the Tile Type chart, as a founding realm rolls for its tiles (p13 rules 7-9).
+    // Damon, 2026-12-19: each realm starts as four tiles spreading out from the neutral centre tile. What
+    // stands on each is rolled on the Tile Type chart, as a founding realm rolls for its tiles (p13 rules 7-9).
     for (const [hexId, p] of Object.entries(layout.territory)) {
       const hex = findHex(founded, hexId)!
       hex.owner = founded.players[p].id
       discover(hex)
     }
-    // ...and each army stands at its frontier, beside the tile where Doomed Patrol is fought
-    founded.players.forEach((p, i) => {
-      findArmy(founded, p.id).hexId = layout!.armies[i]
-    })
-    addLog(founded, 'system', 'Each realm holds the land of its own scenarios, and its army stands at the frontier, beside the neutral ground.')
+    addLog(founded, 'system', 'Nobody marches. On your turn, declare a claim on a tile beside your land; a player of the other Agenda whose land touches it may try to stop you.')
     founded.timeline = []
     snapshot(founded)
   }
@@ -331,8 +336,117 @@ function toShow(hex: Hex, settlement: Hex['settlement']): Pick<Hex, 'showTile' |
   return { showTile: pick.tile, showRot: pick.rot }
 }
 
+/** Two players meet over a tile: the battle is called and waits for its result. */
+function callBattle(next: Campaign, destId: string, attackerId: string, defenderId: string): void {
+  const active = next.players.find((p) => p.id === attackerId)!
+  const defender = next.players.find((p) => p.id === defenderId)!
+  const activeArmy = findArmy(next, attackerId)
+  const enemyArmy = findArmy(next, defenderId)
+  const destHex = findHex(next, destId)!
+  const mission = missionAt(next, destId, attackerId, defenderId)
+  const tree = mission ? SCENARIO[mission.scenario] : null
+  next.pendingBattle = {
+    hexId: destId,
+    attackerId,
+    defenderId,
+    turnIndex: next.turnIndex,
+    round: next.round,
+    // a scenario of the tree goes into the record under its own name
+    name: tree ? tree.name : battleName(next, destHex),
+    weather: weatherOnHex(next, destId),
+    scenario: tree
+      ? `${tree.name} (${tree.page})`
+      : legendaryOf(destHex) && !next.oblivion && next.players.length > 2
+        ? OBLIVION_SCENARIOS[Math.floor(Math.random() * OBLIVION_SCENARIOS.length)]
+        : undefined,
+    mission: mission ?? undefined,
+  }
+  const sky = next.pendingBattle.weather!
+  // a scenario of the tree sets its own army size (Oblivion p89); any other battle is called by the armies
+  const level = tree
+    ? { name: `Oblivion tier ${tree.tier}`, points: tree.points }
+    : encounterForPoints(Math.min(activeArmy.points, enemyArmy.points))
+  const story = battleCalledStory(next, active, defender, destHex, sky.kind, level.name, level.points, next.nextLogId)
+  if (tree) story.headline = `${tree.name}: ${story.headline}`
+  addLog(next, 'battle', story.effect, {
+    hexId: destId,
+    players: [active.id, defender.id],
+    story,
+    battle: {
+      name: next.pendingBattle.name!,
+      attackerId: active.id,
+      defenderId: defender.id,
+      weather: sky.kind,
+      level: level.name,
+      points: level.points,
+      scenario: next.pendingBattle.scenario,
+      mission: next.pendingBattle.mission,
+    },
+  })
+}
+
+/** A tile nobody defends passes to the player who came for it. */
+function takeTile(next: Campaign, active: Player, destHex: Hex): void {
+  const previous = destHex.owner ? (next.players.find((p) => p.id === destHex.owner) ?? null) : null
+  const found = discover(destHex)
+  const story = conquestStory(next, active, destHex, previous, next.nextLogId)
+  destHex.owner = active.id
+  if (found) addLog(next, 'system', `Tile Type roll for the new land: ${found}.`, { hexId: destHex.id, players: [active.id] })
+  addLog(next, 'conquest', story.effect, {
+    hexId: destHex.id,
+    players: previous ? [active.id, previous.id] : [active.id],
+    from: previous?.id ?? null,
+    story,
+  })
+}
+
+/**
+ * An Oblivion campaign (Damon, 2026-12-19): nobody marches. The player to move declares a claim on a tile
+ * beside their land (oblivion.ts, claimTargets). If nobody of the other Agenda can stop it the tile is
+ * theirs; if the battle cannot be declined it is called at once; otherwise the claim waits for those
+ * whose land touches the tile to contest it or let it go.
+ */
+function declareClaim(c: Campaign, destId: string): Campaign {
+  const active = c.players[c.activePlayerIndex]
+  if (findArmy(c, active.id).movedThisTurn || c.pendingClaim || !claimTargets(c, active.id).includes(destId)) return c
+  const next = clone(c)
+  const me = next.players[next.activePlayerIndex]
+  const against = challengers(next, destId, me.id)
+  if (!against.players.length) {
+    takeTile(next, me, findHex(next, destId)!)
+    findArmy(next, me.id).movedThisTurn = true
+  } else if (against.forced) callBattle(next, destId, me.id, against.players[0])
+  else {
+    next.pendingClaim = { hexId: destId, claimantId: me.id, challengers: against.players }
+    const names = against.players.map((id) => next.players.find((p) => p.id === id)!.name).join(' or ')
+    addLog(next, 'move', `${me.name} declares a claim on ${placeName(next, findHex(next, destId)!, me.id)}. ${names} may contest it.`, { hexId: destId, players: [me.id, ...against.players] })
+  }
+  return next
+}
+
+function contestClaim(c: Campaign, playerId: string): Campaign {
+  const claim = c.pendingClaim
+  if (!claim || !claim.challengers.includes(playerId)) return c
+  const next = clone(c)
+  next.pendingClaim = null
+  callBattle(next, claim.hexId, claim.claimantId, playerId)
+  return next
+}
+
+function allowClaim(c: Campaign): Campaign {
+  const claim = c.pendingClaim
+  if (!claim) return c
+  const next = clone(c)
+  next.pendingClaim = null
+  const me = next.players.find((p) => p.id === claim.claimantId)!
+  takeTile(next, me, findHex(next, claim.hexId)!)
+  findArmy(next, me.id).movedThisTurn = true
+  return next
+}
+
 function moveArmy(c: Campaign, destId: string): Campaign {
   if (c.status !== 'active' || c.phase !== 'play' || c.pendingBattle || c.winter) return c
+  if (c.oblivion) return declareClaim(c, destId)
   const active = c.players[c.activePlayerIndex]
   const army = findArmy(c, active.id)
   if (!army || army.movedThisTurn) return c
@@ -344,73 +458,15 @@ function moveArmy(c: Campaign, destId: string): Campaign {
   const activeArmy = findArmy(next, active.id)
   const destHex = findHex(next, destId)!
   const enemyArmy = next.armies.find((a) => a.playerId !== active.id && a.hexId === destId)
-  // Oblivion p88: two players with the same Agenda can never face each other
-  if (enemyArmy && sameSide(next, active.id, enemyArmy.playerId)) return c
-
   if (enemyArmy) {
-    const mission = missionAt(next, destId, active.id, enemyArmy.playerId)
-    const tree = mission ? SCENARIO[mission.scenario] : null
-    next.pendingBattle = {
-      hexId: destId,
-      attackerId: active.id,
-      defenderId: enemyArmy.playerId,
-      turnIndex: next.turnIndex,
-      round: next.round,
-      // a scenario of the tree goes into the record under its own name
-      name: tree ? tree.name : battleName(next, destHex),
-      weather: weatherOnHex(next, destId),
-      scenario: tree
-        ? `${tree.name} (${tree.page})`
-        : legendaryOf(destHex) && !next.oblivion && next.players.length > 2
-          ? OBLIVION_SCENARIOS[Math.floor(Math.random() * OBLIVION_SCENARIOS.length)]
-          : undefined,
-      mission: mission ?? undefined,
-    }
-    const sky = next.pendingBattle.weather!
-    const defender = next.players.find((p) => p.id === enemyArmy.playerId)!
-    // a scenario of the tree sets its own army size (Oblivion p89); any other battle is called by the armies
-    const level = tree
-      ? { name: `Oblivion tier ${tree.tier}`, points: tree.points }
-      : encounterForPoints(Math.min(activeArmy.points, enemyArmy.points))
-    const story = battleCalledStory(next, active, defender, destHex, sky.kind, level.name, level.points, next.nextLogId)
-    if (tree) story.headline = `${tree.name}: ${story.headline}`
-    addLog(next, 'battle', story.effect, {
-      hexId: destId,
-      players: [active.id, defender.id],
-      story,
-      battle: {
-        name: next.pendingBattle.name!,
-        attackerId: active.id,
-        defenderId: defender.id,
-        weather: sky.kind,
-        level: level.name,
-        points: level.points,
-        scenario: next.pendingBattle.scenario,
-        mission: next.pendingBattle.mission,
-      },
-    })
+    callBattle(next, destId, active.id, enemyArmy.playerId)
     return next
   }
 
   activeArmy.hexId = destId
   activeArmy.movedThisTurn = true
-  // an ally's land is marched through, not taken (Oblivion p88: players of an Agenda are one team)
-  const allied = !!destHex.owner && destHex.owner !== active.id && sameSide(next, destHex.owner, active.id)
-  if (destHex.owner !== active.id && !allied) {
-    const previous = destHex.owner ? (next.players.find((p) => p.id === destHex.owner) ?? null) : null
-    const found = discover(destHex)
-    const story = conquestStory(next, active, destHex, previous, next.nextLogId)
-    destHex.owner = active.id
-    if (found) addLog(next, 'system', `Tile Type roll for the new land: ${found}.`, { hexId: destId, players: [active.id] })
-    addLog(next, 'conquest', story.effect, {
-      hexId: destId,
-      players: previous ? [active.id, previous.id] : [active.id],
-      from: previous?.id ?? null,
-      story,
-    })
-  } else {
-    addLog(next, 'move', `${active.name} regroups at ${placeName(next, destHex, active.id)}.`, { hexId: destId, players: [active.id] })
-  }
+  if (destHex.owner !== active.id) takeTile(next, next.players[next.activePlayerIndex], destHex)
+  else addLog(next, 'move', `${active.name} regroups at ${placeName(next, destHex, active.id)}.`, { hexId: destId, players: [active.id] })
   return next
 }
 
@@ -445,11 +501,12 @@ function resolveBattle(c: Campaign, side: 'attacker' | 'defender', notes: Battle
   winnerArmy.points = Math.min(MAX_POINTS, winnerArmy.points + WIN_BONUS)
   loserArmy.points = Math.max(MIN_POINTS, loserArmy.points - LOSS_PENALTY)
 
-  winnerArmy.hexId = pb.hexId
   const attackerArmy = findArmy(next, pb.attackerId)
   attackerArmy.movedThisTurn = true
 
-  const retreatId = findRetreatHex(next, loserId, pb.hexId)
+  // in an Oblivion campaign nobody marches, so no army moves up or falls back
+  if (!next.oblivion) winnerArmy.hexId = pb.hexId
+  const retreatId = next.oblivion ? null : findRetreatHex(next, loserId, pb.hexId)
   if (retreatId) loserArmy.hexId = retreatId
 
   const heldBefore = hex.owner
@@ -527,7 +584,7 @@ function resolveBattle(c: Campaign, side: 'attacker' | 'defender', notes: Battle
           headline: o.tier === 5 ? 'All Roads Lead to the Portal' : `Tier ${o.tier} Opens`,
           story:
             o.tier === 5
-              ? 'Every army that can still march is marching on the same place.'
+              ? 'Every banner still standing is turned toward the same place.'
               : 'The last chapter is closed. What was won and lost in it decides where each army is sent next.',
           effect: opening.join(' '),
           source: o.tier === 5 ? 'Oblivion p89: The Final Battle' : 'Oblivion p88: The Middle Tiers',
@@ -597,7 +654,7 @@ export function revenue(c: Campaign, player: Player): number {
 }
 
 function endTurn(c: Campaign): Campaign {
-  if (c.status !== 'active' || c.phase !== 'play' || c.pendingBattle || c.winter) return c
+  if (c.status !== 'active' || c.phase !== 'play' || c.pendingBattle || c.pendingClaim || c.winter) return c
   const next = clone(c)
   const count = next.players.length
   const nextIndex = (next.activePlayerIndex + 1) % count
@@ -718,6 +775,10 @@ export function campaignReducer(state: Campaign | null, action: Action): Campaig
       return null
     case 'MOVE':
       return state ? moveArmy(state, action.hexId) : state
+    case 'CONTEST':
+      return state ? contestClaim(state, action.playerId) : state
+    case 'ALLOW_CLAIM':
+      return state ? allowClaim(state) : state
     case 'RESOLVE_BATTLE':
       return state ? resolveBattle(state, action.winner, action.record) : state
     case 'END_TURN':

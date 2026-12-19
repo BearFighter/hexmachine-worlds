@@ -72,6 +72,10 @@ export interface TerrainUniforms {
   uFamily: { value: number }
   uTime: { value: number }
   uWaterMm: { value: number }
+  /** The baked shore field (renderer.ts, bakeShore): distance from dry land, and where it lies in the world. */
+  uShore: { value: THREE.Texture | null }
+  uShoreBox: { value: THREE.Vector4 }
+  uShoreOn: { value: number }
   /** the shared season uniform (above), reachable from each material */
   uSeason: typeof season
 }
@@ -86,10 +90,13 @@ export function createTerrainMaterial(family: number, waterMm: number): THREE.Me
     uFamily: { value: family },
     uTime: { value: 0 },
     uWaterMm: { value: waterMm },
+    uShore: { value: null },
+    uShoreBox: { value: new THREE.Vector4(0, 0, 1, 1) },
+    uShoreOn: { value: 0 },
     uSeason: season,
   }
   mat.userData.uniforms = uniforms
-  mat.customProgramCacheKey = () => 'hexton-terrain-v27'
+  mat.customProgramCacheKey = () => 'hexton-terrain-v34'
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms, { uClimate: climate, uPolitical: political })
     shader.vertexShader = shader.vertexShader
@@ -166,6 +173,9 @@ vWorldN = normalize(hxM * objectNormal);`,
 uniform int uFamily;
 uniform float uTime;
 uniform float uWaterMm;
+uniform sampler2D uShore;
+uniform vec4 uShoreBox;
+uniform float uShoreOn;
 uniform vec4 uClimate;
 uniform vec4 uSeason;
 uniform float uPolitical;
@@ -204,6 +214,19 @@ float hx_edgeDist(vec2 p) {
         `#include <color_fragment>
 {
   float hmm = vLocal.y * 32.5;                // height above the tile's ground plane, print mm
+  // Coast tiles model their own sea as low ground. The ocean is one sheet with a moving swell, so that
+  // modelled sea is not drawn, and the deep shows below the water. Ground under water right by dry land
+  // (the foot of a beach, the low seam between two tiles of land) stays, and the sea thins out over it.
+  // how far this ground is from the sea proper: above zero under the sea, below zero on land
+  float seaField = 0.0;
+  if (uWaterMm > 0.9 && uShoreOn > 0.5) {
+    vec2 suv = vec2((vWorldPos.x - uShoreBox.x) * uShoreBox.z, (uShoreBox.y - vWorldPos.z) * uShoreBox.w);
+    seaField = texture2D(uShore, suv).r;
+  }
+  if (uWaterMm > 0.9 && hmm < uWaterMm - 0.01) {
+    if (uShoreOn < 0.5) discard; // while the map is laid the shore is not yet known
+    if (seaField > 0.09) discard;
+  }
   vec3 n = normalize(vWorldN) * (gl_FrontFacing ? 1.0 : -1.0);
   float slope = 1.0 - clamp(n.y, 0.0, 1.0);  // 0 flat, 1 vertical
   float ao = vBake.r;
@@ -333,16 +356,19 @@ float hx_edgeDist(vec2 p) {
   // shores: pale sand on warm coasts, grey shingle on cold ones, mud on rivers
   float wet = step(0.01, uWaterMm);                    // dry town and farm tiles have no waterline
   float shore = (1.0 - smoothstep(uWaterMm, uWaterMm + 0.6 + 0.4 * n2, hmm)) * (1.0 - lump) * wet;
+  // sand only by the sea itself, not along a low seam between two tiles of land
+  if (uWaterMm > 0.9) shore *= smoothstep(-0.40, -0.18, seaField);
   vec3 sand = (uFamily == 4) ? mix(vec3(0.520, 0.500, 0.460), vec3(0.760, 0.680, 0.500), smoothstep(0.2, 0.6, temp))
                               : vec3(0.330, 0.290, 0.200);
   c = mix(c, sand * (0.9 + 0.2 * n2), shore);
   // beds below the water: dark, the water surface does the colouring
-  c = mix(c, vec3(0.160, 0.170, 0.130), (1.0 - smoothstep(uWaterMm - 0.4, uWaterMm, hmm)) * wet);
+  // (river and lake beds; what is left under the sea is the foot of the beach, and stays sand)
+  c = mix(c, vec3(0.160, 0.170, 0.130), (1.0 - smoothstep(uWaterMm - 0.4, uWaterMm, hmm)) * wet * (uWaterMm > 0.9 ? 0.0 : 1.0));
   // surf: on sea shores (the sea stands higher than rivers) a line of wash runs up the beach and back
   if (uWaterMm > 0.9) {
     float run = 0.10 + 0.22 * (0.5 + 0.5 * sin(uTime * 0.9 + n3 * 9.0 + n1 * 4.0));
     float wash = smoothstep(uWaterMm - 0.05, uWaterMm + 0.02, hmm) * (1.0 - smoothstep(uWaterMm + run * 0.6, uWaterMm + run, hmm));
-    c = mix(c, vec3(0.800, 0.840, 0.840), wash * (0.35 + 0.4 * n2) * (1.0 - lump));
+    c = mix(c, vec3(0.800, 0.840, 0.840), wash * (0.35 + 0.4 * n2) * (1.0 - lump) * smoothstep(-0.20, -0.05, seaField));
   }
 
   // buildings: lime-washed walls, roofs per building (slate north, terracotta south, thatch), stone forts

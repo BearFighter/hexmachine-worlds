@@ -33,10 +33,10 @@ export default function OblivionBar({ campaign, onShow }: Props) {
             disabled={!next}
             title={
               next
-                ? `${p.name}, ${AGENDAS[mine.agenda].label}: ${next.scenario.name} (Oblivion ${next.scenario.page}), ${next.scenario.points} points. Press to see its tile.${draws}`
+                ? `${p.name}, ${AGENDAS[mine.agenda].label}: ${next.scenario.name} (Oblivion ${next.scenario.page}), ${next.scenario.points} points.${next.hexId ? ' Press to see its tile.' : ' Fought on whatever tile is claimed and contested.'}${draws}`
                 : `${p.name}, ${AGENDAS[mine.agenda].label}: this tier's scenario is played.${draws}`
             }
-            onClick={() => next && onShow(next.hexId)}
+            onClick={() => next?.hexId && onShow(next.hexId)}
           >
             <Shield heraldry={p.heraldry} size={24} />
             <span className="tree-who">

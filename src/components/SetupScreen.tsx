@@ -93,7 +93,7 @@ export default function SetupScreen({ onStart }: Props) {
           <h1>HexMachine: Worlds</h1>
           <p className="setup-subtitle">
             A Warmachine MK4 campaign for 2 to 20 players. Every campaign lays a new Mighty Empires
-            map from Hexton Hills tiles; the battles are fought on the tabletop. With 2 to 4 players it is
+            map from Hexton Hills tiles; the battles are fought on the tabletop. With two players it is
             an Oblivion campaign, Stygian Prophecies, played out across the map.
           </p>
           <div className="ornament">◆ ◆ ◆</div>
@@ -158,13 +158,13 @@ export default function SetupScreen({ onStart }: Props) {
           </div>
           {oblivion ? (
             <p className="muted setup-sets">
-              Oblivion, 2 to 4 players: Guardians try to repel the infernal invasion, Corruptors aid it (p87). Any
-              player may field any Faction. Map: {oblivionLand(players.length)} tiles. Each side holds the tiles of its own
-              scenarios; the prologue is fought on the neutral ground between opponents.
+              Oblivion, two players: Guardians try to repel the infernal invasion, Corruptors aid it (p87). Any
+              player may field any Faction. Map: {oblivionLand(players.length)} tiles. Each realm starts as four tiles round a
+              neutral centre tile; nobody marches, tiles are claimed and contested.
             </p>
           ) : (
             <p className="muted setup-sets">
-              Open war for five players or more. Map: {4 * players.length} tiles, a capital each.
+              Open war for three players or more. Map: {4 * players.length} tiles, a capital each.
             </p>
           )}
           {splitError && <p className="setup-error">{splitError}</p>}

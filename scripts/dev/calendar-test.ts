@@ -52,12 +52,19 @@ if (snowWinter <= snowSummer * 3) fail('winter should snow far more than summer'
 
 // a battle records the weather of its hex
 const p1 = c.players[c.activePlayerIndex].id
-const mine = c.armies.find((x) => x.playerId === p1)!
 const theirs = c.armies.find((x) => x.playerId !== p1)!
-const moved = { ...c, armies: c.armies.map((x) => (x.playerId === p1 ? { ...x, hexId: mine.hexId } : x)) }
-// place the enemy next to us
-const adj = c.hexes.find((h) => Math.max(Math.abs(h.q - c.hexes.find((x) => x.id === mine.hexId)!.q), Math.abs(h.r - c.hexes.find((x) => x.id === mine.hexId)!.r), Math.abs(h.q + h.r - c.hexes.find((x) => x.id === mine.hexId)!.q - c.hexes.find((x) => x.id === mine.hexId)!.r)) === 1)!
-moved.armies = moved.armies.map((x) => (x.playerId === theirs.playerId ? { ...x, hexId: adj.id } : x))
+let moved = c
+let adj: { id: string }
+if (c.oblivion) {
+  // an Oblivion campaign: the first claim, on the centre tile, is the first battle
+  adj = { id: c.oblivion.zones.find((z) => z.players.includes(p1))!.hexes[0] }
+} else {
+  const mine = c.armies.find((x) => x.playerId === p1)!
+  // place the enemy next to us
+  const at = c.hexes.find((x) => x.id === mine.hexId)!
+  adj = c.hexes.find((h) => Math.max(Math.abs(h.q - at.q), Math.abs(h.r - at.r), Math.abs(h.q + h.r - at.q - at.r)) === 1)!
+  moved = { ...c, armies: c.armies.map((x) => (x.playerId === theirs.playerId ? { ...x, hexId: adj.id } : x)) }
+}
 const fought = campaignReducer(moved, { type: 'MOVE', hexId: adj.id })!
 if (!fought.pendingBattle?.weather) fail('battle has no weather')
 const want = weatherMap(moved).get(adj.id)!.kind

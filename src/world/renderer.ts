@@ -389,6 +389,142 @@ void main() {
     this.renderer.domElement.addEventListener('pointerdown', skip, { once: true })
   }
 
+  /** The campaign whose shore field is baked (null: to be baked once the tiles stand). */
+  private shoreFor: string | null = null
+  private shoreTex: THREE.DataTexture | null = null
+
+  /**
+   * The shore field: for every point of the sea, how far it is from dry land. The tiles are drawn once
+   * from straight above into a height map (the depth cache of the Crest ocean system: the terrain "from a
+   * top-down orthographic view"), the height is cut at the water level into land and sea, and a distance
+   * transform gives the way to the nearest land (and, on land, the way to the sea, below zero). The water shader reads it so the swell dies as it comes
+   * in, rollers run along the real coast and the sea thins out on the beach.
+   */
+  private bakeShore(c: Campaign): void {
+    const box = new THREE.Box3()
+    for (const h of [...c.hexes, ...c.sea.filter((t) => t.tile !== OCEAN_TILE)]) {
+      const w = toWorld(h)
+      box.expandByPoint(new THREE.Vector3(w.x - 3.5, 0, w.z - 3.5))
+      box.expandByPoint(new THREE.Vector3(w.x + 3.5, 0, w.z + 3.5))
+    }
+    const mid = box.getCenter(new THREE.Vector3())
+    const size = Math.max(box.max.x - box.min.x, box.max.z - box.min.z)
+    const N = 1024
+    const cam = new THREE.OrthographicCamera(-size / 2, size / 2, size / 2, -size / 2, 0.1, 30)
+    cam.position.set(mid.x, 15, mid.z)
+    cam.up.set(0, 0, -1)
+    cam.lookAt(mid.x, 0, mid.z)
+    cam.layers.set(3)
+    const height = new THREE.ShaderMaterial({
+      vertexShader: `varying float vY;
+void main() {
+  vec4 p = vec4(position, 1.0);
+  #ifdef USE_INSTANCING
+  p = instanceMatrix * p;
+  #endif
+  vec4 w = modelMatrix * p;
+  vY = w.y;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}`,
+      fragmentShader: `varying float vY;\nvoid main() { gl_FragColor = vec4(vY, 0.0, 0.0, 1.0); }`,
+      side: THREE.DoubleSide,
+    })
+    const tiles = this.tileMeshes()
+    tiles.forEach((m) => m.layers.enable(3))
+    const target = new THREE.WebGLRenderTarget(N, N, { type: THREE.FloatType, format: THREE.RGBAFormat, depthBuffer: true })
+    const r = this.renderer
+    const before = { target: r.getRenderTarget(), color: r.getClearColor(new THREE.Color()), alpha: r.getClearAlpha(), background: this.scene.background, override: this.scene.overrideMaterial }
+    this.scene.background = null
+    this.scene.overrideMaterial = height
+    r.setRenderTarget(target)
+    r.setClearColor(new THREE.Color(-1, 0, 0), 1)
+    r.clear()
+    r.render(this.scene, cam)
+    const px = new Float32Array(N * N * 4)
+    r.readRenderTargetPixels(target, 0, 0, N, N, px)
+    r.setRenderTarget(before.target)
+    r.setClearColor(before.color, before.alpha)
+    this.scene.background = before.background
+    this.scene.overrideMaterial = before.override
+    tiles.forEach((m) => m.layers.disable(3))
+    target.dispose()
+    height.dispose()
+    // land is what stands above the sea; the way from each sea pixel to the nearest land, by a two-pass
+    // chamfer distance transform (weights 1 and root 2)
+    const seaY = SEA_WATER_MM * MM
+    const FAR = 1e6
+    const d = new Float32Array(N * N)
+    for (let i = 0; i < N * N; i++) d[i] = px[i * 4] > seaY ? 0 : FAR
+    const D = Math.SQRT2
+    const spread = (d: Float32Array) => {
+      for (let y = 0; y < N; y++)
+        for (let x = 0; x < N; x++) {
+          const i = y * N + x
+          let v = d[i]
+          if (x > 0) v = Math.min(v, d[i - 1] + 1)
+          if (y > 0) {
+            v = Math.min(v, d[i - N] + 1)
+            if (x > 0) v = Math.min(v, d[i - N - 1] + D)
+            if (x < N - 1) v = Math.min(v, d[i - N + 1] + D)
+          }
+          d[i] = v
+        }
+      for (let y = N - 1; y >= 0; y--)
+        for (let x = N - 1; x >= 0; x--) {
+          const i = y * N + x
+          let v = d[i]
+          if (x < N - 1) v = Math.min(v, d[i + 1] + 1)
+          if (y < N - 1) {
+            v = Math.min(v, d[i + N] + 1)
+            if (x < N - 1) v = Math.min(v, d[i + N + 1] + D)
+            if (x > 0) v = Math.min(v, d[i + N - 1] + D)
+          }
+          d[i] = v
+        }
+    }
+    spread(d)
+    const unit = size / N
+    // and on land, the way to the sea, as a negative number: the sea proper, not the low seam between two
+    // tiles of land, which is under the waterline but a hair wide
+    const inland = new Float32Array(N * N)
+    for (let i = 0; i < N * N; i++) inland[i] = d[i] * unit > 0.09 ? 0 : FAR
+    spread(inland)
+    for (let i = 0; i < N * N; i++) d[i] = d[i] > 0 ? d[i] : -inland[i]
+    // in tile radii, smoothed a little so the rollers do not show the pixels of the coast
+    const out = new Uint16Array(N * N)
+    for (let y = 0; y < N; y++)
+      for (let x = 0; x < N; x++) {
+        let sum = 0
+        let n = 0
+        for (let dy = -2; dy <= 2; dy++)
+          for (let dx = -2; dx <= 2; dx++) {
+            const xx = x + dx
+            const yy = y + dy
+            if (xx < 0 || yy < 0 || xx >= N || yy >= N) continue
+            sum += Math.max(-4, Math.min(d[yy * N + xx] * unit, 4))
+            n++
+          }
+        out[y * N + x] = THREE.DataUtils.toHalfFloat(sum / n)
+      }
+    this.shoreTex?.dispose()
+    const tex = new THREE.DataTexture(out, N, N, THREE.RedFormat, THREE.HalfFloatType)
+    tex.minFilter = tex.magFilter = THREE.LinearFilter
+    tex.needsUpdate = true
+    this.shoreTex = tex
+    const u = this.water.userData.uniforms
+    u.uShore.value = tex
+    // the picture's left edge is the west, and its bottom row the south (the camera's up is north)
+    u.uShoreBox.value.set(mid.x - size / 2, mid.z + size / 2, 1 / size, 1 / size)
+    for (const m of this.materials.values()) {
+      const tu = m.userData.uniforms
+      if (tu.uShore) {
+        tu.uShore.value = tex
+        tu.uShoreBox.value.copy(u.uShoreBox.value)
+        tu.uShoreOn.value = 1
+      }
+    }
+  }
+
   private readonly layTmp = new THREE.Matrix4()
   private layMatrix(g: TileGroup, item: number): THREE.Matrix4 {
     const lay = this.lay!
@@ -470,8 +606,10 @@ void main() {
       this.showWholeMap()
     } else if (k === 'home') {
       const c = this.view?.campaign
-      const army = c?.armies.find((a) => a.playerId === c.players[c.activePlayerIndex]?.id)
-      if (army) this.flyToHex(army.hexId)
+      const me = c?.players[c.activePlayerIndex]
+      const army = c?.armies.find((a) => a.playerId === me?.id)
+      if (c?.oblivion && me?.capitalHexId) this.flyToHex(me.capitalHexId)
+      else if (army) this.flyToHex(army.hexId)
     } else if ('wasd'.includes(k) && k.length === 1) {
       const fwd = this.controls.target.clone().sub(this.camera.position).setY(0).normalize()
       const right = new THREE.Vector3(-fwd.z, 0, fwd.x)
@@ -653,18 +791,10 @@ void main() {
           seaCells.push({ ...w, y: SEA_Y })
         }
     }
-    // How far each point of the sea is from land (board and coast tiles), in tile radii: the swell rises
-    // away from the shore and the water is shoal close in. Bays and the coast tiles' own water stay calm.
-    const landAt = [...c.hexes, ...c.sea.filter((t) => t.tile !== OCEAN_TILE)].map((t) => toWorld(t))
-    const smooth = (a: number, b: number, v: number) => {
-      const u = Math.min(1, Math.max(0, (v - a) / (b - a)))
-      return u * u * (3 - 2 * u)
-    }
-    const seaAt = (x: number, z: number): [number, number] => {
-      let d = Infinity
-      for (const l of landAt) d = Math.min(d, Math.hypot(l.x - x, l.z - z))
-      return [smooth(1.0, 2.8, d), 1 - smooth(0.7, 2.6, d)]
-    }
+    // every point of this sheet is sea; how near the shore it is comes from the baked shore field
+    const seaAt = (): [number, number] => [1, 0]
+    this.shoreFor = null
+    for (const m of this.materials.values()) if (m.userData.uniforms.uShoreOn) m.userData.uniforms.uShoreOn.value = 0
     const ocean = new THREE.Mesh(rounded(hexSheet(seaCells, 1.0, 4, seaAt)), this.water)
     ocean.userData.water = true
     ocean.receiveShadow = true
@@ -675,7 +805,8 @@ void main() {
     inland.receiveShadow = true
     this.terrain.add(inland)
     // while the map is laid, the sea also lies where the board will stand: each tile comes down into it
-    const cover = new THREE.Mesh(hexSheet(c.hexes.map((h) => ({ ...toWorld(h), y: SEA_Y })), 1.0), this.water)
+    // (the same moving sea as round it: 288 vertices a hex at this detail)
+    const cover = new THREE.Mesh(hexSheet(c.hexes.map((h) => ({ ...toWorld(h), y: SEA_Y })), 1.0, 4, seaAt), this.water)
     cover.userData.water = true
     cover.userData.cover = true
     cover.visible = false
@@ -1121,7 +1252,8 @@ void main() {
     }
     const now = performance.now()
     const active = c.phase === 'capitals' || c.winter ? null : c.players[c.activePlayerIndex]?.id
-    for (const army of c.armies) {
+    // an Oblivion campaign has no armies on the map: nobody marches, claims are declared
+    for (const army of c.oblivion ? [] : c.armies) {
       const h = c.hexes.find((x) => x.id === army.hexId)
       const arms = heraldryOf(army.playerId)
       if (!h || !arms) continue
@@ -1229,7 +1361,7 @@ void main() {
       const due = new Map<string, string[]>()
       for (const p of c.players) {
         const o = objectiveOf(c, p.id)
-        if (o) due.set(o.hexId, [...(due.get(o.hexId) ?? []), p.name])
+        if (o?.hexId) due.set(o.hexId, [...(due.get(o.hexId) ?? []), p.name])
       }
       for (const { scenario, hexId } of allSites(c)) {
         const h = c.hexes.find((x) => x.id === hexId)
@@ -1281,6 +1413,17 @@ void main() {
     const t = this.clock.getElapsedTime()
     for (const m of this.materials.values()) m.userData.uniforms.uTime.value = t
     this.water.userData.uniforms.uTime.value = t
+    // the shore is read from the tiles once they stand; the surf then comes up over a moment
+    {
+      const c = this.view?.campaign
+      const su = this.water.userData.uniforms.uShoreOn
+      if (c && !this.lay && this.shoreFor !== c.id && this.tileMeshes().length) {
+        this.bakeShore(c)
+        this.shoreFor = c.id
+      }
+      const want = c && this.shoreFor === c.id ? 1 : 0
+      su.value = want ? Math.min(1, su.value + 0.02) : 0
+    }
     this.chart.uniforms.uTime.value = t
     this.moteMat.uniforms.uTime.value = t
     this.smokeMat.uniforms.uTime.value = t
@@ -1302,7 +1445,7 @@ void main() {
       // the sea draws back from under each board tile as it lands (18 vertices a hexagon, in board order)
       const landed = Math.max(0, Math.floor((performance.now() - lay.start - 320) / lay.step))
       for (const o of this.terrain.children)
-        if (o.userData.cover) (o as THREE.Mesh).geometry.setDrawRange(Math.min(landed, 1e6) * 18, Infinity)
+        if (o.userData.cover) (o as THREE.Mesh).geometry.setDrawRange(Math.min(landed, 1e6) * 288, Infinity)
       if (n > lay.last && n < lay.total && n % Math.max(1, Math.round(90 / lay.step)) === 0) this.onTileLaid?.()
       lay.last = Math.max(lay.last, n)
       if (n > lay.total + 320 / lay.step + 4) this.finishLaying()

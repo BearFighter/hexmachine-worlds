@@ -6,7 +6,7 @@ import { calendarOf, weatherMap } from '../campaign/weather'
 import { battlefieldText, PACKS, SETTLEMENTS, WEATHER_NAMES } from '../campaign/data'
 import { placeKind } from '../campaign/gazette'
 import { hexDistance, legendaryOf } from '../campaign/map'
-import { AGENDAS, agendaOf, missionAt, objectiveOf, sameSide, SCENARIO, siteOf } from '../campaign/oblivion'
+import { AGENDAS, agendaOf, challengers, claimTargets, missionAt, objectiveOf, sameSide, SCENARIO, siteOf } from '../campaign/oblivion'
 import OblivionBar from './OblivionBar'
 import { hasSeenHelp, markHelpSeen } from '../campaign/storage'
 import { TILES } from '../world/catalog'
@@ -178,10 +178,14 @@ export default function CampaignScreen({ campaign, dispatch, display }: Props) {
   const choosingCapitals = campaign.phase === 'capitals'
   const activeArmy = campaign.armies.find((a) => a.playerId === activePlayer.id)
   const armyHex = activeArmy ? campaign.hexes.find((h) => h.id === activeArmy.hexId) : undefined
-  const canMove = !!activeArmy && !activeArmy.movedThisTurn && !campaign.pendingBattle && !campaign.winter
+  const canMove = !!activeArmy && !activeArmy.movedThisTurn && !campaign.pendingBattle && !campaign.pendingClaim && !campaign.winter
 
   const reachable = useMemo(() => {
     const set = new Set<string>()
+    // a declared claim: its tile stays lit while it waits for an answer
+    if (campaign.pendingClaim) return new Set([campaign.pendingClaim.hexId])
+    // an Oblivion campaign: nobody marches; the lit tiles are the ones this player may declare a claim on
+    if (canMove && campaign.oblivion) return new Set(claimTargets(campaign, activePlayer.id))
     if (canMove && armyHex) {
       // Oblivion p88: players of the same Agenda never face each other, so an ally's army bars the way
       const allies = new Set(campaign.armies.filter((a) => a.playerId !== activePlayer.id && sameSide(campaign, a.playerId, activePlayer.id)).map((a) => a.hexId))
@@ -193,10 +197,10 @@ export default function CampaignScreen({ campaign, dispatch, display }: Props) {
   const stories = useMemo(() => gazetteEntries(campaign), [campaign])
 
   const selectedHex = selectedHexId ? (campaign.hexes.find((h) => h.id === selectedHexId) ?? null) : null
-  const canMarch = selectedHex !== null && reachable.has(selectedHex.id)
+  const canMarch = selectedHex !== null && !campaign.pendingClaim && reachable.has(selectedHex.id)
   const canFound = choosingCapitals && !!selectedHex?.capitalSite
 
-  const phase = choosingCapitals ? 'capital' : campaign.winter ? 'winter' : campaign.pendingBattle ? 'battle' : !activeArmy?.movedThisTurn ? 'march' : 'end'
+  const phase = choosingCapitals ? 'capital' : campaign.winter ? 'winter' : campaign.pendingBattle ? 'battle' : campaign.pendingClaim ? 'contest' : !activeArmy?.movedThisTurn ? 'march' : 'end'
 
   function march(hexId: string) {
     audio.play('tileClack')
@@ -239,30 +243,40 @@ export default function CampaignScreen({ campaign, dispatch, display }: Props) {
     caption = 'Battle at the table'
     press = () => setOrdersOpen(true)
     hint = 'Fight the battle with the MK4 rules, then record who held the field.'
+  } else if (phase === 'contest') {
+    const claim = campaign.pendingClaim!
+    const who = (id: string) => campaign.players.find((p) => p.id === id)!.name
+    lines = ['Claim', 'declared']
+    caption = `${claim.challengers.map(who).join(' or ')} to answer`
+    mood = 'dark'
+    press = () => show(claim.hexId)
+    hint = `${who(claim.claimantId)} has declared a claim. ${claim.challengers.map(who).join(' or ')}: contest it, or let it go.`
   } else if (phase === 'march') {
     if (canMarch && selectedHex) {
-      lines = ['March']
+      lines = [campaign.oblivion ? 'Claim' : 'March']
       press = () => march(selectedHex.id)
     } else if (holdArmed) {
       lines = ['Hold?', 'Press again']
       press = endTurn
     } else {
-      lines = ['March', 'or hold']
+      lines = [campaign.oblivion ? 'Claim' : 'March', 'or hold']
       press = () => setHoldArmed(true)
     }
     caption = `${activePlayer.name} to move`
     hint = 'Pick a lit hex beside your army to march, or press the furnace twice to hold.'
     if (campaign.oblivion) {
       const next = objectiveOf(campaign, activePlayer.id)
-      hint = next
-        ? `${next.scenario.name} (Oblivion ${next.scenario.page}) is yours to play: march to its tile, under the light. It is fought when you and an army of the other Agenda meet there.`
-        : 'Your scenario for this tier is played. March to an opponent\'s scenario to fight it as Antagonist, or hold.'
+      hint = !next
+        ? 'Your scenario for this tier is played. Declare a claim on a lit tile beside your land, or press the furnace twice to hold.'
+        : next.hexId
+          ? `${next.scenario.name} (Oblivion ${next.scenario.page}) is yours to play: declare your claim on its tile, under the light.`
+          : `${next.scenario.name} (Oblivion ${next.scenario.page}) is yours to play. Declare a claim on a lit tile beside your land: it is fought if a player of the other Agenda stops you there.`
     }
   } else {
     lines = ['End', 'turn']
     caption = `${activePlayer.name}'s turn`
     press = endTurn
-    hint = 'The march is done. End the turn.'
+    hint = campaign.oblivion ? 'The claim is settled. End the turn.' : 'The march is done. End the turn.'
   }
 
   const dateText = calendar.month
@@ -407,6 +421,8 @@ export default function CampaignScreen({ campaign, dispatch, display }: Props) {
             onMarch={() => selectedHex && march(selectedHex.id)}
             onFound={() => selectedHex && found(selectedHex.id)}
             onSetup={() => setSetupOpen((o) => !o)}
+            onContest={(playerId) => (audio.play('ironThud'), dispatch({ type: 'CONTEST', playerId }))}
+            onAllow={() => (audio.play('tileClack'), dispatch({ type: 'ALLOW_CLAIM' }))}
           />
           <div className="switches">
             <Switch label="Names" on={prefs.labels} onChange={(labels) => (audio.play('toggleClick'), setPrefs({ ...prefs, labels }))} />
@@ -509,10 +525,40 @@ interface ReadoutProps {
   onMarch: () => void
   onFound: () => void
   onSetup: () => void
+  onContest: (playerId: string) => void
+  onAllow: () => void
 }
 
 /** The readout set into the rail: the selected hex and what marching there does; else whose move it is. */
-function Readout({ campaign, hex, active, hint, canMarch, canFound, onMarch, onFound, onSetup }: ReadoutProps) {
+function Readout({ campaign, hex, active, hint, canMarch, canFound, onMarch, onFound, onSetup, onContest, onAllow }: ReadoutProps) {
+  const claim = campaign.pendingClaim
+  if (claim) {
+    // a claim waits on the players whose land touches the tile: each may contest it, or it is let go
+    const claimant = campaign.players.find((p) => p.id === claim.claimantId)!
+    return (
+      <div className="readout well">
+        <Shield heraldry={claimant.heraldry} size={34} />
+        <div className="readout-text">
+          <h2>{claimant.name}'s claim</h2>
+          <p title={hint}>Contest it, or let it go.</p>
+        </div>
+        {claim.challengers.map((id) => {
+          const foe = campaign.players.find((p) => p.id === id)!
+          const mission = missionAt(campaign, claim.hexId, claim.claimantId, id)
+          return (
+            <button type="button" key={id} className="order brassm" style={{ maxWidth: '34%' }} onClick={() => onContest(id)}>
+              <span>
+                {foe.name} contests{mission ? ` — ${SCENARIO[mission.scenario].name}` : ''}
+              </span>
+            </button>
+          )
+        })}
+        <button type="button" className="order brassm" onClick={onAllow}>
+          <span>Let it go</span>
+        </button>
+      </div>
+    )
+  }
   if (!hex) {
     return (
       <div className="readout well idle">
@@ -529,7 +575,8 @@ function Readout({ campaign, hex, active, hint, canMarch, canFound, onMarch, onF
   }
   const settled = hex.settlement !== 'none' && hex.settlement !== 'barren'
   const owner = hex.owner ? campaign.players.find((p) => p.id === hex.owner) : null
-  const army = campaign.armies.find((a) => a.hexId === hex.id)
+  // in an Oblivion campaign nobody marches, so no army stands on the map
+  const army = campaign.oblivion ? undefined : campaign.armies.find((a) => a.hexId === hex.id)
   const armyOwner = army ? campaign.players.find((p) => p.id === army.playerId) : null
   const w = weatherMap(campaign).get(hex.id)
   const weather = w && w.kind !== 'clear' ? `${WEATHER_NAMES[w.kind]}${w.intensity > 0.5 ? ', heavy' : ''}` : null
@@ -540,7 +587,14 @@ function Readout({ campaign, hex, active, hint, canMarch, canFound, onMarch, onF
   const scenario = siteOf(campaign, hex.id)
   const mission = army && armyOwner && armyOwner.id !== active.id ? missionAt(campaign, hex.id, active.id, armyOwner.id) : null
   let order = ''
-  if (canMarch) {
+  if (canMarch && campaign.oblivion) {
+    const against = challengers(campaign, hex.id, active.id)
+    const names = against.players.map((id) => campaign.players.find((p) => p.id === id)!.name)
+    const fought = against.players.length ? missionAt(campaign, hex.id, active.id, against.players[0]) : null
+    if (against.forced) order = `Claim — ${fought ? `fight ${SCENARIO[fought.scenario].name} against` : 'battle with'} ${names[0]}`
+    else if (names.length) order = `Claim — ${names.join(' or ')} may contest`
+    else order = `Claim — take the ${placeKind(hex)}`
+  } else if (canMarch) {
     if (mission && armyOwner) order = `March — fight ${SCENARIO[mission.scenario].name} against ${armyOwner.name}`
     else if (army && armyOwner && armyOwner.id !== active.id) order = `March — battle with ${armyOwner.name}${weather ? ` (${weather.toLowerCase()})` : ''}`
     else if (hex.owner !== active.id) order = `March — take the ${placeKind(hex)}`

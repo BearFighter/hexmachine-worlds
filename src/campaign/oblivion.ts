@@ -1,12 +1,17 @@
-// The Oblivion campaign on the map, for 2 to 4 players (Damon, 2026-12-19: "2-4 player is explicitly
+// The Oblivion campaign on the map, for two players. Damon, 2026-12-19: "cancel support for oblivion
+// campaigns above 2 players then, it doesn't work the way we're building it"; the book has three and four
+// players as teams (p87-88), and what is here for them (pairs, a second centre tile) is not reached.
+// (Earlier the same day: "2-4 player is explicitly
 // hardcore focused on making oblivion campaigns as good as possible").
 //
 // From the book (docs/rules/oblivion-campaign.md): Agendas and their split (p87-88), the tiers and the
 // scenario tree (p88, p91), Protagonist and Antagonist (p88), each scenario's army size and Antagonist
 // Bonus (p94-111), the finale and who wins (p89, p110-111).
-// From Damon: one tile for every scenario of the tree; the tree sets each player's objective and the
-// armies march to it across the map, and may be met on the way; Mighty Empires' revenue, events and
-// seasons run alongside, and the scenarios set the army sizes as printed.
+// From Damon: realms of four tiles spread out from a neutral centre tile and do not touch; every other
+// tile is neutral, a place for a narrative match. Nobody marches: on your turn you declare a claim on a
+// tile beside your land, and a player of the other Agenda who also touches it may try to stop you. The
+// first battle is over the centre tile. Mighty Empires' revenue, events and seasons run alongside, and
+// the scenarios set the army sizes as printed.
 // Everything else here is marked where it stands: see "Oblivion on the map" in docs/rules/ADAPTATIONS.md.
 import type { Campaign, Hex } from './types'
 import { mulberry32 } from './rng'
@@ -80,21 +85,32 @@ const MIRRORS: [string, string][] = [
   ['dark-days', 'last-ride'],
 ]
 
-/** Oblivion is written for 2 to 4 players (p87). */
-export const OBLIVION_MAX_PLAYERS = 4
+/** Oblivion is written for 2 to 4 players (p87); on this table it is played by two (Damon, 2026-12-19). */
+export const OBLIVION_MAX_PLAYERS = 2
 /** Pairs of prologue opponents, and so neutral zones: one with two players, two with three or four. */
 export function zoneCount(players: number): number {
   return players === 2 ? 1 : 2
 }
+/** A realm at the start (Damon, 2026-12-19): four tiles, a fifth only where it is needed to reach a centre tile. */
+export const REALM_TILES = 4
 /**
- * The land of an Oblivion map (Damon): a capital each, a tile for every scenario of tiers 2 to 5, and a
- * neutral zone of the three prologue tiles between each pair of prologue opponents.
+ * Tiles held by nobody at the start, the centre tiles and the Portal among them. Ten is what the
+ * two-player map Damon approved leaves (18 tiles, less two realms of four); he asked for "at least 8
+ * tiles that aren't inside the players home territory". A setting, not a rule from a book.
  */
+export const NEUTRAL_TILES = 10
+/**
+ * Can a capital be claimed? NOT RULED BY DAMON. Off, because the tree waits for every player (p88) and a
+ * player with no land can neither claim nor be claimed against: in 150 simulated three-player campaigns
+ * with capitals open, 5 could not be finished. A setting, so his ruling is one word to change.
+ */
+export const CAPITALS_FALL = false
+/** The land of an Oblivion map: a realm each and the neutral ground. */
 export function oblivionLand(players: number): number {
-  return players + (SCENARIOS.length - PROLOGUE.length) + PROLOGUE.length * zoneCount(players)
+  return REALM_TILES * players + NEUTRAL_TILES
 }
 
-/** A neutral zone: the two players who open the campaign across it, and its tiles in the order they are fought. */
+/** A pair of prologue opponents and the neutral centre tile between their realms (hexes[0]), where Doomed Patrol is fought. */
 export interface Zone {
   players: [string, string]
   hexes: string[]
@@ -116,9 +132,9 @@ export interface OblivionPlayer {
 
 export interface OblivionState {
   tier: 1 | 2 | 3 | 4 | 5
-  /** Scenario id to the hex it is fought on, for tiers 2 to 5. */
+  /** Scenario id to the hex it is fought on: only the finale has a tile of its own, the Portal. */
   sites: Record<string, string>
-  /** Tier 1: the neutral zones, each with its own Doomed Patrol, Rising Tensions and Border War tile. */
+  /** Tier 1: each pair of prologue opponents and their centre tile. */
   zones: Zone[]
   players: Record<string, OblivionPlayer>
   winner?: Agenda
@@ -159,7 +175,7 @@ export function sameSide(c: Campaign, a: string, b: string): boolean {
 /**
  * Tier 1 (p88): each player plays the three prologue scenarios in order against one opponent of the
  * other Agenda; with three players the one alone on their Agenda plays them twice, once against each.
- * "Each player chooses an opponent": here the opponent is the player across the neutral zone.
+ * "Each player chooses an opponent": here the opponent is the player across the centre tile.
  */
 function zonesOf(c: Campaign, playerId: string): Zone[] {
   return c.oblivion!.zones.filter((z) => z.players.includes(playerId))
@@ -182,48 +198,52 @@ export function tierDone(c: Campaign, playerId: string): boolean {
   return o.players[playerId].played
 }
 
-/** The scenario this player must play next, and the hex it is fought on. Null when they have played this tier's. */
-export function objectiveOf(c: Campaign, playerId: string): { scenario: Scenario; hexId: string } | null {
+/**
+ * The scenario this player must play next, and the hex it must be fought on: the centre tile for Doomed
+ * Patrol, the Portal for the finale, and null for the rest, which are fought on whatever tile is claimed
+ * and contested. Null when they have played this tier's.
+ */
+export function objectiveOf(c: Campaign, playerId: string): { scenario: Scenario; hexId: string | null } | null {
   const o = c.oblivion
   if (!o || o.winner) return null
-  let id: string | null = null
   if (o.tier === 1) {
-    // the zone furthest behind first
+    // the pair furthest behind first
     const open = zonesOf(c, playerId)
       .filter((z) => zoneStep(c, z) < PROLOGUE.length)
       .sort((x, y) => zoneStep(c, x) - zoneStep(c, y))[0]
     if (!open) return null
     const step = zoneStep(c, open)
-    return { scenario: SCENARIO[PROLOGUE[step]], hexId: open.hexes[step] }
-  } else if (o.tier === 5) id = FINALE
-  else if (!o.players[playerId].played) id = o.players[playerId].active
-  return id ? { scenario: SCENARIO[id], hexId: o.sites[id] } : null
+    return { scenario: SCENARIO[PROLOGUE[step]], hexId: step === 0 ? open.hexes[0] : null }
+  }
+  if (o.tier === 5) return { scenario: SCENARIO[FINALE], hexId: o.sites[FINALE] }
+  const mine = o.players[playerId]
+  return !mine.played && mine.active ? { scenario: SCENARIO[mine.active], hexId: null } : null
 }
 
-/** The scenario whose site this hex is. */
+/** The scenario that must be fought on this hex: Doomed Patrol on a centre tile until it is played, the finale on the Portal. */
 export function siteOf(c: Campaign, hexId: string): Scenario | null {
   const o = c.oblivion
   if (!o) return null
-  const id = Object.keys(o.sites).find((s) => o.sites[s] === hexId)
-  if (id) return SCENARIO[id]
-  for (const z of o.zones) if (z.hexes.includes(hexId)) return SCENARIO[PROLOGUE[z.hexes.indexOf(hexId)]]
+  if (o.sites[FINALE] === hexId) return SCENARIO[FINALE]
+  if (o.zones.some((z) => z.hexes[0] === hexId && zoneStep(c, z) === 0)) return SCENARIO[PROLOGUE[0]]
   return null
 }
 
-/** Every scenario tile on the map. */
+/** Every tile on the map that a scenario is tied to. */
 export function allSites(c: Campaign): { scenario: Scenario; hexId: string }[] {
   const o = c.oblivion
   if (!o) return []
   return [
-    ...o.zones.flatMap((z) => z.hexes.map((hexId, i) => ({ scenario: SCENARIO[PROLOGUE[i]], hexId }))),
-    ...Object.entries(o.sites).map(([id, hexId]) => ({ scenario: SCENARIO[id], hexId })),
+    ...o.zones.filter((z) => zoneStep(c, z) === 0).map((z) => ({ scenario: SCENARIO[PROLOGUE[0]], hexId: z.hexes[0] })),
+    { scenario: SCENARIO[FINALE], hexId: o.sites[FINALE] },
   ]
 }
 
 /**
- * Is a battle between these two on this hex one of the tree's scenarios? It is when the hex is the site
- * of a scenario one of them still has to play and the other is of the other Agenda. Any other battle is
- * a meeting on the way and is fought as an ordinary Mighty Empires battle.
+ * Is a battle between these two on this hex one of the tree's scenarios? In tier 1 it is the next
+ * prologue scenario of the pair (Doomed Patrol only on their centre tile); in tiers 2 to 4 the Active
+ * Scenario of whichever of them has still to play theirs, the claimant's first; in tier 5 the finale, on
+ * the Portal. Any other battle is an ordinary Mighty Empires battle.
  */
 export function missionAt(c: Campaign, hexId: string, a: string, b: string): Mission | null {
   const o = c.oblivion
@@ -232,15 +252,64 @@ export function missionAt(c: Campaign, hexId: string, a: string, b: string): Mis
     const zone = o.zones.find((z) => z.players.includes(a) && z.players.includes(b))
     if (!zone) return null
     const step = zoneStep(c, zone)
-    if (step >= PROLOGUE.length || zone.hexes[step] !== hexId) return null
+    if (step >= PROLOGUE.length || (step === 0 && zone.hexes[0] !== hexId)) return null
     return { scenario: PROLOGUE[step] }
   }
   if (o.tier === 5) return o.sites[FINALE] === hexId ? { scenario: FINALE } : null
   for (const [p, foe] of [[a, b], [b, a]]) {
     const mine = o.players[p]
-    if (!mine.played && mine.active && o.sites[mine.active] === hexId) return { scenario: mine.active, protagonistId: p, antagonistId: foe }
+    if (!mine.played && mine.active) return { scenario: mine.active, protagonistId: p, antagonistId: foe }
   }
   return null
+}
+
+function touching(c: Campaign, hexId: string, playerId: string): boolean {
+  const hex = c.hexes.find((h) => h.id === hexId)
+  if (!hex) return false
+  const beside = new Set(neighbors(hex).map((n) => key(n.q, n.r)))
+  return c.hexes.some((h) => h.owner === playerId && beside.has(h.id))
+}
+
+/**
+ * The tiles this player may declare a claim on (Damon, 2026-12-19: "you just declare you're going to try
+ * and claim an empty tile, and someone who is also touching it can try to stop you"; nobody marches).
+ *  - Until their Doomed Patrol is played, only the centre tile: "the first battle is fought over the
+ *    central neutral tile".
+ *  - After that, any tile beside their land that is not theirs or an ally's. A tile another realm holds
+ *    can be claimed too, as land is taken in Mighty Empires; its holder defends it.
+ *  - Not a capital (see CAPITALS_FALL).
+ *  - The Portal only in tier 5, by anyone: every player fights in the finale (p110).
+ * A centre tile whose Doomed Patrol is still to be played is left to its pair.
+ */
+export function claimTargets(c: Campaign, playerId: string): string[] {
+  const o = c.oblivion
+  if (!o || o.winner) return []
+  const portal = o.sites[FINALE]
+  const unopened = o.zones.filter((z) => zoneStep(c, z) === 0)
+  const mine = unopened.filter((z) => z.players.includes(playerId))
+  if (o.tier === 1 && mine.length) return mine.map((z) => z.hexes[0])
+  const kept = new Set([portal, ...unopened.map((z) => z.hexes[0]), ...(CAPITALS_FALL ? [] : c.players.map((p) => p.capitalHexId))])
+  const open = c.hexes
+    .filter((h) => !kept.has(h.id) && h.owner !== playerId && !(h.owner && sameSide(c, h.owner, playerId)) && touching(c, h.id, playerId))
+    .map((h) => h.id)
+  return o.tier === 5 ? [portal, ...open] : open
+}
+
+/**
+ * Who may stop a claim on this tile: players of the other Agenda. `forced` when the battle is not theirs
+ * to decline: the tile is their own land, or it is the centre tile or the Portal, where the scenario is
+ * fought. Otherwise each of them whose land touches the tile may contest it or let it go.
+ */
+export function challengers(c: Campaign, hexId: string, claimantId: string): { forced: boolean; players: string[] } {
+  const o = c.oblivion
+  if (!o) return { forced: false, players: [] }
+  const foes = c.players.map((p) => p.id).filter((id) => id !== claimantId && !sameSide(c, id, claimantId))
+  if (o.sites[FINALE] === hexId) return { forced: true, players: foes }
+  const zone = o.zones.find((z) => z.hexes[0] === hexId && zoneStep(c, z) === 0 && z.players.includes(claimantId))
+  if (zone) return { forced: true, players: zone.players.filter((id) => id !== claimantId) }
+  const owner = c.hexes.find((h) => h.id === hexId)?.owner
+  if (owner && foes.includes(owner)) return { forced: true, players: [owner] }
+  return { forced: false, players: foes.filter((id) => touching(c, hexId, id)) }
 }
 
 /**
@@ -331,20 +400,14 @@ export function marchDistances(hexes: Hex[], fromId: string): Map<string, number
 export interface OblivionLayout {
   /** Each player's capital. */
   capitals: string[]
-  /** Scenario id to hex, tiers 2 to 5. */
+  /** The Portal, where the finale is fought. */
   sites: Record<string, string>
+  /** Each pair of prologue opponents and the centre tile between them. */
   zones: { players: [number, number]; hexes: string[] }[]
-  /** Hex id to the player who holds it at the start. */
+  /** Hex id to the player who holds it at the start, capitals aside. */
   territory: Record<string, number>
-  /** Where each army starts: on its own land beside the Doomed Patrol tile. */
-  armies: string[]
-  /** How unequal the layout is (0 is perfectly equal marches for both sides). */
+  /** How unequal the layout is (0 is the same footing for everyone). */
   cost: number
-}
-
-function permutations<T>(items: T[]): T[][] {
-  if (items.length <= 1) return [items]
-  return items.flatMap((x, i) => permutations([...items.slice(0, i), ...items.slice(i + 1)]).map((rest) => [x, ...rest]))
 }
 
 /** The ways of pairing prologue opponents (p88): one opponent each, or every opponent for a player alone on their Agenda. */
@@ -360,153 +423,133 @@ function pairings(agendas: Agenda[]): [number, number][][] {
 }
 
 /**
- * Set an Oblivion campaign out on a laid map (Damon, 2026-12-19: like the opening of a Planetside 2
- * continent, "all factions have territory leading up to neutral territory that separates them", so the
- * first battles can be fought on turn 1 and territory is pushed back and forth from there).
- *  - Each side holds the tiles of its own scenarios: the six Guardian scenarios are Guardian land, the six
- *    Corruptor scenarios Corruptor land, shared out between the players of a side, round their capitals.
- *  - Between each pair of prologue opponents lies a neutral zone: their Doomed Patrol, Rising Tensions
- *    and Border War tiles, as near the same march from both capitals as the land allows.
- *  - The Portal is neutral, as near the same march from every capital as the land allows.
- * Within a side's land the scenarios are placed for equal footing: each Guardian scenario and the
- * Corruptor scenario at the same place on the tree the same march from their own capitals and from the
- * other side's. Null when the land cannot be set out this way.
+ * Set an Oblivion campaign out on a laid map (Damon, 2026-12-19).
+ *  - Between each pair of prologue opponents lies a neutral centre tile. "The first battle is fought over
+ *    the central neutral tile"; with three or four players there are two pairs and so two centre tiles.
+ *  - Each realm is four tiles in one piece, spreading out from its centre tile. A fifth tile is added only
+ *    where a realm needs it to reach a centre tile ("in case you need an extra tile to stretch to a neutral
+ *    central tile while safely placing all players in range of others").
+ *  - No realm touches another at the start ("the players territories shouldn't be touching at the start").
+ *  - Every other tile is neutral, the Portal among them.
+ *  - The realms lie on opposite sides of the island: one tile of each reaches in to its centre tile, and
+ *    the rest of the middle is neutral ground between them.
+ * The capital is the realm's tile furthest back from the centre. Of the layouts tried, the most equal is
+ * kept: the same open ground beside each realm, the same hold on the centre tile, the capitals as far
+ * back, the Portal as far from each side, and every pair of enemies with neutral ground they both touch.
+ * Null when the land cannot be set out this way.
  */
-export function layOutOblivion(hexes: Hex[], capitalSites: string[], portalOk: Set<string>, agendas: Agenda[], seed: number): OblivionLayout | null {
+export function layOutOblivion(hexes: Hex[], portalOk: Set<string>, agendas: Agenda[], seed: number): OblivionLayout | null {
   const n = agendas.length
-  if (capitalSites.length < n) return null
   const rand = mulberry32((seed ^ 0x0b11f10) >>> 0)
   const byId = new Map(hexes.map((h) => [h.id, h]))
-  const beside = (a: string, b: string) => neighbors(byId.get(a)!).some((x) => key(x.q, x.r) === b)
-  const from = new Map(capitalSites.map((id) => [id, marchDistances(hexes, id)]))
-  if ([...from.values()].some((m) => m.size < hexes.length)) return null // land in pieces
-  const free = hexes.filter((h) => !capitalSites.slice(0, n).includes(h.id)).map((h) => h.id)
-  const sideSize = (a: Agenda) => agendas.filter((x) => x === a).length
-  // on the coast: a hex at the rim of the board, with the shore beside it (the board itself is inland)
-  const cellsAt = new Set(hexes.map((h) => `${h.q},${h.r}`))
-  const around = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]]
-  const coastal = new Set(hexes.filter((h) => around.some(([dq, dr]) => !cellsAt.has(`${h.q + dq},${h.r + dr}`))).map((h) => h.id))
+  const beside = new Map(hexes.map((h) => [h.id, neighbors(h).map((x) => key(x.q, x.r)).filter((k) => byId.has(k))]))
+  const gap = (a: string, b: string) => {
+    const x = byId.get(a)!
+    const y = byId.get(b)!
+    return (Math.abs(x.q - y.q) + Math.abs(x.r - y.r) + Math.abs(x.q + x.r - y.q - y.r)) / 2
+  }
+  const pick = <T,>(list: T[]) => list[Math.floor(rand() * list.length)]
   let best: OblivionLayout | null = null
 
-  for (const capitals of permutations(capitalSites.slice(0, n))) {
-    const d = (p: number, h: string) => from.get(capitals[p])!.get(h)!
-    for (const pairs of pairings(agendas)) {
-      // one slot for every free tile: land of a player, a tile of a zone, or the Portal
-      type Slot = { land: number } | { zone: number } | { portal: true }
-      const slots: Slot[] = []
-      agendas.forEach((a, p) => {
-        for (let i = 0; i < 6 / sideSize(a); i++) slots.push({ land: p })
-      })
-      pairs.forEach((_, z) => {
-        for (let i = 0; i < PROLOGUE.length; i++) slots.push({ zone: z })
-      })
-      slots.push({ portal: true })
-      if (slots.length !== free.length) return null
-      const fit = (h: string, s: Slot): number => {
-        if ('land' in s) return d(s.land, h)
-        if ('zone' in s) {
-          const [a, b] = pairs[s.zone]
-          return Math.abs(d(a, h) - d(b, h)) * 3 + (d(a, h) + d(b, h)) * 0.5
-        }
-        const all = agendas.map((_, p) => d(p, h))
-        return (portalOk.has(h) ? 0 : 1000) + (Math.max(...all) - Math.min(...all)) * 3 + all.reduce((x, y) => x + y, 0) / n * 0.5
+  for (const pairs of pairings(agendas)) {
+    for (let trial = 0; trial < 400; trial++) {
+      // the centre tiles: inland enough to have a realm on either side
+      const centres: string[] = []
+      for (let z = 0; z < pairs.length; z++) {
+        const open = hexes.filter((h) => !centres.includes(h.id) && beside.get(h.id)!.length >= 4 && centres.every((c) => gap(c, h.id) >= 2)).map((h) => h.id)
+        if (open.length) centres.push(pick(open))
       }
-      let at: string[] | null = null
-      let atCost = Infinity
-      for (let start = 0; start < 3; start++) {
-        const order = free.map((id) => ({ id, k: rand() })).sort((x, y) => x.k - y.k).map((x) => x.id)
-        for (let improved = true; improved; ) {
-          improved = false
-          for (let i = 0; i < order.length; i++)
-            for (let j = i + 1; j < order.length; j++) {
-              const now = fit(order[i], slots[i]) + fit(order[j], slots[j])
-              const swapped = fit(order[j], slots[i]) + fit(order[i], slots[j])
-              if (swapped < now - 1e-9) {
-                ;[order[i], order[j]] = [order[j], order[i]]
-                improved = true
-              }
-            }
-        }
-        const total = order.reduce((sum, h, i) => sum + fit(h, slots[i]), 0)
-        if (total < atCost) {
-          atCost = total
-          at = order
-        }
-      }
-      if (!at || atCost >= 1000) continue
-      const land: string[][] = agendas.map(() => [])
-      const zoneTiles: string[][] = pairs.map(() => [])
-      let portal = ''
-      at.forEach((h, i) => {
-        const s = slots[i]
-        if ('land' in s) land[s.land].push(h)
-        else if ('zone' in s) zoneTiles[s.zone].push(h)
-        else portal = h
-      })
-      // each realm in one piece with its capital
-      const whole = land.every((tiles, p) => {
-        const mine = hexes.filter((h) => h.id === capitals[p] || tiles.includes(h.id))
-        return marchDistances(mine, capitals[p]).size === mine.length
-      })
-      if (!whole) continue
-      // Doomed Patrol on a zone tile that touches both realms, so both armies can reach it on turn 1
-      const realm = (p: number) => [capitals[p], ...land[p]]
-      const zones: OblivionLayout['zones'] = []
-      const armies: string[] = agendas.map(() => '')
+      if (centres.length < pairs.length) continue
+      const taken = new Set(centres)
+      const realms: string[][] = agendas.map(() => [])
+      const clear = (h: string, p: number) =>
+        !taken.has(h) && beside.get(h)!.every((x) => realms.every((r, q) => q === p || !r.includes(x)))
       let ok = true
-      pairs.forEach(([a, b], z) => {
-        const first = zoneTiles[z].find((t) => realm(a).some((h) => beside(h, t)) && realm(b).some((h) => beside(h, t)))
-        if (!first) {
-          ok = false
-          return
+      for (const p of agendas.map((_, i) => ({ i, k: rand() })).sort((x, y) => x.k - y.k).map((x) => x.i)) {
+        const mine = pairs.map((pr, z) => (pr.includes(p) ? centres[z] : '')).filter(Boolean)
+        const realm = realms[p]
+        const reaches = (c: string) => realm.some((h) => beside.get(h)!.includes(c))
+        while (realm.length < REALM_TILES || (realm.length < REALM_TILES + 1 && !mine.every(reaches))) {
+          const from = realm.length ? [...new Set(realm.flatMap((h) => beside.get(h)!))] : beside.get(mine[0])!
+          const open = from.filter((h) => !realm.includes(h) && clear(h, p))
+          if (!open.length) break
+          // toward a centre tile it has still to reach; after that away from the middle, so that only one
+          // arm of the realm reaches in and the rest of it lies on its own side of the island
+          const want = mine.find((c) => !reaches(c))
+          const away = (h: string) => Math.min(...centres.map((c) => gap(c, h))) + rand() * 0.9
+          const next = !realm.length ? pick(open) : want ? open.reduce((x, y) => (gap(y, want) < gap(x, want) ? y : x)) : open.reduce((x, y) => (away(y) > away(x) ? y : x))
+          realm.push(next)
+          taken.add(next)
         }
-        const rest = zoneTiles[z].filter((t) => t !== first).sort((x, y) => Number(beside(y, first)) - Number(beside(x, first)))
-        zones.push({ players: [a, b], hexes: [first, ...rest] })
-        for (const p of [a, b]) if (!armies[p]) armies[p] = [...land[p], capitals[p]].find((h) => beside(h, first))!
-      })
+        if (realm.length < REALM_TILES || !mine.every(reaches)) {
+          ok = false
+          break
+        }
+      }
       if (!ok) continue
-      // the scenarios within each side's land, for equal marches
-      const sideLand = (a: Agenda) => agendas.flatMap((x, p) => (x === a ? land[p] : []))
-      const mean = (h: string, a: Agenda) => {
-        const ps = agendas.map((x, p) => (x === a ? p : -1)).filter((p) => p >= 0)
-        return ps.reduce((sum, p) => sum + d(p, h), 0) / ps.length
+      const near = (p: number, h: string) => Math.min(...realms[p].map((x) => gap(x, h)))
+      const side = (a: Agenda) => agendas.map((x, p) => (x === a ? p : -1)).filter((p) => p >= 0)
+      // the Portal: neutral, where its tile fits, as far from one side as from the other
+      const portals = hexes.filter((h) => portalOk.has(h.id) && !taken.has(h.id)).map((h) => h.id)
+      if (!portals.length) continue
+      const lean = (h: string) => {
+        const g = Math.min(...side('guardian').map((p) => near(p, h)))
+        const k = Math.min(...side('corruptor').map((p) => near(p, h)))
+        const all = agendas.map((_, p) => near(p, h))
+        return Math.abs(g - k) * 2 + (Math.max(...all) - Math.min(...all)) * 0.5
       }
-      const gs = sideLand('guardian')
-      const ks = sideLand('corruptor')
-      const unequal = () => {
-        let total = 0
-        MIRRORS.forEach((_, i) => {
-          total += Math.abs(mean(gs[i], 'guardian') - mean(ks[i], 'corruptor')) + Math.abs(mean(gs[i], 'corruptor') - mean(ks[i], 'guardian'))
-        })
-        // Burial at Sea is a raid on a fishing village (p102): on the coast where that costs no fairness
-        if (!coastal.has(ks[2])) total += 0.25
-        return total
-      }
-      let now = unequal()
-      for (let step = 0; step < 600 && now > 0; step++) {
-        const side = rand() < 0.5 ? gs : ks
-        const i = Math.floor(rand() * 6)
-        const j = Math.floor(rand() * 6)
-        if (i === j) continue
-        ;[side[i], side[j]] = [side[j], side[i]]
-        const next = unequal()
-        if (next <= now) now = next
-        else [side[i], side[j]] = [side[j], side[i]]
-      }
-      const everyone = agendas.map((_, p) => d(p, portal))
-      const cost =
-        now +
-        (Math.max(...everyone) - Math.min(...everyone)) * 2 +
-        zones.reduce((sum, z) => sum + z.hexes.reduce((s2, h) => s2 + Math.abs(d(z.players[0], h) - d(z.players[1], h)), 0), 0)
-      if (best && cost >= best.cost) continue
-      const sites: Record<string, string> = { [FINALE]: portal }
-      MIRRORS.forEach(([g, k], i) => {
-        sites[g] = gs[i]
-        sites[k] = ks[i]
+      const portal = portals.reduce((x, y) => (lean(y) < lean(x) ? y : x))
+      // the capital: furthest back from the realm's own centre tile
+      const capitals = realms.map((realm, p) => {
+        const c = centres[pairs.findIndex((pr) => pr.includes(p))]
+        return realm.reduce((x, y) => (gap(y, c) > gap(x, c) ? y : x))
       })
+      const openBeside = (p: number) => new Set(realms[p].flatMap((h) => beside.get(h)!).filter((h) => !taken.has(h) && h !== portal)).size
+      const hold = (p: number, c: string) => realms[p].filter((h) => beside.get(h)!.includes(c)).length
+      let cost = lean(portal)
+      pairs.forEach(([a, b], z) => {
+        cost += Math.abs(openBeside(a) - openBeside(b))
+        cost += Math.abs(hold(a, centres[z]) - hold(b, centres[z])) * 0.5
+        cost += Math.abs(gap(capitals[a], centres[z]) - gap(capitals[b], centres[z]))
+      })
+      cost += realms.reduce((sum, r) => sum + (r.length - REALM_TILES) * 0.5, 0)
+      // Damon, 2026-12-19: "effectively opposite sides of the island, with a single zone reaching out
+      // towards the middle neutral hex, and the remaining central tiles should separate the two kingdoms".
+      // One tile of a realm on its centre tile, no more; and the realms as far from each other as the
+      // board allows.
+      pairs.forEach(([a, b], z) => {
+        cost += (hold(a, centres[z]) - 1 + hold(b, centres[z]) - 1) * 3
+        // opposite sides: the two realms balance across their centre tile
+        const mean = (p: number, f: (h: Hex) => number) => realms[p].reduce((x, h) => x + f(byId.get(h)!), 0) / realms[p].length
+        const c = byId.get(centres[z])!
+        const dq = mean(a, (h) => h.q) + mean(b, (h) => h.q) - 2 * c.q
+        const dr = mean(a, (h) => h.r) + mean(b, (h) => h.r) - 2 * c.r
+        cost += (Math.abs(dq) + Math.abs(dr) + Math.abs(dq + dr)) * 1.5
+      })
+      let apart = 0
+      let count = 0
+      realms.forEach((realm, p) =>
+        realms.forEach((_, q) => {
+          if (p === q) return
+          for (const h of realm) {
+            apart += near(q, h)
+            count++
+          }
+        }),
+      )
+      cost += 30 - (apart / count) * 5
+      // the centre tiles in the middle of the board, so there is neutral ground on every side to push into
+      const mid = { q: hexes.reduce((x, h) => x + h.q, 0) / hexes.length, r: hexes.reduce((x, h) => x + h.r, 0) / hexes.length }
+      const cq = centres.reduce((x, c) => x + byId.get(c)!.q, 0) / centres.length - mid.q
+      const cr = centres.reduce((x, c) => x + byId.get(c)!.r, 0) / centres.length - mid.r
+      cost += Math.abs(cq) + Math.abs(cr) + Math.abs(cq + cr)
+      // "in range of others": every pair of enemies has neutral ground they both touch
+      for (const g of side('guardian'))
+        for (const k of side('corruptor')) cost += Math.max(0, Math.min(...realms[g].map((h) => near(k, h))) - 2) * 2
+      if (best && cost >= best.cost) continue
       const territory: Record<string, number> = {}
-      land.forEach((tiles, p) => tiles.forEach((h) => (territory[h] = p)))
-      best = { capitals, sites, zones, territory, armies, cost }
+      realms.forEach((realm, p) => realm.forEach((h) => h !== capitals[p] && (territory[h] = p)))
+      best = { capitals, sites: { [FINALE]: portal }, zones: pairs.map((players, z) => ({ players, hexes: [centres[z]] })), territory, cost }
     }
   }
   return best

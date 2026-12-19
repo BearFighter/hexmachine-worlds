@@ -48,7 +48,7 @@ mapping of Hexton tiles onto the 1990 procedure, or a blank waiting for Damon's 
   costs 10 points (the interim loss for a lost battle); dragons that would fly off the map turn back; a
   rebellious fortress's army falls back to its capital. Razing (p32) and Recovery (p46, D6 each Winter,
   allegiance by p46 rules 3-5) are built as printed; rebuilding with crowns (p46) is not.
-- **2026-12-19: 2 to 4 players is an Oblivion campaign.** "Let's make it so 2-4 player is explicitly hardcore
+- **2026-12-19: 2 to 4 players is an Oblivion campaign (later the same day: two players only, see "Oblivion on the map").** "Let's make it so 2-4 player is explicitly hardcore
   focused on making oblivion campaigns as good as possible", with "1 tile per mission potential": every
   scenario of the tree has its own tile. By card the same day: the tree sets each player's objective and
   the armies still march to it across the map, and can be met on the way ("Both"); Mighty Empires'
@@ -178,7 +178,51 @@ mapping of Hexton tiles onto the 1990 procedure, or a blank waiting for Damon's 
 - **Seasons on the map.** Spring green and blossom, summer-dried grass and ripe crops, autumn woods and
   stubble, winter snow and bare trees, following the calendar below.
 
-## Oblivion on the map (2 to 4 players)
+## Oblivion on the map (two players)
+
+**This section's first part replaces what follows it wherever they differ** (Damon, 2026-12-19, later the
+same day). The older text below is kept for the record of how it was first built: scenario tiles, armies
+that march, three and four players.
+
+- **Two players only.** "Cancel support for oblivion campaigns above 2 players then, it doesn't work the
+  way we're building it." Three players and more play the open war. The code for pairs and a second centre
+  tile is still in `src/campaign/oblivion.ts` and is not reached.
+- **Realms of four tiles round a neutral centre tile.** "The player own only 5 tiles max, with them spreading
+  out from a neutral center tile. All other tiles that aren't a part of the original 4 they own should be
+  neutral as well, but the first battle is fought over the central neutral tile. The idea is to keep them
+  connected but to keep unconquered tiles as places for narrative matches." The fifth tile: "in case you
+  need an extra tile to stretch to a neutral central tile while safely placing all players in range of
+  others". In 150 two-player maps no realm has needed it.
+- **Realms do not touch.** "The players territories shouldn't be touching at the start."
+- **Opposite sides of the island.** "Effectively opposite sides of the island, with a single zone reaching
+  out towards the middle neutral hex, and the remaining central tiles should separate the two kingdoms."
+  One tile of each realm is on the centre tile; the layout kept is the one with the realms furthest apart
+  and balanced across the centre. With both on the centre tile their nearest tiles are two apart.
+- **Nobody marches.** "NO MARCHES. The whole point of them meeting at a central neutral tile is the battles
+  start immediately and you just declare you're going to try and claim an empty tile, and someone who is
+  also touching it can try to stop you." No army pieces stand on the map. On their turn a player declares
+  a claim on a tile beside their land; the other player, if their land touches it, contests it or lets it
+  go. Contested, it is a battle and the victor holds the tile (the app's existing rule for battles).
+- **Map**: 18 tiles, two realms of four and ten neutral (`NEUTRAL_TILES`), the size Damon approved.
+
+Claude's readings, each needed to make the above run and each waiting for Damon:
+
+- Which scenario a contested claim is: the next one of the tree that either player has to play, the
+  claimant's first. Only two scenarios are tied to a tile: Doomed Patrol to the centre tile, Gateway to
+  Oblivion to the Portal. (Before, every scenario had its own tile and was marched to.)
+- Until Doomed Patrol is played, the centre tile is the only tile that can be claimed.
+- A tile the other realm holds can be claimed, and its holder always defends it (land is taken by battle
+  in Mighty Empires; "the push and pull aspect of territory claiming").
+- The Portal can be claimed only in tier 5, from anywhere.
+- **Capitals cannot be claimed** (`CAPITALS_FALL = false`). With capitals open a player can lose every
+  tile and then nobody can play their scenario: 5 of 150 simulated three-player campaigns stalled.
+- A claim nobody contests, or nobody can, takes the tile without a battle.
+
+Measured (30 simulated campaigns, every claim contested where it makes a scenario): a two-player campaign
+is 10 scenarios in 5 rounds, two a round, and about 7 tiles are still neutral at the end.
+
+### As first built (superseded above)
+
 
 Built 2026-12-19 from Damon's rulings above and the book (docs/rules/oblivion-campaign.md). The code is
 src/campaign/oblivion.ts; the test is scripts/dev/oblivion-test.ts and whole campaigns are played by
@@ -339,6 +383,19 @@ These are rulings on how the campaign is shown, not on its rules.
   the short waves are read a little out of place so crests bend and do not cross in a lattice. Whitecaps
   form where crests are pinched hardest. The swell rises away from land and the water is paler over the
   shelf; bays, rivers and lakes are still. A line of wash runs on sea shores.
+- **The sea meets the coast** (Damon, 2026-12-19: "the sea doesn't interact with the coast and seemingly
+  disappears right off it"; "the coast tiles still have ocean modelling and the waves all stop dead at the
+  edge of the hex and not at the coast"). Once the tiles stand they are drawn once from straight above
+  into a height map, cut at the water level into land and sea, and a distance transform gives every point
+  of the sea its distance from dry land (the depth cache of the Crest ocean system; the per-island
+  distance field of Atlas). From that field: the swell dies as it comes in instead of at the hex edge;
+  near land the waves' phase is the distance to shore, so rollers run along the real coast, whiten in a
+  breaking range and end in a wash at the waterline (the shape of Unity HDRP's shore wave; some waves are
+  let pass and their length drifts, so they do not come in like a drill); the water pales over the shelf
+  and thins to nothing on the beach. The sea that coast tiles model as low ground is not drawn, except its
+  foot right by dry land. On land the field is the distance to the sea, so sand is painted only on real
+  shores and not along a low seam between two tiles. Not from a source: the moving wash on the beach
+  (the research found no published method for it).
 - **Tile edges** (Damon, 2026-12-19: "better visually blend the edges of the hexes"): the baked shade and
   relief of each tile fade out toward its rim, so two tiles no longer meet in a dark crease; the earth-
   coloured cut side of a tile is drawn only below the ground, so a hill that runs to its tile's edge keeps

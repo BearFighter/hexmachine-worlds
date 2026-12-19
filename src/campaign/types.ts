@@ -1,7 +1,7 @@
 // Campaign data model.
 // Map and realms follow Mighty Empires (1990): the map is laid from tile packs (pp. 7-12), each player
 // founds a capital on a capital tile and rolls the Tile Type chart for the realm around it (p13).
-// MK4 rules decide battles. With 2 to 4 players the campaign is Oblivion's scenario tree, played on the
+// MK4 rules decide battles. With two players the campaign is Oblivion's scenario tree, played on the
 // map (campaign/oblivion.ts).
 import type { Pack, Special } from '../world/catalog'
 import type { Agenda, Mission, OblivionState } from './oblivion'
@@ -137,9 +137,9 @@ export interface PendingBattle {
   name?: string
   /** The weather on the hex when the battle was joined (campaign/weather.ts). */
   weather?: WeatherReport
-  /** On a legendary site with more than four players: the Oblivion scenario rolled for it. */
+  /** On a legendary site in the open war: the Oblivion scenario rolled for it. */
   scenario?: string
-  /** An Oblivion campaign (2-4 players): the scenario of the tree this battle is. */
+  /** An Oblivion campaign (two players): the scenario of the tree this battle is. */
   mission?: Mission
 }
 
@@ -171,6 +171,8 @@ export interface Campaign {
   /** Who held what at the start of each round and winter step, oldest first (for the replay). */
   timeline: TimelineFrame[]
   pendingBattle: PendingBattle | null
+  /** An Oblivion campaign: a claim declared on a tile, waiting for those whose land touches it to contest it or let it go. */
+  pendingClaim?: { hexId: string; claimantId: string; challengers: string[] } | null
   /**
    * Mighty Empires p16/p35: six monthly campaign turns from the spring to the autumn equinox, then the
    * Winter season, when play ceases. Null while a campaign season runs; otherwise the winter's step
@@ -178,7 +180,7 @@ export interface Campaign {
    */
   winter: null | 'autumn' | 'winter'
   status: 'active' | 'finished'
-  /** 2-4 players: the Oblivion campaign played on this map (campaign/oblivion.ts). */
+  /** Two players: the Oblivion campaign played on this map (campaign/oblivion.ts). */
   oblivion?: OblivionState
 }
 

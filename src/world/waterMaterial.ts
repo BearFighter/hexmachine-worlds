@@ -23,6 +23,19 @@ float w_fbm(vec2 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s +=
  */
 const WAVES = /* glsl */ `
 uniform float uTime;
+// The shore: how far each point of the sea is from dry land, in tile radii, baked once from the tiles
+// themselves seen from above (renderer.ts, bakeShore; the method is the depth cache of the Crest ocean
+// system and the per-island distance field of Atlas). Far out, and before the bake, it reads 4.
+uniform sampler2D uShore;
+uniform vec4 uShoreBox;
+uniform float uShoreOn;
+float hxShore(vec2 p) {
+  vec2 uv = vec2((p.x - uShoreBox.x) * uShoreBox.z, (uShoreBox.y - p.y) * uShoreBox.w);
+  if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return 4.0;
+  return mix(4.0, max(texture2D(uShore, uv).r, 0.0), uShoreOn);
+}
+// the swell feels the bottom and dies as it comes in (GPU Gems ch. 1: amplitude by depth)
+float hxOpen(float shore) { return smoothstep(0.03, 1.5, shore); }
 const int HX_WAVES = 9;
 // direction x, direction z, wavelength, steepness (wave number times amplitude). The wind blows one way
 // and the waves spread to either side of it; no two lengths are a simple ratio of each other, or the
@@ -67,9 +80,14 @@ export function createWaterMaterial(): THREE.MeshStandardMaterial {
     opacity: 0.93,
     envMapIntensity: 0.22,
   })
-  const uniforms = { uTime: { value: 0 } }
+  const uniforms = {
+    uTime: { value: 0 },
+    uShore: { value: null as THREE.Texture | null },
+    uShoreBox: { value: new THREE.Vector4(0, 0, 1, 1) },
+    uShoreOn: { value: 0 },
+  }
   mat.userData.uniforms = uniforms
-  mat.customProgramCacheKey = () => 'hexton-water-v7'
+  mat.customProgramCacheKey = () => 'hexton-water-v11'
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms)
     shader.vertexShader = shader.vertexShader
@@ -84,7 +102,7 @@ vSea = aSea;
   // the three long waves move the surface; the short ones are too fine for the mesh and are lit only
   vec3 hxD = vec3(0.0);
   vec3 hxN = vec3(0.0, 1.0, 0.0);
-  hxSwell(position.xz, 3, aSea.x, hxD, hxN);
+  hxSwell(position.xz, 3, aSea.x * hxOpen(hxShore(position.xz)), hxD, hxN);
   transformed += hxD;
 }`,
       )
@@ -114,32 +132,63 @@ vSea = aSea;
 {
   vec3 hxD = vec3(0.0);
   hxSurf = vec3(0.0, 1.0, 0.0);
+  float shore = hxShore(vRest.xz);
+  float open = vSea.x * hxOpen(shore);
   // crests bend: the short waves are read a little off their place, by a slow drift of the water
   vec2 hxBend = (vec2(w_fbm(vRest.xz * 0.9 + 3.7), w_fbm(vRest.xz * 0.9 - 11.3)) - 0.5) * 0.55;
-  hxSwell(vRest.xz, 3, vSea.x, hxD, hxSurf);
+  hxSwell(vRest.xz, 3, open, hxD, hxSurf);
   {
     vec3 fineD = vec3(0.0);
     vec3 fineN = vec3(0.0, 1.0, 0.0);
-    hxSwell(vRest.xz + hxBend, 9, vSea.x, fineD, fineN);
+    hxSwell(vRest.xz + hxBend, 9, open, fineD, fineN);
     vec3 longD = vec3(0.0);
     vec3 longN = vec3(0.0, 1.0, 0.0);
-    hxSwell(vRest.xz + hxBend, 3, vSea.x, longD, longN);
+    hxSwell(vRest.xz + hxBend, 3, open, longD, longN);
     hxD += fineD - longD;
     hxSurf += fineN - longN;
   }
   diffuseColor.rgb *= 0.85 + 0.3 * w_fbm(vWP.xz * 3.0);
   // shoal water over the shelf round the land is greener and paler than the deep
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.060, 0.260, 0.300), vSea.y * 0.55);
+  float shoal = vSea.x * (1.0 - smoothstep(0.15, 2.4, shore));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.060, 0.260, 0.300), shoal * 0.6);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.130, 0.360, 0.360), vSea.x * (1.0 - smoothstep(0.0, 0.35, shore)) * 0.5);
   // light through the tops of the waves
-  diffuseColor.rgb += vec3(0.010, 0.060, 0.060) * smoothstep(0.0, 0.03, hxD.y) * vSea.x;
+  diffuseColor.rgb += vec3(0.010, 0.060, 0.060) * smoothstep(0.0, 0.03, hxD.y) * open;
   // whitecaps: where the crests are pinched hardest, broken up by noise and drifting with the swell
   float pinch = 1.0 - hxSurf.y;
   float chop = w_fbm(vRest.xz * 11.0 + vec2(uTime * 0.12, -uTime * 0.07));
-  hxFoam = smoothstep(0.125, 0.150, pinch + (chop - 0.5) * 0.05) * vSea.x;
+  hxFoam = smoothstep(0.125, 0.150, pinch + (chop - 0.5) * 0.05) * open;
   // torn into streaks along the crest
   hxFoam *= smoothstep(0.35, 0.6, w_fbm(vRest.xz * 31.0 - vec2(uTime * 0.3, 0.0)));
+
+  // Surf. Waves turn to face the shore as they slow in the shallows, so near land their phase is the
+  // distance to shore: crests run along the coast and roll in. They rise, break into foam inside a
+  // breaking range and are spent at the waterline (the shape of the shore wave in Unity's HDRP water).
+  // Some are let pass and their length drifts along the coast, or they would come in like a drill.
+  float surf = vSea.x * (1.0 - smoothstep(0.30, 1.15, shore)) * uShoreOn;
+  if (surf > 0.001) {
+    float drift = w_fbm(vRest.xz * 0.7 + 5.1);
+    float ph = shore * (13.0 + drift * 5.0) + uTime * 1.15 + drift * 9.0;
+    float roll = pow(0.5 + 0.5 * sin(ph), 3.0);
+    float sets = smoothstep(0.30, 0.55, w_fbm(vRest.xz * 0.9 + vec2(uTime * 0.06, 7.0)));
+    // the slope of the roller, toward the shore
+    float e = 0.04;
+    vec2 toSea = vec2(hxShore(vRest.xz + vec2(e, 0.0)) - hxShore(vRest.xz - vec2(e, 0.0)), hxShore(vRest.xz + vec2(0.0, e)) - hxShore(vRest.xz - vec2(0.0, e)));
+    toSea = toSea / max(length(toSea), 1e-4);
+    hxSurf.xz -= toSea * cos(ph) * 0.22 * surf * sets;
+    diffuseColor.rgb += vec3(0.020, 0.070, 0.070) * roll * surf * sets;
+    // breaking: the crest whitens as it comes into the last stretch, in torn lines
+    float breaking = smoothstep(0.55, 0.9, roll) * (1.0 - smoothstep(0.10, 0.55, shore)) * sets;
+    breaking *= smoothstep(0.30, 0.62, w_fbm(vRest.xz * 23.0 + vec2(0.0, uTime * 0.25)));
+    // the wash at the waterline: comes up with each wave and drains back, lacy at its edge
+    float reach = 0.045 + 0.05 * (0.5 + 0.5 * sin(ph + 1.2)) * (0.5 + 0.5 * sets);
+    float wash = (1.0 - smoothstep(reach * 0.55, reach, shore)) * smoothstep(0.25, 0.55, w_fbm(vRest.xz * 37.0 - vec2(uTime * 0.2, 0.0)) + (1.0 - shore / reach) * 0.35);
+    hxFoam = max(hxFoam, max(breaking, wash) * vSea.x);
+  }
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.700, 0.770, 0.790), hxFoam * 0.7);
   diffuseColor.a = mix(diffuseColor.a, 1.0, hxFoam);
+  // the sea thins to nothing where it meets the land, so it lies on the beach and is not cut off by it
+  diffuseColor.a *= mix(1.0, smoothstep(0.01, 0.10, shore), vSea.x * uShoreOn * (1.0 - hxFoam));
 }`,
       )
       .replace(
@@ -157,7 +206,8 @@ reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(0.10));`
 /**
  * A flat hexagon for each (x, z, y) centre, merged into one geometry. With `detail` above 1 each hexagon
  * is cut into that many rows of small triangles, fine enough for the swell to move it. `seaAt` gives each
- * vertex its swell (0 still water, 1 open sea) and how shoal the water is there (0 deep, 1 by the land).
+ * vertex whether it is sea (1) or still inland water (0); how close the shore is comes from the baked
+ * shore field, not from the mesh.
  */
 export function hexSheet(
   cells: Array<{ x: number; z: number; y: number }>,

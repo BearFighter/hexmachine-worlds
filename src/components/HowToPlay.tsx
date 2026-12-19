@@ -23,37 +23,36 @@ export default function HowToPlay({ onClose }: Props) {
                 and coastlines run on from tile to tile.
               </li>
               <li>
-                <strong>Oblivion</strong> is the story. With 2 to 4 players the campaign is Stygian
+                <strong>Oblivion</strong> is the story. With two players the campaign is Stygian
                 Prophecies: Guardians against Corruptors, up its scenario tree to Gateway to Oblivion.
               </li>
             </ul>
           </section>
 
           <section className="battle-section">
-            <h3>An Oblivion campaign (2 to 4 players)</h3>
+            <h3>An Oblivion campaign (two players)</h3>
             <ol className="how-list">
               <li>
                 Each player takes an Agenda, Guardian or Corruptor, and keeps it for the campaign (Oblivion
                 p87). Players of the same Agenda are on one side and never fight each other.
               </li>
               <li>
-                Every scenario of the tree has its own tile. Each side starts holding the tiles of its own
-                scenarios, round its capitals. Between each pair of opening opponents lies neutral ground
-                with their three prologue tiles, and the Portal is neutral too. Armies start at the
-                frontier, so Doomed Patrol can be fought in the first round.
+                Each realm starts as four tiles, a fifth where it is needed, spreading out from a neutral
+                centre tile. No realm touches another. Every other tile is neutral, the Portal among them.
               </li>
               <li>
-                The bar along the top shows the tier and the scenario each player has to play next; its
-                tile stands under a shaft of light with their name on it.
+                The bar along the top shows the tier and the scenario each player has to play next.
               </li>
               <li>
-                March your army to that tile. The scenario is fought when you and an army of the other
-                Agenda meet there, at the army size the scenario prints. If armies of different Agendas
-                meet anywhere else, it is an ordinary battle on the march.
+                Nobody marches. On your turn, declare a claim on a lit tile beside your land. A player of the
+                other Agenda whose land also touches it may contest the claim or let it go; a tile another
+                realm holds is always defended. A contested claim is a battle: the next scenario either of
+                you has to play, at the army size it prints, and the winner holds the tile. The first
+                battle, Doomed Patrol, is fought over the centre tile.
               </li>
               <li>
                 Tier 1 is the prologue: Doomed Patrol, Rising Tensions and Border War, in order, against
-                the opponent across your neutral ground. In tiers 2 to 4 you play your own scenario once as Protagonist; winning
+                the opponent across your centre tile. In tiers 2 to 4 you play your own scenario once as Protagonist; winning
                 or losing it sets your scenario in the next tier. When everyone has played, the next tier
                 opens for all.
               </li>
@@ -128,7 +127,7 @@ export default function HowToPlay({ onClose }: Props) {
             <h3>Your turn</h3>
             <ol className="how-list">
               <li>
-                <strong>March.</strong> The hexes your army can reach are lit. Press one, then press the
+                <strong>Claim or march.</strong> In an Oblivion campaign the tiles you may claim are lit; in the open war of three players or more, the hexes your army can reach. Press one, then press the
                 furnace button (or double-click the hex). Any hex you enter becomes yours.
               </li>
               <li>

@@ -26,7 +26,7 @@ export function createWaterMaterial(): THREE.MeshStandardMaterial {
   })
   const uniforms = { uTime: { value: 0 } }
   mat.userData.uniforms = uniforms
-  mat.customProgramCacheKey = () => 'hexton-water-v2'
+  mat.customProgramCacheKey = () => 'hexton-water-v3'
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms)
     shader.vertexShader = shader.vertexShader
@@ -59,7 +59,9 @@ diffuseColor.rgb *= 0.85 + 0.3 * w_fbm(vWP.xz * 3.0);`,
         '#include <lights_fragment_end>',
         `#include <lights_fragment_end>
 // painted-model water: keep the sky reflection a sheen, not a mirror at low angles
-reflectedLight.indirectSpecular = min(reflectedLight.indirectSpecular, vec3(0.06));`,
+reflectedLight.indirectSpecular = min(reflectedLight.indirectSpecular, vec3(0.06));
+// and the lamp a soft glint, not a white sheet across the far sea
+reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(0.10));`,
       )
   }
   return mat

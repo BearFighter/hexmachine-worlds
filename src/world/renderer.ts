@@ -1,15 +1,21 @@
 import * as THREE from 'three'
 import { MapControls } from 'three/examples/jsm/controls/MapControls.js'
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js'
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
+import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js'
+import { GradeShader } from './gradePass'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
-import { Sky } from 'three/examples/jsm/objects/Sky.js'
-import type { Campaign, Hex } from '../campaign/types'
+import type { Campaign, Heraldry, Hex } from '../campaign/types'
 import { calendarOf, frontsAt, seasonalAnomaly, seasonWeights, weatherMap } from '../campaign/weather'
 import { asset } from '../campaign/assets'
 import { TILES } from './catalog'
-import { fromWorld, key, toWorld } from './hexgrid'
-import { climate, createTerrainMaterial, FAMILY, MM, season } from './terrainMaterial'
+import { DIRECTIONS, fromWorld, key, toWorld } from './hexgrid'
+import { createChartMaterial } from './chartMaterial'
+import { climate, createTerrainMaterial, FAMILY, MM, political, season } from './terrainMaterial'
 import { flagTime, makeClothFlag } from './flags'
 import { WeatherLayer } from './weatherLayer'
 import { createWaterMaterial, hexSheet } from './waterMaterial'
@@ -80,6 +86,8 @@ interface TileGroup {
   /** per item: roof colour (sRGB) for held hexes; weather (fresh snow, cloud, wet) */
   roof: Float32Array
   weather: Float32Array
+  /** per item: which of the tile's six edges are a realm's frontier (6-bit mask, in the tile's own edge order) */
+  edges: Float32Array
   lo: THREE.InstancedMesh
   hi: THREE.InstancedMesh | null
   loSlots: number[]
@@ -101,9 +109,29 @@ export class WorldRenderer {
   private readonly groups = new Map<string, TileGroup>()
   private lodFrom = new THREE.Vector3(Infinity, 0, 0)
   private readonly sun = new THREE.DirectionalLight(0xffe2b8, 2.4)
-  private readonly hemi = new THREE.HemisphereLight(0xe6e2d8, 0x4a3d2c, 0.35)
+  private readonly hemi = new THREE.HemisphereLight(0xc9b58f, 0x2a2018, 0.3)
   private readonly weatherLayer = new WeatherLayer()
-  private seasonLight = { sun: 2.4, hemi: 0.35 }
+  private readonly chart = createChartMaterial()
+  private readonly composer: EffectComposer
+  private readonly labelRenderer = new CSS2DRenderer()
+  private readonly labels = new THREE.Group()
+  /** Glowing rings (the army to move, a battle being fought): one pulse for all of them. */
+  private readonly ember = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 0.95, 0.22), transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })
+  private readonly shaft = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 1.1, 1.5), transparent: true, opacity: 0.1, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })
+  /** Where each army's piece stands, and the march it is making across the table. */
+  private readonly marches = new Map<string, { obj: THREE.Object3D | null; hexId: string; from: THREE.Vector3; to: THREE.Vector3; start: number }>()
+  private marchesFor = ''
+  private fly: { start: number; ms: number; fromT: THREE.Vector3; toT: THREE.Vector3; fromP: THREE.Vector3; toP: THREE.Vector3 } | null = null
+  private lastDist = 0
+  private readonly bloom: UnrealBloomPass
+  private readonly grade: ShaderPass
+  /** The light the season asks for, and the light on the table now (it follows over a couple of seconds). */
+  private readonly lightGoal = { sun: new THREE.Color(0xfff1d0), fill: new THREE.Color(0xc9b58f), elevation: 58, intensity: 2.6, fillIntensity: 0.3, season: new THREE.Vector4(0, 1, 0, 0) }
+  private readonly lightNow = { sun: new THREE.Color(0xfff1d0), fill: new THREE.Color(0xc9b58f), elevation: 58, intensity: 2.6, fillIntensity: 0.3 }
+  private lightSet = false
+  private lastT = 0
+  private fitDistance = 40
+  private readonly mapCentre = new THREE.Vector3()
   private builtFor = ''
   private view: WorldView | null = null
   private disposed = false
@@ -129,56 +157,89 @@ export class WorldRenderer {
     this.controls.enableDamping = true
     this.controls.dampingFactor = 0.08
     this.controls.screenSpacePanning = false
-    this.controls.minDistance = 1.6
+    this.controls.minDistance = 4
     this.controls.maxDistance = 60
     this.controls.maxPolarAngle = Math.PI * 0.43
     this.controls.minPolarAngle = 0.12
     // once the player pans, zooms or turns the map, stop refitting it on window resizes
     this.controls.addEventListener('start', () => {
       this.userMoved = true
+      this.fly = null
     })
+    this.ember.userData.shared = true
+    this.shaft.userData.shared = true
+    this.labelRenderer.domElement.className = 'world-labels'
+    container.appendChild(this.labelRenderer.domElement)
+    window.addEventListener('keydown', this.onKey)
 
     this.setupAtmosphere()
-    this.scene.add(this.terrain, this.markers, this.weatherLayer.group)
+
+    // Post-processing (CRITIQUE 3.3): the scene is drawn to a multisampled half-float target, fires and
+    // lamps bloom, then the grade pass, then OutputPass does the tone mapping and the sRGB conversion.
+    const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 })
+    this.composer = new EffectComposer(this.renderer, target)
+    this.composer.addPass(new RenderPass(this.scene, this.camera))
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.35, 0.6, 1.0)
+    this.composer.addPass(this.bloom)
+    this.grade = new ShaderPass(GradeShader)
+    this.composer.addPass(this.grade)
+    this.composer.addPass(new OutputPass())
+    this.scene.add(this.terrain, this.markers, this.labels, this.weatherLayer.group)
     this.loop()
   }
 
   private setupAtmosphere(): void {
-    const sky = new Sky()
-    sky.scale.setScalar(300)
-    const u = sky.material.uniforms
-    u.turbidity.value = 6
-    u.rayleigh.value = 1.4
-    u.mieCoefficient.value = 0.006
-    u.mieDirectionalG.value = 0.82
-    const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(58), THREE.MathUtils.degToRad(215))
-    u.sunPosition.value.copy(sunDir)
-    this.scene.add(sky)
+    // A dark room: the camera looks down at a table under a lamp, so there is no sky.
+    this.scene.background = new THREE.Color(0x0e0c0a)
 
-    // Image-based light: three's neutral RoomEnvironment, like a painted model under studio lights. The
-    // blue sky stays as the backdrop only; as ambient light it turned every shadowed face blue.
+    // Image-based light from a small gradient room: warm on the key side, cool on the fill side, a dark
+    // floor. Weak, so shadowed faces are allowed to go dark.
+    const room = new THREE.Scene()
+    const shell = new THREE.Mesh(
+      new THREE.SphereGeometry(10, 32, 16),
+      new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        vertexShader: 'varying vec3 vDir; void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: `varying vec3 vDir;
+void main() {
+  vec3 d = normalize(vDir);
+  float side = dot(normalize(d.xz + 1e-5), normalize(vec2(-0.57, 0.82))) * 0.5 + 0.5;   // toward the sun's side
+  vec3 wall = mix(vec3(0.20, 0.27, 0.36), vec3(1.0, 0.78, 0.50), smoothstep(0.15, 0.9, side));
+  vec3 c = mix(vec3(0.03, 0.025, 0.02), wall, smoothstep(-0.15, 0.35, d.y));
+  c = mix(c, vec3(0.9, 0.82, 0.68), smoothstep(0.75, 1.0, d.y));                        // the lamp overhead
+  gl_FragColor = vec4(c, 1.0);
+}`,
+      }),
+    )
+    room.add(shell)
     const pmrem = new THREE.PMREMGenerator(this.renderer)
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
-    this.scene.environmentIntensity = 0.45
+    this.scene.environment = pmrem.fromScene(room, 0.04).texture
+    this.scene.environmentIntensity = 0.3
     pmrem.dispose()
+    shell.geometry.dispose()
+    ;(shell.material as THREE.Material).dispose()
 
-    this.scene.fog = new THREE.FogExp2(0xb9c3c6, 0.012)
+    // warm smoke, so distance falls into haze (density is set to the size of the map in fitCamera)
+    this.scene.fog = new THREE.FogExp2(0x2a231c, 0.006)
     this.scene.add(this.hemi)
-    this.sun.position.copy(sunDir).multiplyScalar(40)
     this.sun.castShadow = true
     this.sun.shadow.mapSize.set(4096, 4096)
     this.sun.shadow.bias = -0.0004
     this.sun.shadow.normalBias = 0.02
     this.scene.add(this.sun, this.sun.target)
+    this.placeSun()
 
-    // The table the map lies on: unexplored land beyond the edge of the tiles (p13 rule 5).
-    const table = new THREE.Mesh(
-      new THREE.CircleGeometry(200, 64).rotateX(-Math.PI / 2),
-      new THREE.MeshStandardMaterial({ color: 0x2c2a26, roughness: 1 }),
-    )
+    // The table the map lies on, and the chart pinned to it (chartMaterial.ts).
+    const table = new THREE.Mesh(new THREE.PlaneGeometry(900, 900).rotateX(-Math.PI / 2), this.chart)
     table.position.y = -0.002
-    table.receiveShadow = true
     this.scene.add(table)
+  }
+
+  /** Put the sun at the season's height over the map; it always shines from the same side. */
+  private placeSun(): void {
+    const dir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - this.lightNow.elevation), THREE.MathUtils.degToRad(215))
+    this.sun.target.position.copy(this.mapCentre)
+    this.sun.position.copy(this.mapCentre).addScaledVector(dir, 50)
   }
 
   resize(): void {
@@ -186,6 +247,11 @@ export class WorldRenderer {
     const h = this.container.clientHeight
     if (!w || !h) return
     this.renderer.setSize(w, h, false)
+    const ratio = this.renderer.getPixelRatio()
+    this.composer.setPixelRatio(ratio)
+    this.composer.setSize(w, h)
+    this.labelRenderer.setSize(w, h)
+    this.grade.uniforms.uTexel.value.set(1 / (w * ratio), 1 / (h * ratio))
     this.camera.aspect = w / h
     this.camera.updateProjectionMatrix()
     if (!this.userMoved) this.fitCamera()
@@ -198,15 +264,59 @@ export class WorldRenderer {
     this.weatherLayer.setCloudsVisible(o.clouds)
   }
 
-  /** Bring a hex to the middle of the view. */
+  /** Bring a hex to the middle of the view, keeping the height and angle of the camera. */
   flyToHex(hexId: string): void {
     const h = this.view?.campaign.hexes.find((x) => x.id === hexId)
     if (!h) return
     const w = toWorld(h)
-    const move = new THREE.Vector3(w.x, 0, w.z).sub(this.controls.target)
-    this.controls.target.add(move)
-    this.camera.position.add(move)
+    const target = new THREE.Vector3(w.x, 0, w.z)
+    this.flyTo(target, this.camera.position.clone().add(target.clone().sub(this.controls.target)))
     this.userMoved = true
+  }
+
+  /** Move the camera to a new target and position over `ms`; any touch of the map cancels it. */
+  flyTo(target: THREE.Vector3, position: THREE.Vector3, ms = 900): void {
+    this.fly = { start: performance.now(), ms, fromT: this.controls.target.clone(), toT: target, fromP: this.camera.position.clone(), toP: position }
+  }
+
+  /** Back to the whole world on the table. */
+  showWholeMap(): void {
+    const t = this.controls.target.clone()
+    const p = this.camera.position.clone()
+    this.fitCamera()
+    const toT = this.controls.target.clone()
+    const toP = this.camera.position.clone()
+    this.controls.target.copy(t)
+    this.camera.position.copy(p)
+    this.controls.update()
+    this.flyTo(toT, toP)
+  }
+
+  /** Keys (CRITIQUE 3.9): Space the whole map, Home the army to move, WASD pan, Q and E turn the table. */
+  private onKey = (e: KeyboardEvent): void => {
+    const el = e.target as HTMLElement | null
+    if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(el.tagName))) return
+    if (e.ctrlKey || e.metaKey || e.altKey) return
+    const k = e.key.toLowerCase()
+    if (k === ' ') {
+      this.showWholeMap()
+    } else if (k === 'home') {
+      const c = this.view?.campaign
+      const army = c?.armies.find((a) => a.playerId === c.players[c.activePlayerIndex]?.id)
+      if (army) this.flyToHex(army.hexId)
+    } else if ('wasd'.includes(k) && k.length === 1) {
+      const fwd = this.controls.target.clone().sub(this.camera.position).setY(0).normalize()
+      const right = new THREE.Vector3(-fwd.z, 0, fwd.x)
+      const step = this.camera.position.distanceTo(this.controls.target) * 0.12
+      const move = (k === 'w' ? fwd : k === 's' ? fwd.negate() : k === 'd' ? right : right.negate()).multiplyScalar(step)
+      this.flyTo(this.controls.target.clone().add(move), this.camera.position.clone().add(move), 220)
+      this.userMoved = true
+    } else if (k === 'q' || k === 'e') {
+      const off = this.camera.position.clone().sub(this.controls.target).applyAxisAngle(new THREE.Vector3(0, 1, 0), (k === 'q' ? 1 : -1) * (Math.PI / 12))
+      this.flyTo(this.controls.target.clone(), this.controls.target.clone().add(off), 260)
+      this.userMoved = true
+    } else return
+    e.preventDefault()
   }
 
   /** The hex under a pointer position (client coordinates), or null. */
@@ -327,6 +437,7 @@ export class WorldRenderer {
         state: new Float32Array(items.length * 4),
         roof: new Float32Array(items.length * 3),
         weather: new Float32Array(items.length * 3),
+        edges: new Float32Array(items.length),
         lo: this.makeTileMesh(code, geo, items.length),
         hi: null,
         loSlots: [],
@@ -374,6 +485,7 @@ export class WorldRenderer {
     geo.setAttribute('aState', new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4))
     geo.setAttribute('aRoof', new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3))
     geo.setAttribute('aWeather', new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3))
+    geo.setAttribute('aEdges', new THREE.InstancedBufferAttribute(new Float32Array(n), 1))
     return mesh
   }
 
@@ -431,12 +543,14 @@ export class WorldRenderer {
     const state = mesh.geometry.getAttribute('aState') as THREE.InstancedBufferAttribute
     const roof = mesh.geometry.getAttribute('aRoof') as THREE.InstancedBufferAttribute
     const weather = mesh.geometry.getAttribute('aWeather') as THREE.InstancedBufferAttribute
+    const edges = mesh.geometry.getAttribute('aEdges') as THREE.InstancedBufferAttribute
     slots.forEach((item, slot) => {
       mesh.setMatrixAt(slot, g.matrices[item])
       owner.setXYZ(slot, g.owner[item * 3], g.owner[item * 3 + 1], g.owner[item * 3 + 2])
       state.setXYZW(slot, g.state[item * 4], g.state[item * 4 + 1], g.state[item * 4 + 2], g.state[item * 4 + 3])
       roof.setXYZ(slot, g.roof[item * 3], g.roof[item * 3 + 1], g.roof[item * 3 + 2])
       weather.setXYZ(slot, g.weather[item * 3], g.weather[item * 3 + 1], g.weather[item * 3 + 2])
+      edges.setX(slot, g.edges[item])
     })
     mesh.count = slots.length
     mesh.instanceMatrix.needsUpdate = true
@@ -444,6 +558,7 @@ export class WorldRenderer {
     state.needsUpdate = true
     roof.needsUpdate = true
     weather.needsUpdate = true
+    edges.needsUpdate = true
   }
 
   private bounds(c: Campaign): THREE.Box3 {
@@ -469,8 +584,12 @@ export class WorldRenderer {
     cam.near = 1
     cam.far = 120
     cam.updateProjectionMatrix()
-    this.sun.target.position.copy(centre)
-    this.sun.position.copy(centre).add(this.sun.position.clone().sub(this.sun.target.position).normalize().multiplyScalar(50))
+    this.mapCentre.copy(centre).setY(0)
+    this.placeSun()
+    // the chart is cut to the map, and the lamp hangs over its middle
+    this.chart.uniforms.uCentre.value.set(centre.x, centre.z)
+    this.chart.uniforms.uHalf.value.set(size.x * 0.5 + 2.2, size.z * 0.5 + 2.2)
+    this.chart.uniforms.uLamp.value = Math.max(size.x, size.z) * 0.95
   }
 
   private frame(c: Campaign): void {
@@ -514,7 +633,9 @@ export class WorldRenderer {
     }
     fits(hi)
     this.controls.target.copy(centre)
-    this.controls.maxDistance = Math.max(30, hi * 1.8)
+    this.controls.maxDistance = Math.max(30, hi * 1.35)
+    this.fitDistance = hi
+    ;(this.scene.fog as THREE.FogExp2).density = 0.42 / hi
     this.controls.update()
     this.userMoved = false
   }
@@ -525,6 +646,8 @@ export class WorldRenderer {
     const c = v.campaign
     const byId = new Map(c.hexes.map((h) => [h.id, h]))
     const heraldry = new Map(c.players.map((p) => [p.id, p.heraldry]))
+    // who holds each cell: a realm's frontier is every edge whose neighbour is not that realm
+    const holder = new Map(c.hexes.map((h) => [key(h.q, h.r), h.owner]))
     const color = new THREE.Color()
     const roof = new THREE.Color()
     this.updateSky(c)
@@ -548,6 +671,15 @@ export class WorldRenderer {
           color.set(INDEPENDENT).convertSRGBToLinear()
           has = 0.7
         }
+        let mask = 0
+        if (hex?.owner) {
+          for (let w = 0; w < 6; w++) {
+            const d = DIRECTIONS[w]
+            // world edge w is the tile's own edge w - rot (hexgrid.ts)
+            if (holder.get(key(it.q + d.q, it.r + d.r)) !== hex.owner) mask |= 1 << ((((w - it.rot) % 6) + 6) % 6)
+          }
+        } else if (has > 0) mask = 63
+        g.edges[i] = mask
         g.owner.set([color.r, color.g, color.b], i * 3)
         g.roof.set([roof.r, roof.g, roof.b], i * 3)
         g.state.set(
@@ -567,10 +699,39 @@ export class WorldRenderer {
   private updateSky(c: Campaign): void {
     const cal = calendarOf(c)
     const w = seasonWeights(cal.phase)
-    season.value.set(seasonalAnomaly(cal.phase), w.spring, w.autumn, w.winter)
-    // low winter sun, high summer sun: less light in the dark half of the year
-    this.seasonLight = { sun: 2.4 * (0.78 + 0.22 * (w.summer + w.spring * 0.7)), hemi: 0.35 + 0.08 * w.winter }
-    this.sun.color.set(0xffe2b8).lerp(new THREE.Color(0xdfe6f2), w.winter)
+    // Season keys (CRITIQUE 3.2): sun colour, height, strength and fill, blended by the season's weights.
+    // The light on the table follows these over a couple of seconds (loop), so a season turns, not snaps.
+    const keys = [
+      { w: w.spring, sun: 0xffe9c4, elevation: 40, intensity: 2.3, fill: 0x9fb4c4, fillIntensity: 0.3 },
+      { w: w.summer, sun: 0xfff1d0, elevation: 58, intensity: 2.6, fill: 0xc9b58f, fillIntensity: 0.3 },
+      { w: w.autumn, sun: 0xffb466, elevation: 24, intensity: 2.1, fill: 0x6f7fa0, fillIntensity: 0.28 },
+      { w: w.winter, sun: 0xcfe0f5, elevation: 18, intensity: 1.5, fill: 0x5f7396, fillIntensity: 0.38 },
+    ]
+    const total = keys.reduce((s, k) => s + k.w, 0) || 1
+    const goal = this.lightGoal
+    goal.sun.setRGB(0, 0, 0)
+    goal.fill.setRGB(0, 0, 0)
+    goal.elevation = goal.intensity = goal.fillIntensity = 0
+    const tmp = new THREE.Color()
+    for (const k of keys) {
+      const f = k.w / total
+      goal.sun.add(tmp.set(k.sun).multiplyScalar(f))
+      goal.fill.add(tmp.set(k.fill).multiplyScalar(f))
+      goal.elevation += k.elevation * f
+      goal.intensity += k.intensity * f
+      goal.fillIntensity += k.fillIntensity * f
+    }
+    goal.season.set(seasonalAnomaly(cal.phase), w.spring, w.autumn, w.winter)
+    if (!this.lightSet) {
+      this.lightSet = true
+      this.lightNow.sun.copy(goal.sun)
+      this.lightNow.fill.copy(goal.fill)
+      this.lightNow.elevation = goal.elevation
+      this.lightNow.intensity = goal.intensity
+      this.lightNow.fillIntensity = goal.fillIntensity
+      season.value.copy(goal.season)
+      this.placeSun()
+    }
     const fronts = frontsAt(c, cal)
     const stormy = new Set(fronts.map((f, i) => (f.intensity >= 0.72 ? i : -1)).filter((i) => i >= 0))
     this.weatherLayer.update(weatherMap(c), fronts, stormy, `${c.id}|${cal.step}|${c.hexes.length}`)
@@ -616,51 +777,64 @@ export class WorldRenderer {
       })
       this.markers.remove(child)
     }
+    for (const m of this.marches.values()) m.obj = null
     if (!this.groups.size) return
     const c = v.campaign
     const heraldryOf = (owner: string | null) => (owner ? c.players.find((p) => p.id === owner)?.heraldry : undefined)
     // Settlement flags (p4: coloured flags show who controls a settlement; p59: the conqueror's flag goes
-    // up when a settlement is stormed). A held settlement flies its realm's banner over the town, an
-    // independent one the orange pennant (p13).
+    // up when a settlement is stormed). A held settlement flies its realm's banner over the town, taller
+    // for a city and tallest for a capital; an independent one the orange pennant (p13).
     for (const h of c.hexes) {
       const s = h.settlement
       if (s !== 'village' && s !== 'fortress' && s !== 'city' && s !== 'capital') continue
       const w = toWorld(h)
       if (h.razed) {
-        // ruins (p32): a charred marker instead of a flag
-        const ruin = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTexture('✕', '#3a2a20', 70) }))
-        ruin.scale.set(0.18, 0.18, 1)
-        ruin.position.set(w.x, this.highestNear(w.x, w.z, 0.28).y + 0.22, w.z)
+        // ruins (p32): a tattered grey pennant at half height
+        const spot = this.highestNear(w.x, w.z, 0.28)
+        const ruin = makeFlag('#4c4640', 0.24)
+        ruin.position.copy(spot)
+        ruin.rotation.z = 0.16
         this.markers.add(ruin)
         continue
       }
       const arms = heraldryOf(h.owner)
-      const height = s === 'capital' ? 0.62 : s === 'city' ? 0.52 : 0.42
+      const height = s === 'capital' ? 0.74 : s === 'city' ? 0.54 : 0.42
       if (arms) {
         // above the settlement: on its highest ground near the centre of the tile
         const spot = this.highestNear(w.x, w.z, 0.28)
         const flag = makeClothFlag(arms, height, (h.q * 1.7 + h.r * 2.9) % 6.28)
         flag.position.set(spot.x, spot.y, spot.z)
-        flag.add(glyph(s, arms.primary, height))
+        if (s === 'capital') {
+          // a capital flies a second pennant in the realm's other colour
+          const second = pennant(arms.secondary, 0.2, 0.07)
+          second.position.set(0.008, height * 0.38, 0)
+          flag.add(second)
+        }
         this.markers.add(flag)
       } else {
         const x = w.x + 0.42
         const z = w.z - 0.18
-        const flag = makeFlag(INDEPENDENT, height * 0.9, s)
+        const flag = makeFlag(INDEPENDENT, height * 0.9)
         flag.position.set(x, this.groundAt(x, z), z)
         this.markers.add(flag)
       }
     }
-    // Legendary sites (PROPOSALS.md P1): a star over the tile.
+    // Legendary sites (PROPOSALS.md P1): a shaft of galvanic light over the tile, seen from across the table.
     for (const h of c.hexes) {
       if (!TILES[h.tile]?.legendary) continue
       const w = toWorld(h)
-      const star = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTexture('✦', '#b08a3e', 70) }))
-      star.scale.set(0.2, 0.2, 1)
-      star.position.set(w.x, this.highestNear(w.x, w.z, 0.3).y + 0.3, w.z)
-      this.markers.add(star)
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.2, 2.4, 20, 1, true).translate(0, 1.2, 0), this.shaft)
+      shaft.position.set(w.x, this.highestNear(w.x, w.z, 0.3).y - 0.1, w.z)
+      shaft.renderOrder = 5
+      this.markers.add(shaft)
     }
-    // Army banners with their point totals.
+    // Armies: a playing piece on a round base, the realm's banner over it, its points on a brass plaque.
+    if (this.marchesFor !== c.id) {
+      this.marchesFor = c.id
+      this.marches.clear()
+    }
+    const now = performance.now()
+    const active = c.phase === 'capitals' || c.winter ? null : c.players[c.activePlayerIndex]?.id
     for (const army of c.armies) {
       const h = c.hexes.find((x) => x.id === army.hexId)
       const arms = heraldryOf(army.playerId)
@@ -668,14 +842,107 @@ export class WorldRenderer {
       const w = toWorld(h)
       const x = w.x - 0.35
       const z = w.z + 0.3
-      const banner = makeClothFlag(arms, 0.95, (h.q * 2.3 + h.r) % 6.28)
-      const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTexture(String(army.points), arms.primary, 56) }))
-      label.scale.set(0.34, 0.34, 1)
-      label.position.y = 1.12
-      banner.add(label)
-      banner.position.set(x, this.groundAt(x, z), z)
-      this.markers.add(banner)
+      const to = new THREE.Vector3(x, this.groundAt(x, z), z)
+      const piece = makeArmyPiece(arms, army.points, (h.q * 2.3 + h.r) % 6.28)
+      if (army.playerId === active && !c.pendingBattle) {
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.29, 0.34, 40).rotateX(-Math.PI / 2), this.ember)
+        ring.position.y = 0.02
+        ring.renderOrder = 6
+        piece.add(ring)
+      }
+      // a piece that has changed hex is carried across the table, not teleported
+      const m = this.marches.get(army.playerId)
+      if (!m) this.marches.set(army.playerId, { obj: piece, hexId: h.id, from: to.clone(), to, start: -1e9 })
+      else if (m.hexId !== h.id) {
+        const from = m.obj ? m.obj.position.clone() : m.to.clone()
+        this.marches.set(army.playerId, { obj: piece, hexId: h.id, from, to, start: now })
+      } else {
+        m.obj = piece
+        m.to.copy(to)
+      }
+      piece.position.copy(to)
+      this.markers.add(piece)
     }
+    // A battle being fought: the hex burns at its edge until the result is recorded.
+    if (c.pendingBattle) {
+      const h = c.hexes.find((x) => x.id === c.pendingBattle!.hexId)
+      if (h) {
+        const w = toWorld(h)
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.74, 0.86, 6).rotateX(-Math.PI / 2), this.ember)
+        ring.position.set(w.x, 0.14, w.z)
+        ring.renderOrder = 6
+        this.markers.add(ring)
+      }
+    }
+    this.buildLabels()
+  }
+
+  /** Names lettered over the map: each realm across its land, and the legendary sites (CRITIQUE 3.6). */
+  private buildLabels(): void {
+    for (const child of [...this.labels.children]) this.labels.remove(child)
+    const c = this.view?.campaign
+    if (!c) return
+    const tint = new THREE.Color()
+    for (const p of c.players) {
+      const held = c.hexes.filter((h) => h.owner === p.id)
+      if (!held.length) continue
+      const mid = held.reduce((a, h) => a.add(new THREE.Vector3(toWorld(h).x, 0, toWorld(h).z)), new THREE.Vector3()).multiplyScalar(1 / held.length)
+      // on the realm's own hex nearest the middle of its land
+      let best = held[0]
+      let bestD = Infinity
+      for (const h of held) {
+        const w = toWorld(h)
+        const d = (w.x - mid.x) ** 2 + (w.z - mid.z) ** 2
+        if (d < bestD) {
+          bestD = d
+          best = h
+        }
+      }
+      const el = document.createElement('div')
+      el.className = 'realm-label'
+      el.textContent = p.name
+      el.style.color = `#${tint.set(p.heraldry.primary).lerp(new THREE.Color(0xfff4dc), 0.55).getHexString()}`
+      el.style.fontSize = `${Math.round(12 + 5 * Math.sqrt(held.length))}px`
+      const label = new CSS2DObject(el)
+      const w = toWorld(best)
+      label.position.set(w.x, 0.75, w.z)
+      label.userData.band = 'far'
+      this.labels.add(label)
+    }
+    for (const h of c.hexes) {
+      const tile = TILES[h.tile]
+      if (!tile?.legendary) continue
+      const el = document.createElement('div')
+      el.className = 'site-label'
+      el.textContent = tile.name
+      const label = new CSS2DObject(el)
+      const w = toWorld(h)
+      label.position.set(w.x, 0.9, w.z)
+      label.userData.band = 'near'
+      this.labels.add(label)
+    }
+  }
+
+  /**
+   * Zoom-coupled pitch (CRITIQUE 3.9): far out the camera looks down on a readable map, close in it drops
+   * toward the diorama view. Only while the distance is changing, so turning the table by hand still works.
+   */
+  private couplePitch(): void {
+    const dist = this.camera.position.distanceTo(this.controls.target)
+    const moved = this.lastDist > 0 && Math.abs(dist - this.lastDist) > dist * 0.002
+    this.lastDist = dist
+    if (!moved || this.fly || !this.framed) return
+    const near = this.controls.minDistance
+    const f = THREE.MathUtils.clamp(Math.log(dist / near) / Math.log(Math.max(this.fitDistance / near, 1.01)), 0, 1)
+    const want = THREE.MathUtils.lerp(Math.PI * 0.4, Math.atan2(0.62, 0.82), f * f * (3 - 2 * f))
+    const at = this.controls.getPolarAngle()
+    const lo = this.controls.minPolarAngle
+    const hi = this.controls.maxPolarAngle
+    this.controls.minPolarAngle = this.controls.maxPolarAngle = at + (want - at) * 0.25
+    this.controls.update()
+    this.controls.minPolarAngle = lo
+    this.controls.maxPolarAngle = hi
+    this.lastDist = this.camera.position.distanceTo(this.controls.target)
   }
 
   private loop = () => {
@@ -684,51 +951,128 @@ export class WorldRenderer {
     for (const m of this.materials.values()) m.userData.uniforms.uTime.value = t
     this.water.userData.uniforms.uTime.value = t
     flagTime.value = t
+    if (this.fly) {
+      const f = this.fly
+      const u = Math.min(1, (performance.now() - f.start) / f.ms)
+      const e = u * u * (3 - 2 * u)
+      this.controls.target.lerpVectors(f.fromT, f.toT, e)
+      this.camera.position.lerpVectors(f.fromP, f.toP, e)
+      if (u >= 1) this.fly = null
+    }
     this.controls.update()
+    this.couplePitch()
+    // pieces on the march: a straight path with a small hop
+    const nowMs = performance.now()
+    for (const m of this.marches.values()) {
+      if (!m.obj) continue
+      const u = (nowMs - m.start) / 900
+      if (u >= 1) continue
+      const e = u * u * (3 - 2 * u)
+      m.obj.position.lerpVectors(m.from, m.to, e)
+      m.obj.position.y += Math.sin(Math.PI * e) * 0.35
+    }
+    this.ember.opacity = 0.55 + 0.35 * Math.sin(t * 3.0)
     const flash = this.weatherLayer.tick(t, this.camera, this.renderer.domElement.height, this.controls.target)
-    this.sun.intensity = this.seasonLight.sun
-    this.hemi.intensity = this.seasonLight.hemi + flash * 1.6
+    // the light follows the season's key
+    const dt = Math.min(0.1, Math.max(0, t - this.lastT))
+    this.lastT = t
+    const k = 1 - Math.exp(-dt / 0.8)
+    const now = this.lightNow
+    const goal = this.lightGoal
+    now.sun.lerp(goal.sun, k)
+    now.fill.lerp(goal.fill, k)
+    now.intensity += (goal.intensity - now.intensity) * k
+    now.fillIntensity += (goal.fillIntensity - now.fillIntensity) * k
+    season.value.lerp(goal.season, k)
+    if (Math.abs(goal.elevation - now.elevation) > 0.01) {
+      now.elevation += (goal.elevation - now.elevation) * k
+      this.placeSun()
+    }
+    this.sun.color.copy(now.sun)
+    this.sun.intensity = now.intensity
+    this.hemi.color.copy(now.fill)
+    this.hemi.intensity = now.fillIntensity + flash * 1.6
+    // far out the realms read as coloured territories; close in, the painting shows
+    const far = this.camera.position.distanceTo(this.controls.target) / this.fitDistance
+    political.value = THREE.MathUtils.smoothstep(far, 0.3, 0.85)
+    this.grade.uniforms.uTilt.value = 1 - THREE.MathUtils.smoothstep(far, 0.15, 0.7)
+    this.grade.uniforms.uTime.value = t
     this.updateLod()
-    this.renderer.render(this.scene, this.camera)
+    this.composer.render(dt)
+    const farView = this.camera.position.distanceTo(this.controls.target) / this.fitDistance
+    for (const l of this.labels.children) l.visible = this.options.labels && (l.userData.band === 'far' ? farView > 0.3 : farView < 0.62)
+    this.labelRenderer.render(this.scene, this.camera)
     this.raf = requestAnimationFrame(this.loop)
   }
 
   dispose(): void {
     this.disposed = true
     cancelAnimationFrame(this.raf)
+    window.removeEventListener('keydown', this.onKey)
+    this.labelRenderer.domElement.remove()
+    this.ember.dispose()
+    this.shaft.dispose()
     this.controls.dispose()
     for (const g of this.loGeo.values()) g.dispose()
     for (const g of this.hiGeo.values()) g.dispose()
     for (const m of this.materials.values()) m.dispose()
     this.water.dispose()
+    this.chart.dispose()
+    this.composer.dispose()
     this.weatherLayer.dispose()
     this.renderer.dispose()
     this.renderer.domElement.remove()
   }
 }
 
-const SETTLEMENT_GLYPH: Record<string, string> = { village: '⌂', fortress: '♜', city: '♛', capital: '♚' }
+const brass = new THREE.MeshStandardMaterial({ color: 0x8a6a2c, roughness: 0.55, metalness: 0.7 })
+brass.userData.shared = true
 
-function labelTexture(text: string, ring: string, font: number): THREE.CanvasTexture {
+/** The points on an army's base: engraved numerals on a brass plaque. */
+function plaqueTexture(text: string): THREE.CanvasTexture {
   const canvas = document.createElement('canvas')
   canvas.width = 128
-  canvas.height = 128
+  canvas.height = 64
   const ctx = canvas.getContext('2d')!
-  ctx.beginPath()
-  ctx.arc(64, 64, 52, 0, Math.PI * 2)
-  ctx.fillStyle = 'rgba(28, 23, 17, 0.92)'
-  ctx.fill()
-  ctx.lineWidth = 9
-  ctx.strokeStyle = ring
-  ctx.stroke()
-  ctx.fillStyle = '#f4ead2'
-  ctx.font = `bold ${font}px Georgia, serif`
+  const g = ctx.createLinearGradient(0, 0, 0, 64)
+  g.addColorStop(0, '#e2c377')
+  g.addColorStop(1, '#8a6a2c')
+  ctx.fillStyle = g
+  ctx.fillRect(0, 0, 128, 64)
+  ctx.strokeStyle = '#3a2a12'
+  ctx.lineWidth = 5
+  ctx.strokeRect(4, 4, 120, 56)
+  ctx.fillStyle = '#1b1612'
+  ctx.font = '600 44px Oswald, "Arial Narrow", sans-serif'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.fillText(text, 64, 68)
+  ctx.fillText(text, 64, 35)
   const tex = new THREE.CanvasTexture(canvas)
   tex.colorSpace = THREE.SRGBColorSpace
   return tex
+}
+
+/** An army as a playing piece (CRITIQUE 3.8): a round base rimmed in the realm's colour, its banner, its points. */
+function makeArmyPiece(arms: Heraldry, points: number, phase: number): THREE.Group {
+  const g = new THREE.Group()
+  const base = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.2, 0.225, 0.045, 36).translate(0, 0.0225, 0),
+    new THREE.MeshStandardMaterial({ color: arms.primary, roughness: 0.55, metalness: 0.1 }),
+  )
+  base.castShadow = true
+  base.receiveShadow = true
+  g.add(base)
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.175, 0.012, 36).translate(0, 0.051, 0), brass)
+  top.receiveShadow = true
+  g.add(top)
+  const banner = makeClothFlag(arms, 0.95, phase)
+  banner.position.y = 0.05
+  g.add(banner)
+  const plaque = new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.085), new THREE.MeshStandardMaterial({ map: plaqueTexture(String(points)), roughness: 0.45, metalness: 0.5 }))
+  plaque.position.set(0, 0.075, 0.2)
+  plaque.rotation.x = -0.95
+  g.add(plaque)
+  return g
 }
 
 function pole(height: number): THREE.Mesh {
@@ -755,25 +1099,13 @@ function pennant(color: string, w: number, h: number): THREE.Mesh {
   return m
 }
 
-function makeFlag(color: string, height: number, settlement: string): THREE.Group {
+function makeFlag(color: string, height: number): THREE.Group {
   const g = new THREE.Group()
   g.add(pole(height))
   const p = pennant(color, height * 0.42, height * 0.3)
   p.position.set(0.008, height * 0.66, 0)
   g.add(p)
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTexture(SETTLEMENT_GLYPH[settlement], color, 66), depthTest: true }))
-  sprite.scale.set(0.2, 0.2, 1)
-  sprite.position.y = height + 0.12
-  g.add(sprite)
   return g
-}
-
-/** The settlement-type disc above a realm's flag. */
-function glyph(settlement: string, ring: string, height: number): THREE.Sprite {
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTexture(SETTLEMENT_GLYPH[settlement], ring, 66) }))
-  sprite.scale.set(0.18, 0.18, 1)
-  sprite.position.y = height + 0.14
-  return sprite
 }
 
 /**

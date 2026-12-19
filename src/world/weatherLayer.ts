@@ -42,11 +42,11 @@ void main() {
   vec3 col;
   if (vKind > 0.5) {
     a = 1.0 - smoothstep(0.25, 0.5, length(c));
-    col = vec3(0.97, 0.98, 1.0);
+    col = vec3(0.62, 0.64, 0.68);
   } else {
     a = (1.0 - smoothstep(0.03, 0.07, abs(c.x + c.y * 0.12))) * (1.0 - smoothstep(0.3, 0.5, abs(c.y)));
-    col = vec3(0.70, 0.76, 0.82);
-    a *= 0.8;
+    col = vec3(0.30, 0.33, 0.36);
+    a *= 0.5;
   }
   a *= vAlpha;
   if (a < 0.02) discard;
@@ -94,12 +94,13 @@ void main() {
   vec2 drift = vec2(uTime * 0.035, uTime * 0.008);
   float n = fbm(vec3((vWorld.xz - drift) * 0.55, uTime * 0.02));
   float body = dens * 0.8 + n * 0.75 - 0.25;
-  float a = smoothstep(0.35, 0.75, body) * 0.78 * uFade;
+  float a = smoothstep(0.35, 0.75, body) * 0.66 * uFade;
   if (a < 0.01) discard;
   // the storm's darkness follows the cloud's own shape (its thick heart), never the front's bare ellipse
   float heavy = min(0.6, dark * 1.3) * smoothstep(0.45, 0.95, body);
-  vec3 col = mix(vec3(0.93, 0.93, 0.92), vec3(0.42, 0.44, 0.48), heavy);
-  col *= 0.82 + 0.25 * n;
+  // linear light (the picture is tone-mapped afterwards): lamp-warm tops, slate-dark bellies
+  vec3 col = mix(vec3(0.50, 0.47, 0.42), vec3(0.075, 0.082, 0.098), heavy);
+  col *= 0.62 + 0.55 * smoothstep(0.45, 0.9, body) + 0.2 * n;
   col += uFlash * vec3(0.7, 0.72, 0.8) * dark;
   gl_FragColor = vec4(col, a);
 }`

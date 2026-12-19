@@ -1989,3 +1989,38 @@ button.tape:hover {
 .sheet-backdrop[hidden] {
   display: none;
 }
+
+/* ------------------------------------------------------------------ names lettered over the map */
+.world-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 1;
+}
+
+.realm-label {
+  font-family: var(--display);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-shadow:
+    0 1px 0 #000,
+    0 0 6px rgba(0, 0, 0, 0.95),
+    0 0 18px rgba(0, 0, 0, 0.8);
+  opacity: 0.92;
+}
+
+.site-label {
+  padding: 1px 8px 2px;
+  font: 600 11px var(--label);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: #d6f0ff;
+  background: rgba(14, 12, 10, 0.72);
+  border: 1px solid rgba(126, 200, 235, 0.45);
+  border-radius: 2px;
+  text-shadow: 0 0 6px rgba(126, 200, 235, 0.7);
+}

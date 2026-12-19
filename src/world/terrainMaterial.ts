@@ -62,6 +62,12 @@ export const climate = { value: new THREE.Vector4(0, 0, -10, 10) }
  */
 export const season = { value: new THREE.Vector4(0, 1, 0, 0) }
 
+/**
+ * How far out the camera is, 0 (close: the painting shows) to 1 (the whole world: realms read as coloured
+ * territories). Set by the renderer every frame; shared by every terrain material.
+ */
+export const political = { value: 0 }
+
 export interface TerrainUniforms {
   uFamily: { value: number }
   uTime: { value: number }
@@ -83,9 +89,9 @@ export function createTerrainMaterial(family: number, waterMm: number): THREE.Me
     uSeason: season,
   }
   mat.userData.uniforms = uniforms
-  mat.customProgramCacheKey = () => 'hexton-terrain-v12'
+  mat.customProgramCacheKey = () => 'hexton-terrain-v13'
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms, { uClimate: climate })
+    Object.assign(shader.uniforms, uniforms, { uClimate: climate, uPolitical: political })
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
@@ -95,6 +101,8 @@ attribute vec3 aOwner;
 attribute vec4 aState;
 attribute vec3 aRoof;
 attribute vec3 aWeather;
+attribute float aEdges;
+varying float vEdges;
 attribute float aProt;
 attribute vec2 aCanopy;
 attribute float aBuilt;
@@ -124,7 +132,9 @@ vOwner = aOwner;
 vState = aState;
 vRoof = aRoof;
 vWeather = aWeather;
+vEdges = aEdges;
 #else
+vEdges = 0.0;
 vOwner = vec3(0.0);
 vState = vec4(0.0);
 vRoof = vec3(0.0);
@@ -158,6 +168,8 @@ uniform float uTime;
 uniform float uWaterMm;
 uniform vec4 uClimate;
 uniform vec4 uSeason;
+uniform float uPolitical;
+varying float vEdges;
 varying vec3 vRoof;
 varying vec3 vWeather;
 varying vec3 vLocal;
@@ -401,12 +413,35 @@ float hx_edgeDist(vec2 p) {
   float band = smoothstep(0.775, 0.80, edge) * (1.0 - smoothstep(0.85, 0.862, edge)) * top;
   float inner = smoothstep(0.62, 0.80, edge) * (1.0 - smoothstep(0.85, 0.862, edge)) * top;
   if (vState.x > 0.0) {
-    c = mix(c, vOwner, band * 0.85 * vState.x);
-    c = mix(c, vOwner, inner * 0.18 * vState.x);
+    // A realm's frontier (edges whose neighbour is not this realm, aEdges) is a thick line of its colour
+    // with a wash falling inward; edges inside the realm are a hairline, so its tiles run together.
+    float outer = 0.0;
+    float wash = 0.0;
+    float hair = 0.0;
+    float bits = vEdges + 0.5;
+    for (int i = 0; i < 6; i++) {
+      float a = radians(30.0 + 60.0 * float(i));
+      float d = dot(vLocal.xz, vec2(cos(a), -sin(a)));
+      float cut = 1.0 - smoothstep(0.85, 0.862, d);
+      float on = mod(floor(bits / exp2(float(i))), 2.0);
+      outer = max(outer, on * smoothstep(0.755, 0.785, d) * cut);
+      wash = max(wash, on * smoothstep(0.42, 0.80, d) * cut);
+      hair = max(hair, (1.0 - on) * smoothstep(0.842, 0.850, d) * cut);
+    }
+    float held = top * vState.x;
+    c = mix(c, vOwner, held * uPolitical * 0.20);          // far out: the realm as a coloured territory
+    c = mix(c, vOwner, held * wash * wash * 0.34);
+    c = mix(c, vOwner, held * hair * 0.22);
+    c = mix(c, vOwner, held * outer * 0.94);
   }
+  // selection and reach are galvanic blue-white; orange is left to independent settlements
+  vec3 galvanic = vec3(0.205, 0.570, 0.830);
   float pulse = 0.65 + 0.35 * sin(uTime * 3.0);
-  if (vState.z > 0.0) c = mix(c, vec3(0.89, 0.57, 0.07), band * 0.75 * pulse);   // reachable / capital tile
-  if (vState.y > 0.0) c = mix(c, vec3(1.0, 0.93, 0.75), band);                   // selected
+  if (vState.z > 0.0) {
+    c = mix(c, galvanic, inner * 0.16 * pulse);
+    c = mix(c, galvanic * 1.25, band * 0.85 * pulse);       // reachable / capital tile
+  }
+  if (vState.y > 0.0) c = mix(c, vec3(0.80, 0.95, 1.0) * 1.5, band);     // selected
   diffuseColor.rgb = c;
 }`,
       )

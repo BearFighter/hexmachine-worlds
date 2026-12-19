@@ -68,6 +68,8 @@ export class WorldRenderer {
   private clock = new THREE.Clock()
   private raf = 0
   private framed = false
+  private frameBox: THREE.Box3 | null = null
+  private userMoved = false
   onReady: (() => void) | null = null
 
   constructor(private readonly container: HTMLElement) {
@@ -89,6 +91,10 @@ export class WorldRenderer {
     this.controls.maxDistance = 60
     this.controls.maxPolarAngle = Math.PI * 0.43
     this.controls.minPolarAngle = 0.12
+    // once the player pans, zooms or turns the map, stop refitting it on window resizes
+    this.controls.addEventListener('start', () => {
+      this.userMoved = true
+    })
 
     this.setupAtmosphere()
     this.scene.add(this.terrain, this.markers)
@@ -145,6 +151,7 @@ export class WorldRenderer {
     this.renderer.setSize(w, h, false)
     this.camera.aspect = w / h
     this.camera.updateProjectionMatrix()
+    if (!this.userMoved) this.fitCamera()
   }
 
   /** The hex under a pointer position (client coordinates), or null. */
@@ -325,18 +332,48 @@ export class WorldRenderer {
 
   private frame(c: Campaign): void {
     this.framed = true
-    const land = new THREE.Box3()
+    this.frameBox = new THREE.Box3()
     for (const h of c.hexes) {
       const w = toWorld(h)
-      land.expandByPoint(new THREE.Vector3(w.x, 0, w.z))
+      // the whole tile (circumradius 1) plus its tallest peaks
+      this.frameBox.expandByPoint(new THREE.Vector3(w.x - 1, 0, w.z - 1))
+      this.frameBox.expandByPoint(new THREE.Vector3(w.x + 1, 0.8, w.z + 1))
     }
-    const centre = land.getCenter(new THREE.Vector3())
-    const size = land.getSize(new THREE.Vector3())
-    const dist = Math.max(size.x / this.camera.aspect, size.z) * 1.25 + 4
+    this.fitCamera()
+  }
+
+  /** Put the whole map on screen: binary-search the camera distance along a fixed view direction. */
+  private fitCamera(): void {
+    const box = this.frameBox
+    if (!box) return
+    const centre = box.getCenter(new THREE.Vector3())
+    centre.y = 0
+    const dir = new THREE.Vector3(0, 0.82, 0.62).normalize()
+    const corners: THREE.Vector3[] = []
+    for (const x of [box.min.x, box.max.x])
+      for (const y of [box.min.y, box.max.y])
+        for (const z of [box.min.z, box.max.z]) corners.push(new THREE.Vector3(x, y, z))
+    const fits = (d: number) => {
+      this.camera.position.copy(centre).addScaledVector(dir, d)
+      this.camera.lookAt(centre)
+      this.camera.updateMatrixWorld()
+      return corners.every((p) => {
+        const v = p.clone().project(this.camera)
+        return Math.abs(v.x) <= 0.94 && Math.abs(v.y) <= 0.94 && v.z < 1
+      })
+    }
+    let lo = 1
+    let hi = 400
+    for (let i = 0; i < 40; i++) {
+      const mid = (lo + hi) / 2
+      if (fits(mid)) hi = mid
+      else lo = mid
+    }
+    fits(hi)
     this.controls.target.copy(centre)
-    this.camera.position.set(centre.x, dist * 0.82, centre.z + dist * 0.62)
-    this.controls.maxDistance = Math.max(30, dist * 1.8)
+    this.controls.maxDistance = Math.max(30, hi * 1.8)
     this.controls.update()
+    this.userMoved = false
   }
 
   private updateStates(): void {

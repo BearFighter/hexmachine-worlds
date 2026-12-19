@@ -63,9 +63,15 @@ mapping of Hexton tiles onto the 1990 procedure, or a blank waiting for Damon's 
   scrub in the south, plus heather, wildflowers, shingle or sand shores, regional roofing (slate north,
   terracotta south, thatch) and farmland crops. **None of this changes any rule**: a hex's pack, Terrain Table
   column and every number stay exactly as Mighty Empires sets them.
-- **Sea where the edges match.** AO01 Ocean 01 is laid around the continent only where every edge matches
-  (sea to sea, coast to coast with matching cliff and beach profiles); land at the map's edge faces the
-  table. Sea hexes are not campaign hexes.
+- **A continent in its sea** (Damon, 2026-12-19: no void spaces, no fog of war, and open water must not
+  butt against raw hex edges: "we specifically made a rule for coastline tiles"). After the map is laid it
+  is closed round with coast and river-mouth tiles by the laying rules themselves (land to land, coast to
+  coast with matching cliff and beach profiles, rivers out through a mouth), then AO01 Ocean 01 where every
+  edge is sea, then plain water out to the edge of the table. The closing tiles are not campaign hexes.
+  **Not complete:** about 75 edges a map still meet open water raw (154 before), because the tile set
+  cannot close every place: the coast ends of AC03, AC04, AC06, AC07, AC15, AC16 and AV33 match no other
+  tile within the 1 mm profile rule, and no tile has sea directly beside five land edges.
+  `scripts/dev/shore-closure-test.ts` measures it. Waiting for Damon's ruling on those places.
 - **Heraldry** (Damon, 2026-12-19). Each player picks a primary colour, a secondary colour and an icon from
   game-icons.net (CC BY 3.0; public/game-icons/LICENSE.txt). Held settlements fly a cloth flag in the
   primary colour with the icon in the secondary (p4 and p59: coloured flags show who holds a settlement),

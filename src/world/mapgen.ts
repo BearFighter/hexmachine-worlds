@@ -229,22 +229,153 @@ export function layMap(seed: number, options: MapgenOptions = DEFAULT_MAPGEN): L
 }
 
 /**
- * Open water beyond the coastline. Mighty Empires has no sea tiles ("Sea - None", p6); these are only
- * drawn so coasts open onto water, placed only where every edge matches (see below).
+ * The coast beyond the laid map. Mighty Empires has no sea tiles ("Sea - None", p6); these are not
+ * campaign hexes and only make the world whole (Damon, 2026-12-19: no void spaces, and open water must
+ * never butt against a raw tile edge, "we specifically made a rule for coastline tiles").
+ *
+ * So the continent is closed all the way round with coast tiles, by the same rules the map is laid by
+ * (edgesFit, coastFits): land meets land, a coastline runs on from tile to tile with matching cliff and
+ * beach profiles, a river reaches the sea through a river-mouth tile, and every edge left facing an empty
+ * cell is open sea. Then open ocean (AO01) is laid beyond.
  */
 function fillSea(placed: Map<string, PlacedTile>, rand: () => number): PlacedTile[] {
   // Open sea is AO01 "Ocean 01"; the other ocean tiles (islands, shipwrecks, Monstrous Fish, Skull Island,
   // Whirlpool, temples) are feature tiles per the Hexton Expansions tile guide, not filler.
   const ocean = TILES.AO01?.built ? TILES.AO01 : null
   if (!ocean) return []
-  // Coastal tiles without rivers, to close a coastline left open at the edge of the laid map.
-  const shores = Object.values(TILES).filter((t) => t.built && t.pack === 'coastal' && !t.special)
+  // What may close a coast: the coastal pack and the river mouths (tiles with a sea or coast edge).
+  const shores = Object.values(TILES).filter(
+    (t) => t.built && (t.pack === 'coastal' || (t.pack === 'riverValley' && t.special === 'riverEnd')),
+  )
   const fill = new Map<string, PlacedTile>()
   const at = (c: Axial) => placed.get(key(c.q, c.r)) ?? fill.get(key(c.q, c.r))
+  const facing = (c: Axial, d: number): EdgeKind | null => {
+    const n = at(neighbor(c, d))
+    return n ? edgeAt(TILES[n.tile], n.rot, opposite(d)) : null
+  }
+  /** An empty cell that a tile edge other than sea looks onto: it must take a tile. */
+  const wanted = (c: Axial) => {
+    if (at(c)) return false
+    for (let d = 0; d < 6; d++) {
+      const e = facing(c, d)
+      if (e && e !== 'Sea') return true
+    }
+    return false
+  }
+  const joins = (t: TileDef, rot: number, c: Axial) => {
+    for (let d = 0; d < 6; d++) {
+      const n = at(neighbor(c, d))
+      if (!n) continue
+      if (!edgesFit(edgeAt(t, rot, d), edgeAt(TILES[n.tile], n.rot, opposite(d)))) return false
+      if (!coastFits(t, rot, d, n)) return false
+    }
+    return true
+  }
+  // How far a cell is from the laid map: the closing coast may be a few tiles deep, never a new continent.
+  const depth = new Map<string, number>()
+  const depthOf = (c: Axial) => {
+    const k = key(c.q, c.r)
+    let v = depth.get(k)
+    if (v === undefined) {
+      // empty cells are reached outward from the laid map, so a neighbour's depth is always known
+      v = 99
+      for (const n of neighbors(c)) {
+        const nk = key(n.q, n.r)
+        const nv = placed.has(nk) ? 0 : depth.get(nk)
+        if (nv !== undefined) v = Math.min(v, nv + 1)
+      }
+      depth.set(k, v)
+    }
+    return v
+  }
+  let heat = 0
+  const given = new Set<string>()
+  /** Cost of what a tile would leave facing empty cells: sea is free, a hanging coast or land is not. */
+  const cost = (t: TileDef, rot: number, c: Axial): number => {
+    let sum = 0
+    const deep = depthOf(c)
+    for (let d = 0; d < 6; d++) {
+      const nc = neighbor(c, d)
+      if (at(nc)) continue
+      const e = edgeClass(edgeAt(t, rot, d))
+      if (e === 'S') {
+        if (wanted(nc)) sum += 3 // that cell needs land or coast here, and would get sea
+        continue
+      }
+      if (deep >= 4) return Infinity
+      const already = wanted(nc)
+      if (e === 'a' || e === 'b') sum += already ? 0 : 1.5 + deep
+      else if (e === 'R' || e === 'W') sum += 8 + deep * 2
+      else sum += already ? 1 : 4 + deep * 2
+    }
+    return sum
+  }
+  const choices = (c: Axial) => {
+    const out: Array<{ tile: string; rot: number; cost: number }> = []
+    for (const t of shores)
+      for (let rot = 0; rot < 6; rot++) {
+        if (!joins(t, rot, c)) continue
+        const w = cost(t, rot, c)
+        if (w < Infinity) out.push({ tile: t.code, rot, cost: w + rand() * (0.5 + heat) })
+      }
+    return out.sort((x, y) => x.cost - y.cost)
+  }
+  const tries = new Map<string, number>()
+  // every empty cell beside the land so far that a non-sea edge looks onto, with what could go there
+  const open = new Map<string, Axial>()
+  const cache = new Map<string, ReturnType<typeof choices>>()
+  /** A tile came or went at `c`: its cell and everything within two cells of it must be looked at again. */
+  const touch = (c: Axial) => {
+    const near = [c, ...neighbors(c)]
+    for (const n of neighbors(c)) near.push(...neighbors(n))
+    for (const n of near) {
+      const k = key(n.q, n.r)
+      cache.delete(k)
+      if (!given.has(k) && wanted(n)) open.set(k, n)
+      else open.delete(k)
+    }
+  }
+  for (const p of placed.values()) for (const n of neighbors(p)) depthOf(n)
+  for (const p of placed.values())
+    for (const n of neighbors(p)) if (wanted(n)) open.set(key(n.q, n.r), n)
+  for (let guard = 0; guard < 20000; guard++) {
+    if (!open.size) break
+    // the most constrained cell first
+    let best: { c: Axial; opts: ReturnType<typeof choices> } | null = null
+    for (const [ok, c] of open) {
+      let opts = cache.get(ok)
+      if (!opts) cache.set(ok, (opts = choices(c)))
+      if (!best || opts.length < best.opts.length) best = { c, opts }
+      if (!opts.length) break
+    }
+    if (!best) break
+    const k = key(best.c.q, best.c.r)
+    if (best.opts.length) {
+      const pick = best.opts[0]
+      fill.set(k, { q: best.c.q, r: best.c.r, tile: pick.tile, rot: pick.rot })
+      touch(best.c)
+      heat = Math.max(0, heat - 0.25)
+      continue
+    }
+    // Nothing fits here. Lift the coast tiles laid around it and lay that stretch again another way,
+    // wider each time; a place still closed to every tile after that has no coast tile that fits it.
+    const n = (tries.get(k) ?? 0) + 1
+    tries.set(k, n)
+    const reach = n <= 3 ? 1 : 2
+    const lifted: Axial[] = []
+    for (const f of fill.values()) if (distance(f, best.c) <= reach) lifted.push(f)
+    if (n > 6 || !lifted.length) {
+      given.add(k)
+      open.delete(k)
+      continue
+    }
+    for (const f of lifted) fill.delete(key(f.q, f.r))
+    for (const f of lifted) touch(f)
+    touch(best.c)
+    heat = 1 + n
+  }
 
-  // Only matching edges, by the same rules the map is laid by (edgesFit): sea meets sea, a coast edge
-  // meets the opposite coast edge, land meets land, rivers never end in a wall. Every outward edge must
-  // be open sea, so a filler never leaves a new coastline hanging. A cell nothing fits stays empty.
+  // Open ocean beyond: only where every edge it meets is sea.
   const fits = (t: TileDef, rot: number, c: Axial) => {
     for (let d = 0; d < 6; d++) {
       const mine = edgeAt(t, rot, d)
@@ -260,17 +391,14 @@ function fillSea(placed: Map<string, PlacedTile>, rand: () => number): PlacedTil
   }
   const options = (c: Axial) => {
     const sea: PlacedTile[] = []
-    const shore: PlacedTile[] = []
+    if (given.has(key(c.q, c.r))) return sea
     for (let rot = 0; rot < 6; rot++) if (fits(ocean, rot, c)) sea.push({ q: c.q, r: c.r, tile: ocean.code, rot })
-    if (sea.length) return sea
-    for (const t of shores)
-      for (let rot = 0; rot < 6; rot++) if (fits(t, rot, c)) shore.push({ q: c.q, r: c.r, tile: t.code, rot })
-    return shore
+    return sea
   }
 
   // Two rings of open water beyond the coast; shore tiles placed on the way count as coast.
   let ring: Axial[] = []
-  for (const p of placed.values()) for (const n of neighbors(p)) if (!at(n)) ring.push(n)
+  for (const p of [...placed.values(), ...fill.values()]) for (const n of neighbors(p)) if (!at(n)) ring.push(n)
   for (let step = 0; step < 3; step++) {
     const next: Axial[] = []
     let progress = true

@@ -89,7 +89,7 @@ export function createTerrainMaterial(family: number, waterMm: number): THREE.Me
     uSeason: season,
   }
   mat.userData.uniforms = uniforms
-  mat.customProgramCacheKey = () => 'hexton-terrain-v17'
+  mat.customProgramCacheKey = () => 'hexton-terrain-v19'
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms, { uClimate: climate, uPolitical: political })
     shader.vertexShader = shader.vertexShader
@@ -405,8 +405,7 @@ float hx_edgeDist(vec2 p) {
   // the cut sides of the tile slab: earth, like the edge of a diorama base
   float side = smoothstep(0.80, 0.86, edge) * (1.0 - smoothstep(0.25, 0.45, abs(n.y)));
   c = mix(c, vec3(0.200, 0.160, 0.120) * (0.8 + 0.3 * n2), side);
-  // the world is an illusion: where it is cut off, its edge is light
-  totalEmissiveRadiance += vec3(0.10, 0.36, 0.62) * side * (0.75 + 0.25 * sin(uTime * 1.3 + vWorldPos.x * 2.0 + vWorldPos.z * 1.7));
+
 
   // baked occlusion and convexity: dark crevices, drybrushed highlights
   c *= mix(0.42, 1.0, ao);
@@ -444,8 +443,8 @@ float hx_edgeDist(vec2 p) {
       hair = max(hair, (1.0 - on) * smoothstep(0.842, 0.850, d) * cut);
     }
     float held = top * vState.x;
-    c = mix(c, vOwner, held * uPolitical * 0.20);          // far out: the realm as a coloured territory
-    c = mix(c, vOwner, held * wash * wash * 0.34);
+    c = mix(c, vOwner, held * uPolitical * 0.10);          // far out: the realm as a coloured territory
+    c = mix(c, vOwner, held * wash * wash * 0.26);
     c = mix(c, vOwner, held * hair * 0.22);
     c = mix(c, vOwner, held * outer * 0.94);
   }
@@ -454,9 +453,10 @@ float hx_edgeDist(vec2 p) {
   vec3 gold = vec3(1.0, 0.62, 0.12);
   float pulse = 0.65 + 0.35 * sin(uTime * 3.0);
   if (vState.z > 0.0) {
-    c = mix(c, gold, inner * 0.07 * pulse);
-    c = mix(c, gold * 1.3, band * 0.92 * pulse);
-    totalEmissiveRadiance += gold * band * 0.5 * pulse;
+    // a fine line set inside the hex, so it never covers a realm's frontier or reads as one
+    float reach = smoothstep(0.685, 0.70, edge) * (1.0 - smoothstep(0.715, 0.73, edge)) * top;
+    c = mix(c, gold * 1.3, reach * 0.85 * pulse);
+    totalEmissiveRadiance += gold * reach * 0.4 * pulse;
   }
   if (vState.y > 0.0) {
     c = mix(c, vec3(1.0, 0.95, 0.85) * 1.5, band);

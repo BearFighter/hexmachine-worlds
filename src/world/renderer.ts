@@ -117,8 +117,8 @@ export class WorldRenderer {
   private readonly hemi = new THREE.HemisphereLight(0xc9b58f, 0x2a2018, 0.3)
   private readonly weatherLayer = new WeatherLayer()
   private readonly chart = createTableMaterial()
-  /** The light under the illusion: it shows as a bright rim round the edge of the world. */
-  private readonly underglow = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.3, 0.95, 1.7), transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })
+  /** The sea bed under every water sheet. */
+  private readonly underglow = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.006, 0.02, 0.035) })
   private motes: THREE.Points | null = null
   /** Chimney smoke over held towns: the foundries of the Iron Kingdoms are on the map, not only round it. */
   private readonly smokeMat = new THREE.ShaderMaterial({
@@ -617,21 +617,49 @@ void main() {
         .map((h) => ({ ...toWorld(h), y: waterMm(h.showTile) * MM })),
       ...c.sea.map((s) => ({ ...toWorld(s), y: SEA_WATER_MM * MM })),
     ]
-    const water = new THREE.Mesh(hexSheet(cells, 1.0), this.water)
+    // Damon: no void spaces. Every cell without a tile, out to the edge of the illusion, is open ocean,
+    // so the world is whole: a continent in its sea. Looks only; these are not campaign hexes.
+    const box = this.bounds(c)
+    const mid = box.getCenter(new THREE.Vector3())
+    const half = box.getSize(new THREE.Vector3()).multiplyScalar(0.5 * 1.4142 * 0.9)
+    // the ocean's shore against the table is a clean curve, not a saw of hex corners
+    const rounded = (g: THREE.BufferGeometry) => {
+      const p = g.getAttribute('position')
+      for (let i = 0; i < p.count; i++) {
+        const ex = (p.getX(i) - mid.x) / half.x
+        const ez = (p.getZ(i) - mid.z) / half.z
+        const l = Math.hypot(ex, ez)
+        if (l > 1) p.setXYZ(i, mid.x + (ex / l) * half.x, p.getY(i), mid.z + (ez / l) * half.z)
+      }
+      return g
+    }
+    {
+      const taken = new Set([...c.hexes, ...c.sea].map((h) => key(h.q, h.r)))
+      const a0 = fromWorld(mid.x, mid.z)
+      const reach = Math.ceil(Math.max(half.x, half.z) / 1.5) + 2
+      for (let dq = -reach; dq <= reach; dq++)
+        for (let dr = -reach; dr <= reach; dr++) {
+          const q = a0.q + dq
+          const r = a0.r + dr
+          if (taken.has(key(q, r))) continue
+          const w = toWorld({ q, r })
+          if (((w.x - mid.x) / (half.x + 1.2)) ** 2 + ((w.z - mid.z) / (half.z + 1.2)) ** 2 > 1) continue
+          cells.push({ ...w, y: SEA_WATER_MM * MM })
+        }
+    }
+    const water = new THREE.Mesh(rounded(hexSheet(cells, 1.0)), this.water)
     water.userData.water = true
     water.receiveShadow = true
     this.terrain.add(water)
-    // the light under the illusion, a little wider than the tiles so it rims the edge of the world
-    const all = [...c.hexes, ...c.sea].map((h) => ({ ...toWorld(h), y: -0.03 }))
-    const glow = new THREE.Mesh(hexSheet(all, 1.07), this.underglow)
-    glow.userData.water = true
-    this.terrain.add(glow)
+    // the deep under the ocean: an unlit dark sheet, so the table does not show through the water
+    const deep = new THREE.Mesh(rounded(hexSheet(cells.map((k) => ({ ...k, y: -0.04 })), 1.0)), this.underglow)
+    deep.userData.water = true
+    this.terrain.add(deep)
     // motes of light rising from the table through the illusion
     if (this.motes) {
       this.scene.remove(this.motes)
       this.motes.geometry.dispose()
     }
-    const box = this.bounds(c)
     const n = 700
     const pos = new Float32Array(n * 3)
     const seed = new Float32Array(n)

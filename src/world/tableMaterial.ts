@@ -104,7 +104,7 @@ void main() {
   float spoke = abs(mod(ang + 0.3926991, 0.7853982) - 0.3926991) * r / unit;
   glow += (1.0 - smoothstep(0.0, 0.05, spoke)) * smoothstep(1.01, 1.03, r) * (1.0 - smoothstep(1.08, 1.16, r)) * 1.2;
   // the lattice the illusion stands on: hexes of light, strongest under the map, breathing slowly
-  float lattice = smoothstep(0.80, 0.86, hexEdge(p)) * (1.0 - smoothstep(0.55, 0.86, r));
+  float lattice = smoothstep(0.80, 0.86, hexEdge(p)) * smoothstep(0.86, 0.90, r) * (1.0 - smoothstep(1.0, 1.25, r));
   glow += lattice * (0.055 + 0.03 * sin(uTime * 0.7 + r * 9.0));
   // and the light it throws on the wood
   float pool = (1.0 - smoothstep(0.0, 1.25, r));

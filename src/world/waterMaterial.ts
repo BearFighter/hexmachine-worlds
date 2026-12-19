@@ -17,7 +17,8 @@ float w_fbm(vec2 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s +=
 
 export function createWaterMaterial(): THREE.MeshStandardMaterial {
   const mat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(0.035, 0.09, 0.1),
+    // deep sea blue of its own: the room it stands in is dark, so it cannot borrow a sky's colour
+    color: new THREE.Color(0.035, 0.15, 0.24),
     roughness: 0.5,
     metalness: 0.0,
     transparent: true,
@@ -26,7 +27,7 @@ export function createWaterMaterial(): THREE.MeshStandardMaterial {
   })
   const uniforms = { uTime: { value: 0 } }
   mat.userData.uniforms = uniforms
-  mat.customProgramCacheKey = () => 'hexton-water-v3'
+  mat.customProgramCacheKey = () => 'hexton-water-v4'
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms)
     shader.vertexShader = shader.vertexShader

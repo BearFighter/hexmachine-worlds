@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>War Table mock-up</title>
+<link rel="stylesheet" href="/node_modules/@fontsource/grenze-gotisch/700.css" />
+<link rel="stylesheet" href="/node_modules/@fontsource/grenze-gotisch/900.css" />
+<link rel="stylesheet" href="/node_modules/@fontsource/big-shoulders-display/800.css" />
+<link rel="stylesheet" href="/node_modules/@fontsource/oswald/400.css" />
+<link rel="stylesheet" href="/node_modules/@fontsource/oswald/600.css" />
+<link rel="stylesheet" href="/node_modules/@fontsource/im-fell-english/400.css" />
+<link rel="stylesheet" href="/node_modules/@fontsource/im-fell-english/400-italic.css" />
+<link rel="stylesheet" href="/node_modules/@fontsource/eb-garamond/400.css" />
+<link rel="stylesheet" href="/node_modules/@fontsource/special-elite/400.css" />
+<style>
+:root {
+  --soot:#0e0c0a; --iron-900:#171513; --iron-800:#211e1b; --iron-700:#2e2a26; --iron-600:#433d37; --rivet:#6a6157;
+  --brass-700:#6e5628; --brass-500:#b08d4a; --brass-300:#d9b765;
+  --coal:#b5381b; --furnace:#e8742a; --ember:#ffab4d;
+  --galvanic:#7cc8ea; --verdigris:#4f8a7b; --oxblood:#8a2219;
+  --paper:#d9cba6; --paper-shade:#b8a57b; --ink:#1b1612;
+  --text:#e8decb; --text-dim:#a3977f;
+  --display:'Grenze Gotisch', serif;
+}
+* { box-sizing: border-box; }
+html, body { margin:0; background:var(--soot); color:var(--text); font-family:'Oswald',sans-serif; }
+.stage { position:relative; height:100vh; min-height:640px; overflow:hidden; }
+.map { position:absolute; inset:0; background:url('/docs/screenshots/3-autumn-realm.png') center/cover; filter:saturate(.78) contrast(1.12) brightness(.82) sepia(.18); }
+.grade { position:absolute; inset:0; background:
+  radial-gradient(ellipse at 50% 45%, rgba(255,170,90,.10), transparent 55%),
+  radial-gradient(ellipse at 50% 50%, transparent 45%, rgba(8,6,4,.78) 100%); pointer-events:none; }
+
+.plate { background:linear-gradient(180deg, rgba(33,30,27,.94), rgba(23,21,19,.96)); border:1px solid var(--iron-600);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 8px 24px rgba(0,0,0,.55);
+  clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);
+  position:absolute; }
+.plate::before { content:''; position:absolute; inset:5px; pointer-events:none;
+  background:
+   radial-gradient(circle at 3px 3px, var(--rivet) 0 1.6px, #0008 1.7px 2.6px, transparent 2.7px) top 0 left 8px / 8px 8px no-repeat,
+   radial-gradient(circle at 3px 3px, var(--rivet) 0 1.6px, #0008 1.7px 2.6px, transparent 2.7px) top 0 right 0 / 8px 8px no-repeat,
+   radial-gradient(circle at 3px 3px, var(--rivet) 0 1.6px, #0008 1.7px 2.6px, transparent 2.7px) bottom 0 left 0 / 8px 8px no-repeat,
+   radial-gradient(circle at 3px 3px, var(--rivet) 0 1.6px, #0008 1.7px 2.6px, transparent 2.7px) bottom 0 right 8px / 8px 8px no-repeat; }
+.cap { font:600 11px 'Oswald'; letter-spacing:.16em; text-transform:uppercase; color:var(--text-dim); }
+
+/* top bar */
+.top { position:absolute; left:0; right:0; top:0; height:52px; display:flex; align-items:center; gap:16px; padding:0 16px;
+  background:linear-gradient(180deg, rgba(14,12,10,.92), rgba(14,12,10,.70)); border-bottom:1px solid var(--iron-600); }
+.dial { width:40px; height:40px; border-radius:50%; border:2px solid var(--brass-500); position:relative;
+  background:conic-gradient(#6f8a4a 0 25%, #b79a3d 0 50%, #a5562a 0 75%, #8fa3b8 0); box-shadow:0 0 0 2px var(--iron-900), inset 0 0 8px #000a; }
+.dial::after { content:''; position:absolute; left:50%; top:50%; width:2px; height:17px; background:var(--soot); transform-origin:50% 0; transform:rotate(-20deg); box-shadow:0 0 0 1px var(--brass-300); }
+.date { font-family:var(--display); font-weight:700; font-size:24px; letter-spacing:.04em; color:var(--brass-300); }
+.pips { display:flex; gap:5px; align-items:center; }
+.pip { width:9px; height:9px; border-radius:50%; border:1px solid var(--brass-500); }
+.pip.on { background:var(--brass-300); } .pip.now { background:var(--furnace); border-color:var(--ember); box-shadow:0 0 8px var(--furnace); }
+.snow { color:var(--galvanic); font-size:14px; margin:0 3px; }
+.menu { margin-left:auto; border:1px solid var(--brass-500); color:var(--brass-300); padding:6px 12px; font:600 12px 'Oswald'; letter-spacing:.14em; background:var(--iron-700); }
+
+/* realm strip */
+.strip { left:16px; top:68px; width:300px; padding:10px 12px 10px 14px; }
+.realm { display:grid; grid-template-columns:30px 1fr auto auto auto; gap:10px; align-items:center; padding:6px 0; border-bottom:1px solid #ffffff0c; font-size:14px; }
+.realm:last-child { border:0; }
+.seal { width:28px; height:28px; border-radius:50%; border:1.5px solid var(--brass-500); display:grid; place-items:center; font:700 14px var(--display); color:#fff; box-shadow:inset 0 -3px 6px #0007; }
+.realm b { font:600 15px 'Oswald'; letter-spacing:.06em; text-transform:uppercase; color:var(--text); display:block; line-height:1.1; }
+.realm small { font-size:11px; letter-spacing:.1em; text-transform:uppercase; color:var(--text-dim); }
+.realm .n { color:var(--brass-300); font-weight:600; font-variant-numeric:tabular-nums; }
+.realm .n i { font-style:normal; color:var(--text-dim); font-size:10px; margin-left:2px; }
+.realm.active { background:linear-gradient(90deg, rgba(232,116,42,.22), transparent); margin:0 -12px 0 -14px; padding-left:11px; padding-right:12px; border-left:3px solid var(--furnace); }
+
+/* gazette */
+.gazette { right:16px; top:68px; width:300px; padding:0; background:none; border:0; box-shadow:none; clip-path:none; position:absolute; }
+.sheet { background:var(--paper) url('/art/parchment.png'); background-blend-mode:multiply; color:var(--ink); padding:14px 16px 16px; border:1px solid var(--paper-shade); box-shadow:0 10px 26px #000b; transform:rotate(-.4deg); }
+.sheet h3 { font:400 21px 'IM Fell English'; margin:0 0 2px; text-align:center; letter-spacing:.04em; border-bottom:3px double var(--ink); padding-bottom:6px; }
+.sheet .dateline { font:400 11px 'Special Elite'; text-align:center; letter-spacing:.08em; margin:6px 0 10px; }
+.sheet h4 { font:400 17px 'IM Fell English'; margin:10px 0 2px; text-transform:uppercase; letter-spacing:.03em; }
+.sheet p { font:400 15px/1.3 'EB Garamond'; margin:0 0 4px; }
+.sheet .fx { font:400 11.5px/1.35 'Special Elite'; color:#4a3a2a; }
+
+/* hex card */
+.hexcard { left:16px; bottom:16px; width:380px; padding:14px 16px 14px 18px; }
+.hexcard h2 { font-family:var(--display); font-weight:700; font-size:28px; margin:0; color:var(--text); line-height:1; }
+.hexcard .line { font-size:14px; color:var(--text-dim); margin:6px 0 4px; letter-spacing:.04em; }
+.hexcard .line b { color:var(--text); font-weight:400; }
+.hexcard .hist { font:11px 'Oswald'; color:var(--brass-500); letter-spacing:.14em; text-transform:uppercase; }
+.btn { display:block; width:100%; margin-top:12px; padding:11px 12px; border:1px solid var(--brass-500); background:var(--iron-700); color:var(--text); font:600 14px 'Oswald'; letter-spacing:.14em; text-transform:uppercase; text-align:center; border-radius:2px; }
+.btn.fire { background:linear-gradient(180deg, var(--furnace), var(--coal)); color:var(--soot); border-color:var(--ember); box-shadow:0 0 18px rgba(232,116,42,.4); }
+
+/* instruments */
+.gauges { right:240px; bottom:16px; padding:12px 14px; display:flex; gap:8px; flex-wrap:wrap; width:372px; }
+.gauge { flex:1; background:linear-gradient(180deg,#1a1714,#100e0c); border:1px solid var(--brass-700); padding:6px 8px 5px; text-align:center; box-shadow:inset 0 2px 6px #000; }
+.gauge strong { display:block; font:600 26px/1 'Oswald'; color:var(--brass-300); font-variant-numeric:tabular-nums; }
+.gauge em { font-style:normal; font-size:12px; color:var(--verdigris); margin-left:3px; }
+.gauges .btn { flex-basis:100%; margin-top:4px; padding:8px; font-size:12px; }
+
+/* turn control */
+.turn { position:absolute; right:16px; bottom:16px; width:208px; text-align:center; }
+.turn .big { padding:22px 10px; font:600 22px/1.05 'Oswald'; letter-spacing:.1em; text-transform:uppercase; color:var(--soot);
+  background:linear-gradient(180deg, var(--ember), var(--furnace) 30%, var(--coal)); border:2px solid #2a1206; outline:2px solid var(--brass-500);
+  box-shadow:0 0 34px rgba(232,116,42,.55), inset 0 2px 0 #ffd9a060; clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px); }
+.turn .hint { font:13px 'Oswald'; color:var(--text); margin-top:8px; text-shadow:0 1px 3px #000; }
+.who { position:absolute; right:16px; bottom:124px; width:208px; text-align:center; font-family:var(--display); font-weight:700; font-size:20px; color:var(--text); text-shadow:0 2px 6px #000; }
+
+/* map label */
+.maplabel { position:absolute; left:47%; top:36%; font-family:var(--display); font-weight:900; font-size:44px; letter-spacing:.3em; color:#bcd0ff; opacity:.85; text-shadow:0 2px 10px #000, 0 0 2px #000; }
+
+/* specimens */
+.spec { padding:40px 48px 60px; display:grid; grid-template-columns:repeat(3,1fr); gap:24px; background:var(--soot); }
+.spec .plate { position:relative; padding:22px 24px; }
+.spec h5 { margin:0 0 10px; }
+.spec .t1 { font-size:46px; line-height:1; color:var(--brass-300); margin:0 0 6px; }
+.spec .t2 { font-size:26px; color:var(--text); margin:0; }
+.swatches { grid-column:1/-1; display:flex; gap:0; }
+.swatches div { flex:1; height:70px; display:flex; align-items:flex-end; padding:6px; font:11px 'Oswald'; letter-spacing:.08em; color:#fff; text-shadow:0 1px 2px #000; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="map"></div><div class="grade"></div>
+  <div class="maplabel">DAMON</div>
+
+  <div class="top">
+    <div class="dial"></div>
+    <div class="date">Year 1 · Month 5 · Autumn</div>
+    <div class="pips">
+      <span class="pip on"></span><span class="pip on"></span><span class="pip on"></span><span class="pip on"></span><span class="pip now"></span><span class="pip"></span>
+      <span class="snow">❄</span>
+      <span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span>
+    </div>
+    <span class="cap">Round 5 of 14</span>
+    <div class="menu">☰ MENU</div>
+  </div>
+
+  <div class="plate strip">
+    <div class="realm active"><span class="seal" style="background:#e6dcc0;color:#7d1a2a">K</span><span><b>Kreoss</b><small>Protectorate</small></span><span class="n">4<i>HEX</i></span><span class="n">5<i>REV</i></span><span class="n">35<i>PTS</i></span></div>
+    <div class="realm"><span class="seal" style="background:#1c241a;color:#8fd13a">A</span><span><b>Asphyxious</b><small>Cryx</small></span><span class="n">7<i>HEX</i></span><span class="n">10<i>REV</i></span><span class="n">30<i>PTS</i></span></div>
+    <div class="realm"><span class="seal" style="background:#1f4e9c;color:#e0b93a">D</span><span><b>Damon</b><small>Cygnar</small></span><span class="n">8<i>HEX</i></span><span class="n">3<i>REV</i></span><span class="n">35<i>PTS</i></span></div>
+    <div class="realm"><span class="seal" style="background:#a3161a;color:#d8c06a">V</span><span><b>Vlad</b><small>Khador</small></span><span class="n">7<i>HEX</i></span><span class="n">6<i>REV</i></span><span class="n">30<i>PTS</i></span></div>
+  </div>
+
+  <div class="gazette"><div class="sheet">
+    <h3>The Campaign Gazette</h3>
+    <div class="dateline">MONTH 5 · AUTUMN · YEAR 1</div>
+    <h4>Tithe Riots</h4>
+    <p>Farmers and dockhands turned the reeves back at the gates with pitchforks and a stolen labourjack.</p>
+    <div class="fx">Vlad: revenue −3 each round until the Winter. ME p40</div>
+    <h4>The Field is Kreoss's</h4>
+    <p>The storm broke over both lines. When it passed, the Khadoran 'jacks were cooling wrecks in the shallows.</p>
+    <div class="fx">Kreoss +5 pts (40). Vlad −10 pts (30).</div>
+  </div></div>
+
+  <div class="plate hexcard">
+    <span class="cap">Highland · held by Damon</span>
+    <h2>Fortress</h2>
+    <div class="line"><b>2 crowns</b> · Rain · Army: <b>Damon, 35 pts</b></div>
+    <span class="hist">History ▸ &nbsp; Table setup ▸</span>
+    <div class="btn fire">March here → Battle with Damon (rain)</div>
+  </div>
+
+  <div class="plate gauges">
+    <div class="gauge"><span class="cap">Army</span><strong>35</strong></div>
+    <div class="gauge"><span class="cap">War chest</span><strong>10</strong></div>
+    <div class="gauge"><span class="cap">Revenue</span><strong>5<em>+4</em></strong></div>
+    <div class="gauge"><span class="cap">Hexes</span><strong>4</strong></div>
+    <div class="btn">Reinforce +5 pts (5 WC)</div>
+  </div>
+
+  <div class="who">Kreoss's turn</div>
+  <div class="turn"><div class="big">March<br>or hold</div><div class="hint">Pick a lit hex beside your army.</div></div>
+</div>
+
+<div class="spec">
+  <div class="plate"><h5 class="cap">A · Grenze Gotisch (critique's pick)</h5><p class="t1" style="font:900 46px 'Grenze Gotisch'">The Thaw</p><p class="t2" style="font:700 26px 'Grenze Gotisch'">Battle Joined at the River Fort · Month 5</p></div>
+  <div class="plate"><h5 class="cap">B · Big Shoulders Display</h5><p class="t1" style="font:800 46px 'Big Shoulders Display';text-transform:uppercase">The Thaw</p><p class="t2" style="font:800 26px 'Big Shoulders Display';text-transform:uppercase">Battle Joined at the River Fort · Month 5</p></div>
+  <div class="plate"><h5 class="cap">C · IM Fell English</h5><p class="t1" style="font:400 46px 'IM Fell English'">The Thaw</p><p class="t2" style="font:400 26px 'IM Fell English'">Battle Joined at the River Fort · Month 5</p></div>
+  <div class="swatches">
+    <div style="background:#0e0c0a">soot</div><div style="background:#171513">iron 900</div><div style="background:#211e1b">iron 800</div><div style="background:#2e2a26">iron 700</div><div style="background:#433d37">iron 600</div>
+    <div style="background:#6e5628">brass 700</div><div style="background:#b08d4a">brass 500</div><div style="background:#d9b765">brass 300</div>
+    <div style="background:#b5381b">coal</div><div style="background:#e8742a">furnace</div><div style="background:#ffab4d">ember</div>
+    <div style="background:#7cc8ea">galvanic</div><div style="background:#4f8a7b">verdigris</div><div style="background:#8a2219">oxblood</div><div style="background:#d9cba6;color:#111;text-shadow:none">paper</div>
+  </div>
+</div>
+</body>
+</html>

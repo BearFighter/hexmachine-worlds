@@ -68,12 +68,60 @@ export interface Army {
 
 export type LogKind = 'system' | 'move' | 'conquest' | 'battle' | 'income' | 'reinforce' | 'event'
 
+/** A gazette entry: the story as the broadsheet prints it, and the plain effect underneath. */
+export interface Story {
+  headline: string
+  story: string
+  /** What changed, in plain words. */
+  effect: string
+  /** Rulebook citation, shown apart from the story ("Mighty Empires p40: Plague"). */
+  source?: string
+}
+
+/** The record of a battle: who, where, in what weather, and what the players wrote down about it. */
+export interface BattleRecord {
+  name: string
+  attackerId: string
+  defenderId: string
+  /** Unset while the battle is still to be fought. */
+  winnerId?: string
+  weather: WeatherKind
+  /** MK4 encounter level the battle was called at. */
+  level: string
+  points: number
+  scenario?: string
+  /** Free text from the players: who led each side, and a line of notes. No effect on anything. */
+  attackerCaster?: string
+  defenderCaster?: string
+  notes?: string
+}
+
 export interface LogEntry {
   id: number
   round: number
   turn: number
   kind: LogKind
+  /** One plain sentence; the table record and anything without a story shows this. */
   text: string
+  /** Where it happened, when it happened somewhere. */
+  hexId?: string
+  /** The realms it concerns (player ids). */
+  players?: string[]
+  /** The calendar when it happened ("Year 1 · Month 5 · Summer"). */
+  date?: string
+  /** Set on entries the gazette prints. */
+  story?: Story
+  battle?: BattleRecord
+  /** Conquests: who held the hex before (player id, or null). */
+  from?: string | null
+}
+
+/** Who held each hex at one moment: one entry per hex in Campaign.hexes order, a player index or -1. */
+export interface TimelineFrame {
+  round: number
+  winter: Campaign['winter']
+  date: string
+  owners: number[]
 }
 
 export interface PendingBattle {
@@ -82,6 +130,8 @@ export interface PendingBattle {
   defenderId: string
   turnIndex: number
   round: number
+  /** The battle's name for the gazette, pre-filled from where it is fought; the players may rename it. */
+  name?: string
   /** The weather on the hex when the battle was joined (campaign/weather.ts). */
   weather?: WeatherReport
   /** On a legendary site with more than two players: the Oblivion scenario rolled for it. */
@@ -92,7 +142,7 @@ export interface PendingBattle {
 export type CampaignPhase = 'capitals' | 'play'
 
 export interface Campaign {
-  version: 3
+  version: 4
   id: string
   createdAt: number
   seed: number
@@ -113,6 +163,8 @@ export interface Campaign {
   armies: Army[]
   log: LogEntry[]
   nextLogId: number
+  /** Who held what at the start of each round and winter step, oldest first (for the replay). */
+  timeline: TimelineFrame[]
   pendingBattle: PendingBattle | null
   /**
    * Mighty Empires p16/p35: six monthly campaign turns from the spring to the autumn equinox, then the

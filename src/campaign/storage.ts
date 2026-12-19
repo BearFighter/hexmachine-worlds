@@ -8,7 +8,11 @@ export function loadCampaign(): Campaign | null {
     const raw = localStorage.getItem(KEY)
     if (!raw) return null
     const parsed = JSON.parse(raw) as Campaign
-    if (!parsed || parsed.version !== 3 || !Array.isArray(parsed.hexes)) return null
+    const version = (parsed as { version?: number } | null)?.version
+    if (!parsed || (version !== 3 && version !== 4) || !Array.isArray(parsed.hexes)) return null
+    // version 3 had no timeline; its log entries keep their text only
+    parsed.version = 4
+    parsed.timeline ??= []
     // campaigns saved before heraldry and the calendar existed
     parsed.players.forEach((p, i) => {
       p.heraldry ??= defaultHeraldry(i)

@@ -1,6 +1,19 @@
-import type { Army, Campaign, Heraldry, Hex, LogKind, Player, SetupConfig } from './types'
+import type { Army, BattleRecord, Campaign, Heraldry, Hex, LogEntry, LogKind, Player, SetupConfig } from './types'
 import { generateMap, hexDistance, landNeighbors, legendaryOf, pickSettlementTile, setsForPlayers } from './map'
-import { OBLIVION_SCENARIOS, PACKS, SETTLEMENTS, TILE_TYPE_CHART, WEATHER_NAMES } from './data'
+import { encounterForPoints, OBLIVION_SCENARIOS, PACKS, SETTLEMENTS, TILE_TYPE_CHART } from './data'
+import {
+  autumnStory,
+  battleCalledStory,
+  battleName,
+  battleWonStory,
+  campaignOverStory,
+  conquestStory,
+  foundingStory,
+  monthStory,
+  placeName,
+  springStory,
+  winterStory,
+} from './gazette'
 import { calendarOf, MONTHS_PER_SEASON, weatherOnHex } from './weather'
 import { endYear, recover, rollEvents } from './events'
 
@@ -8,12 +21,20 @@ export type Action =
   | { type: 'START'; config: SetupConfig }
   | { type: 'RESET' }
   | { type: 'MOVE'; hexId: string }
-  | { type: 'RESOLVE_BATTLE'; winner: 'attacker' | 'defender' }
+  | { type: 'RESOLVE_BATTLE'; winner: 'attacker' | 'defender'; record?: BattleNotes }
   | { type: 'END_TURN' }
   | { type: 'REINFORCE'; playerId: string }
   | { type: 'CHOOSE_CAPITAL'; hexId: string }
   | { type: 'SET_HERALDRY'; playerId: string; heraldry: Heraldry }
   | { type: 'ADVANCE_WINTER' }
+
+/** What the players may write down about a battle. Record keeping only. */
+export interface BattleNotes {
+  name?: string
+  attackerCaster?: string
+  defenderCaster?: string
+  notes?: string
+}
 
 export { MIN_POINTS, MAX_POINTS } from './constants'
 import { MIN_POINTS, MAX_POINTS } from './constants'
@@ -44,9 +65,22 @@ export function findArmy(c: Campaign, playerId: string): Army {
   return c.armies.find((a) => a.playerId === playerId)!
 }
 
-function addLog(c: Campaign, kind: LogKind, text: string): void {
-  c.log.unshift({ id: c.nextLogId++, round: c.round, turn: c.turnIndex, kind, text })
-  if (c.log.length > 300) c.log.length = 300
+type LogExtra = Pick<LogEntry, 'hexId' | 'players' | 'story' | 'battle' | 'from'>
+
+function addLog(c: Campaign, kind: LogKind, text: string, extra: LogExtra = {}): void {
+  c.log.unshift({ id: c.nextLogId++, round: c.round, turn: c.turnIndex, kind, text, date: calendarOf(c).label, ...extra })
+  if (c.log.length > 4000) c.log.length = 4000
+}
+
+/** Record who holds every hex now (the replay reads these in order). */
+function snapshot(c: Campaign): void {
+  const index = new Map(c.players.map((p, i) => [p.id, i]))
+  c.timeline.push({
+    round: c.round,
+    winter: c.winter,
+    date: calendarOf(c).label,
+    owners: c.hexes.map((h) => (h.owner ? (index.get(h.owner) ?? -1) : -1)),
+  })
 }
 
 function clone(c: Campaign): Campaign {
@@ -56,12 +90,9 @@ function clone(c: Campaign): Campaign {
     armies: c.armies.map((a) => ({ ...a })),
     hexes: c.hexes.map((h) => ({ ...h, razed: h.razed ? { ...h.razed } : undefined })),
     log: [...c.log],
+    timeline: [...c.timeline],
     pendingBattle: c.pendingBattle ? { ...c.pendingBattle } : null,
   }
-}
-
-function playerName(c: Campaign, id: string): string {
-  return c.players.find((p) => p.id === id)?.name ?? 'Unknown'
 }
 
 /**
@@ -107,7 +138,7 @@ export function createCampaign(config: SetupConfig): Campaign {
     capitalHexId: '',
   }))
   const campaign: Campaign = {
-    version: 3,
+    version: 4,
     id: `c${Date.now().toString(36)}`,
     createdAt: Date.now(),
     seed,
@@ -125,6 +156,7 @@ export function createCampaign(config: SetupConfig): Campaign {
     armies: [],
     log: [],
     nextLogId: 1,
+    timeline: [],
     pendingBattle: null,
     winter: null,
     status: 'active',
@@ -189,6 +221,7 @@ function chooseCapital(c: Campaign, hexId: string): Campaign {
     next,
     'system',
     `${player.name} founds a capital city in the ${PACKS[capital.pack].label.toLowerCase()} (${realm.length + 1}-tile realm). Tile Type rolls: ${rolls.join('; ')}.`,
+    { hexId: capital.id, players: [player.id], story: foundingStory(player, capital, realm.length + 1) },
   )
   const pos = next.capitalOrder.indexOf(next.activePlayerIndex)
   if (pos + 1 < next.capitalOrder.length) {
@@ -208,6 +241,8 @@ function chooseCapital(c: Campaign, hexId: string): Campaign {
   next.armies = next.players.map((p) => ({ playerId: p.id, hexId: p.capitalHexId, points: 30, movedThisTurn: false }))
   addLog(next, 'system', 'Each army starts at 30 points (Recon) in its capital.')
   next.phase = 'play'
+  addLog(next, 'system', `The campaign opens: ${calendarOf(next).label}.`, { story: monthStory(calendarOf(next)) })
+  snapshot(next)
   rollFirstPlayer(next)
   next.activePlayerIndex = next.firstPlayerIndex
   return next
@@ -239,6 +274,7 @@ function moveArmy(c: Campaign, destId: string): Campaign {
       defenderId: enemyArmy.playerId,
       turnIndex: next.turnIndex,
       round: next.round,
+      name: battleName(next, destHex),
       weather: weatherOnHex(next, destId),
       scenario:
         legendaryOf(destHex) && next.players.length > 2
@@ -246,26 +282,40 @@ function moveArmy(c: Campaign, destId: string): Campaign {
           : undefined,
     }
     const sky = next.pendingBattle.weather!
-    addLog(
-      next,
-      'battle',
-      `${active.name} marches into the ${hexLabel(destHex)} and engages ${playerName(next, enemyArmy.playerId)}. A battle must be fought${sky.kind === 'clear' ? '' : ` in the ${WEATHER_NAMES[sky.kind].toLowerCase()}`}.`,
-    )
+    const defender = next.players.find((p) => p.id === enemyArmy.playerId)!
+    const level = encounterForPoints(Math.min(activeArmy.points, enemyArmy.points))
+    const story = battleCalledStory(next, active, defender, destHex, sky.kind, level.name, level.points, next.nextLogId)
+    addLog(next, 'battle', story.effect, {
+      hexId: destId,
+      players: [active.id, defender.id],
+      story,
+      battle: {
+        name: next.pendingBattle.name!,
+        attackerId: active.id,
+        defenderId: defender.id,
+        weather: sky.kind,
+        level: level.name,
+        points: level.points,
+        scenario: next.pendingBattle.scenario,
+      },
+    })
     return next
   }
 
   activeArmy.hexId = destId
   activeArmy.movedThisTurn = true
   if (destHex.owner !== active.id) {
-    const previousOwner = destHex.owner ? playerName(next, destHex.owner) : null
+    const previous = destHex.owner ? (next.players.find((p) => p.id === destHex.owner) ?? null) : null
+    const story = conquestStory(next, active, destHex, previous, next.nextLogId)
     destHex.owner = active.id
-    addLog(
-      next,
-      'conquest',
-      `${active.name} takes the ${hexLabel(destHex)}${previousOwner ? ` from ${previousOwner}` : ''}.`,
-    )
+    addLog(next, 'conquest', story.effect, {
+      hexId: destId,
+      players: previous ? [active.id, previous.id] : [active.id],
+      from: previous?.id ?? null,
+      story,
+    })
   } else {
-    addLog(next, 'move', `${active.name} regroups in the ${hexLabel(destHex)}.`)
+    addLog(next, 'move', `${active.name} regroups at ${placeName(next, destHex, active.id)}.`, { hexId: destId, players: [active.id] })
   }
   return next
 }
@@ -284,7 +334,7 @@ function findRetreatHex(c: Campaign, loserId: string, battleHexId: string): stri
   return null
 }
 
-function resolveBattle(c: Campaign, side: 'attacker' | 'defender'): Campaign {
+function resolveBattle(c: Campaign, side: 'attacker' | 'defender', notes: BattleNotes = {}): Campaign {
   if (!c.pendingBattle) return c
   const next = clone(c)
   const pb = next.pendingBattle!
@@ -308,6 +358,7 @@ function resolveBattle(c: Campaign, side: 'attacker' | 'defender'): Campaign {
   const retreatId = findRetreatHex(next, loserId, pb.hexId)
   if (retreatId) loserArmy.hexId = retreatId
 
+  const heldBefore = hex.owner
   hex.owner = winnerId
 
   winner.battlesWon += 1
@@ -316,11 +367,39 @@ function resolveBattle(c: Campaign, side: 'attacker' | 'defender'): Campaign {
   const retreatHex = retreatId ? findHex(next, retreatId) : null
   const winnerGain = winnerArmy.points - winnerBefore
   const loserLoss = loserBefore - loserArmy.points
-  addLog(
+  const weather = pb.weather?.kind ?? 'clear'
+  const name = notes.name?.trim() || pb.name || battleName(next, hex)
+  const level = encounterForPoints(Math.min(winnerBefore, loserBefore))
+  const story = battleWonStory(
     next,
-    'battle',
-    `${winner.name} wins the battle at the ${hexLabel(hex)}! ${winner.name} +${winnerGain} pts (${winnerArmy.points}), ${loser.name} ${loserLoss > 0 ? `−${loserLoss} pts (${loserArmy.points})` : 'was already at the 30-point floor'}.${retreatHex ? ` ${loser.name} retreats to the ${hexLabel(retreatHex)}.` : ''}`,
+    winner,
+    loser,
+    hex,
+    weather,
+    name,
+    { winnerPoints: winnerArmy.points, winnerGain, loserPoints: loserArmy.points, loserLoss, retreat: retreatHex ?? null },
+    next.nextLogId,
   )
+  const battle: BattleRecord = {
+    name,
+    attackerId: pb.attackerId,
+    defenderId: pb.defenderId,
+    winnerId,
+    weather,
+    level: level.name,
+    points: level.points,
+    scenario: pb.scenario,
+    attackerCaster: notes.attackerCaster?.trim() || undefined,
+    defenderCaster: notes.defenderCaster?.trim() || undefined,
+    notes: notes.notes?.trim() || undefined,
+  }
+  addLog(next, 'battle', story.effect, {
+    hexId: pb.hexId,
+    players: [winnerId, loserId],
+    story,
+    battle,
+    from: heldBefore !== winnerId ? heldBefore : undefined,
+  })
   return next
 }
 
@@ -392,7 +471,8 @@ function endTurn(c: Campaign): Campaign {
     next.round += 1
     if (next.round > next.rounds) {
       next.status = 'finished'
-      addLog(next, 'system', `The campaign is over after ${next.rounds} rounds.`)
+      addLog(next, 'system', `The campaign is over after ${next.rounds} rounds.`, { story: campaignOverStory(next.rounds) })
+      snapshot(next)
       return next
     }
     if ((next.round - 1) % MONTHS_PER_SEASON === 0) {
@@ -401,11 +481,9 @@ function endTurn(c: Campaign): Campaign {
       next.armies.forEach((a) => {
         a.movedThisTurn = false
       })
-      addLog(
-        next,
-        'system',
-        `The Autumn Equinox ends the campaign season of year ${calendarOf(next).year}. Winter begins (Mighty Empires p35); this app does not run the twelve winter phases yet.`,
-      )
+      const story = autumnStory(calendarOf(next).year)
+      addLog(next, 'system', story.effect, { story })
+      snapshot(next)
       return next
     }
     beginRound(next)
@@ -423,11 +501,18 @@ function endTurn(c: Campaign): Campaign {
  * 2026-12-19: revenue every round, not once per Winter as p42 has it (short campaigns would starve).
  */
 function beginRound(next: Campaign): void {
-  addLog(next, 'system', `Round ${next.round} begins: ${calendarOf(next).label}.`)
+  addLog(next, 'system', `Round ${next.round} begins: ${calendarOf(next).label}.`, { story: monthStory(calendarOf(next)) })
   rollFirstPlayer(next)
   next.activePlayerIndex = next.firstPlayerIndex
-  rollEvents(next, (text) => addLog(next, 'event', text))
+  rollEvents(next, (p, e) =>
+    addLog(next, 'event', `${p.name}: ${e.text}`, {
+      hexId: e.hexId,
+      players: [p.id],
+      story: { headline: e.headline, story: e.story, effect: e.effect, source: e.source },
+    }),
+  )
   runUpkeep(next)
+  snapshot(next)
 }
 
 /** Winter, step by step: the Autumn Equinox, the winter itself, then the Spring Equinox opens a new season. */
@@ -436,9 +521,14 @@ function advanceWinter(c: Campaign): Campaign {
   const next = clone(c)
   if (next.winter === 'autumn') {
     next.winter = 'winter'
-    addLog(next, 'system', `Winter closes in. ${calendarOf(next).label}.`)
+    addLog(next, 'system', `Winter closes in. ${calendarOf(next).label}.`, { story: winterStory(calendarOf(next)) })
     // p46 Recovery of razed settlements; then "this year" ends and event effects on revenue lapse
-    recover(next, (text) => addLog(next, 'event', text))
+    recover(next, (e) =>
+      addLog(next, 'event', e.text, {
+        hexId: e.hexId,
+        story: { headline: e.headline, story: e.story, effect: e.effect, source: e.source },
+      }),
+    )
     endYear(next)
     // PROPOSALS.md P1 (approved): holding a legendary site at the Winter adds 2 crowns
     for (const p of next.players) {
@@ -447,10 +537,12 @@ function advanceWinter(c: Campaign): Campaign {
       p.warChest += 2 * sites.length
       addLog(next, 'income', `${p.name} holds ${sites.map((h) => legendaryOf(h)).join(', ')} through the winter: +${2 * sites.length} WC (now ${p.warChest}).`)
     }
+    snapshot(next)
     return next
   }
   next.winter = null
-  addLog(next, 'system', `The Spring Equinox opens the campaign season of year ${calendarOf(next).year}.`)
+  const spring = springStory(calendarOf(next).year)
+  addLog(next, 'system', spring.effect, { story: spring })
   beginRound(next)
   return next
 }
@@ -491,7 +583,7 @@ export function campaignReducer(state: Campaign | null, action: Action): Campaig
     case 'MOVE':
       return state ? moveArmy(state, action.hexId) : state
     case 'RESOLVE_BATTLE':
-      return state ? resolveBattle(state, action.winner) : state
+      return state ? resolveBattle(state, action.winner, action.record) : state
     case 'END_TURN':
       return state ? endTurn(state) : state
     case 'REINFORCE':

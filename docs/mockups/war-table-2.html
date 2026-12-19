@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>War Table mock-up 2</title>
+<link rel="stylesheet" href="/node_modules/@fontsource/grenze-gotisch/600.css" />
+<link rel="stylesheet" href="/node_modules/@fontsource/grenze-gotisch/700.css" />
+<link rel="stylesheet" href="/node_modules/@fontsource/grenze-gotisch/900.css" />
+<link rel="stylesheet" href="/node_modules/@fontsource/oswald/400.css" />
+<link rel="stylesheet" href="/node_modules/@fontsource/oswald/600.css" />
+<link rel="stylesheet" href="/node_modules/@fontsource/im-fell-english/400.css" />
+<link rel="stylesheet" href="/node_modules/@fontsource/im-fell-english/400-italic.css" />
+<link rel="stylesheet" href="/node_modules/@fontsource/eb-garamond/400.css" />
+<link rel="stylesheet" href="/node_modules/@fontsource/special-elite/400.css" />
+<style>
+:root {
+  --soot:#0e0c0a; --text:#eadfc8; --text-dim:#a89a7e; --brass-hi:#f3dc9a; --brass:#c59d4f; --brass-lo:#6b4f1f;
+  --furnace:#e8742a; --ember:#ffb45a; --galvanic:#7cc8ea; --ink:#1b1612;
+  --display:'Grenze Gotisch', serif;
+}
+* { box-sizing:border-box; }
+html, body { margin:0; background:var(--soot); color:var(--text); font-family:'Oswald',sans-serif; }
+.stage { position:relative; height:100vh; min-height:700px; overflow:hidden; }
+.map { position:absolute; inset:0; background:url('/docs/screenshots/3-autumn-realm.png') center/cover; filter:saturate(.8) contrast(1.12) brightness(.85) sepia(.15); }
+.grade { position:absolute; inset:0; pointer-events:none; background:
+  radial-gradient(ellipse at 50% 42%, rgba(255,170,90,.12), transparent 55%),
+  radial-gradient(ellipse at 50% 50%, transparent 40%, rgba(8,6,4,.82) 100%); }
+
+/* ---- materials (textures are set from script as CSS variables) ---- */
+.iron   { background:var(--tx-iron), linear-gradient(180deg,#4a443e,#2a2622 45%,#1b1816); background-blend-mode:overlay; }
+.brassm { background:var(--tx-brass), linear-gradient(180deg,#f0d690 0%,#c9a050 22%,#8e6a2b 60%,#b88f45 82%,#5d4318 100%); background-blend-mode:overlay; }
+.leather{ background:var(--tx-leather), radial-gradient(ellipse at 50% 30%,#553722,#2c1b10 85%); background-blend-mode:overlay; }
+.engrave { color:#2a1c08; text-shadow:0 1px 0 rgba(255,236,170,.55), 0 -1px 0 rgba(40,22,0,.5); }
+
+/* ---- framed panel: cast-iron frame, brass bead, leather inlay, cast corner brackets ---- */
+.frame { position:absolute; border:18px solid transparent; border-image:var(--frame) 40 / 26px / 6px round;
+  filter:drop-shadow(0 10px 18px rgba(0,0,0,.75)); }
+.frame > .inlay { position:relative; box-shadow:inset 0 0 0 1px #000, inset 0 2px 14px 2px rgba(0,0,0,.8); }
+
+/* brass name plate with engraved lettering and two screws */
+.plate { position:relative; padding:5px 22px 4px; border-radius:3px; border:1px solid #3b2a0c;
+  box-shadow:inset 0 1px 0 rgba(255,244,200,.7), inset 0 -2px 3px rgba(60,35,0,.6), 0 2px 4px rgba(0,0,0,.7);
+  font:600 12px 'Oswald'; letter-spacing:.2em; text-transform:uppercase; display:inline-block; }
+.plate::before, .plate::after { content:''; position:absolute; top:50%; width:7px; height:7px; margin-top:-3.5px; border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#fff3c4,#a57c34 45%,#3d2a09 100%); box-shadow:0 1px 1px rgba(0,0,0,.6), inset 0 0 0 .5px #2b1c05; }
+.plate::before { left:6px; } .plate::after { right:6px; }
+
+/* ---- top beam ---- */
+.beam { position:absolute; left:0; right:0; top:0; height:46px; box-shadow:0 6px 18px rgba(0,0,0,.8), inset 0 -1px 0 #000, inset 0 1px 0 rgba(255,255,255,.12);
+  border-bottom:4px solid; border-image:linear-gradient(90deg,#5d4318,#e9cd84 20%,#a07a35 50%,#e9cd84 80%,#5d4318) 1; }
+.beam .bolts { position:absolute; inset:0; background:var(--bolt) 0 50%/118px 14px repeat-x; opacity:.9; }
+.cartouche { position:absolute; left:50%; top:6px; transform:translateX(-50%); padding:8px 44px 12px; text-align:center;
+  clip-path:polygon(0 0,100% 0,100% 62%,calc(100% - 22px) 100%,22px 100%,0 62%); filter:none; }
+.cartouche .date { font-family:var(--display); font-weight:700; font-size:27px; line-height:1; letter-spacing:.03em; }
+.cartouche .sub { font:600 10.5px 'Oswald'; letter-spacing:.3em; margin-top:3px; }
+.cartwrap { position:absolute; left:0; right:0; top:0; height:90px; filter:drop-shadow(0 6px 8px rgba(0,0,0,.8)); pointer-events:none; }
+
+.dial { position:absolute; left:14px; top:8px; width:124px; height:124px; filter:drop-shadow(0 8px 12px rgba(0,0,0,.85)); }
+.track { position:absolute; left:150px; top:54px; display:flex; align-items:center; gap:7px; padding:6px 14px; border-radius:14px;
+  background:linear-gradient(180deg,#141210,#26221e); border:1px solid #000; box-shadow:inset 0 2px 5px #000, 0 1px 0 rgba(255,255,255,.08); }
+.bulb { width:11px; height:11px; border-radius:50%; border:1px solid #2a1c08; background:radial-gradient(circle at 35% 30%,#4a4036,#191512); box-shadow:0 0 0 1.5px #8e6a2b; }
+.bulb.on { background:radial-gradient(circle at 35% 30%,#fff3c0,#e9a63c 55%,#7a4a10); box-shadow:0 0 0 1.5px #8e6a2b, 0 0 6px rgba(255,180,80,.55); }
+.bulb.now { background:radial-gradient(circle at 35% 30%,#fff,#ffb45a 45%,#e8591a); box-shadow:0 0 0 1.5px #e9cd84, 0 0 14px 3px rgba(255,140,50,.9); }
+.track .frost { color:var(--galvanic); font-size:15px; text-shadow:0 0 8px var(--galvanic); margin:0 2px; }
+.track .lbl { font:600 10.5px 'Oswald'; letter-spacing:.2em; color:var(--text-dim); margin-left:6px; }
+.menu { position:absolute; right:16px; top:9px; }
+
+/* ---- realm roster ---- */
+.roster { left:14px; top:150px; width:318px; }
+.roster .inlay { padding:6px 8px; }
+.realm { display:grid; grid-template-columns:38px 1fr auto; gap:10px; align-items:center; padding:6px 6px; border-bottom:1px solid rgba(0,0,0,.55); box-shadow:0 1px 0 rgba(255,255,255,.05); }
+.realm:last-child { border:0; box-shadow:none; }
+.realm b { font-family:var(--display); font-weight:700; font-size:21px; line-height:1; color:var(--text); display:block; text-shadow:0 2px 2px #000; }
+.realm small { font:400 10.5px 'Oswald'; letter-spacing:.22em; text-transform:uppercase; color:var(--text-dim); }
+.nums { display:flex; gap:5px; }
+.num { min-width:34px; text-align:center; padding:2px 4px 1px; border-radius:2px; background:linear-gradient(180deg,#0c0a08,#1d1915); border:1px solid #000; box-shadow:inset 0 2px 3px #000, 0 1px 0 rgba(255,255,255,.07); }
+.num strong { display:block; font:600 16px/1 'Oswald'; color:var(--brass-hi); font-variant-numeric:tabular-nums; }
+.num i { font:400 8px 'Oswald'; font-style:normal; letter-spacing:.16em; color:var(--text-dim); }
+.realm.active { background:linear-gradient(90deg, rgba(255,140,50,.30), rgba(255,140,50,.04) 70%); border-radius:3px; box-shadow:inset 3px 0 0 var(--furnace), inset 0 0 18px rgba(255,120,40,.18); }
+.shield { width:34px; height:40px; filter:drop-shadow(0 2px 2px rgba(0,0,0,.8)); }
+
+/* ---- gazette ---- */
+.gazette { position:absolute; right:22px; top:74px; width:306px; }
+.sheet { position:relative; background:#d9cba6 url('/art/parchment.png'); background-blend-mode:multiply; color:var(--ink); padding:16px 18px 18px;
+  box-shadow:0 14px 30px rgba(0,0,0,.85), inset 0 0 40px rgba(110,70,20,.35); transform:rotate(-.6deg);
+  clip-path:polygon(0 1%,3% 0,22% .8%,41% 0,63% .9%,84% 0,100% .7%,99.4% 22%,100% 47%,99.2% 71%,100% 100%,78% 99.3%,52% 100%,27% 99.2%,0 100%,.7% 73%,0 48%,.8% 24%); }
+.tack { position:absolute; top:-5px; width:15px; height:15px; border-radius:50%; z-index:2; background:radial-gradient(circle at 35% 30%,#fff3c4,#b98d3e 45%,#4a3410); box-shadow:0 3px 4px rgba(0,0,0,.7); }
+.sheet h3 { font:400 23px 'IM Fell English'; margin:0; text-align:center; letter-spacing:.03em; }
+.sheet .rule { height:6px; border-top:2px solid var(--ink); border-bottom:1px solid var(--ink); margin:5px 0 0; }
+.sheet .dateline { font:400 10.5px 'Special Elite'; text-align:center; letter-spacing:.1em; margin:6px 0 4px; border-bottom:1px solid var(--ink); padding-bottom:5px; }
+.sheet h4 { font:400 17px 'IM Fell English'; margin:10px 0 2px; text-transform:uppercase; letter-spacing:.03em; }
+.sheet p { font:400 15px/1.28 'EB Garamond'; margin:0 0 4px; }
+.sheet p::first-letter { font:400 19px 'IM Fell English'; }
+.sheet .fx { font:400 11px/1.35 'Special Elite'; color:#4a3523; }
+.wax { position:absolute; right:14px; bottom:-14px; width:46px; height:46px; }
+
+/* ---- hex card ---- */
+.hexcard { left:14px; bottom:14px; width:392px; }
+.hexcard .inlay { padding:26px 16px 14px; }
+.hexcard .plate { position:absolute; left:50%; top:-13px; transform:translateX(-50%); white-space:nowrap; z-index:2; }
+.hexcard h2 { font-family:var(--display); font-weight:700; font-size:34px; margin:0; color:var(--text); line-height:1; text-shadow:0 2px 3px #000; }
+.hexcard .line { font-size:14px; color:var(--text-dim); margin:8px 0 8px; letter-spacing:.05em; }
+.hexcard .line b { color:var(--brass-hi); font-weight:400; }
+.hexcard .links { font:600 10.5px 'Oswald'; color:var(--brass); letter-spacing:.2em; text-transform:uppercase; }
+.order { position:relative; margin-top:12px; padding:3px; border-radius:4px; border:1px solid #2a1c08;
+  box-shadow:0 3px 6px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,244,200,.7), 0 0 22px rgba(255,120,40,.35); }
+.order > div { padding:10px 12px; border-radius:2px; text-align:center; font:600 14px 'Oswald'; letter-spacing:.14em; text-transform:uppercase; color:#1c0d02;
+  background:radial-gradient(ellipse at 50% 120%,#fff0b0,#ffb14a 35%,#e8641f 70%,#8f2b0c); box-shadow:inset 0 2px 6px rgba(60,10,0,.75), inset 0 -1px 0 rgba(255,230,160,.5);
+  text-shadow:0 1px 0 rgba(255,220,150,.6); }
+
+/* ---- instruments: mechanical counters ---- */
+.gauges { right:236px; bottom:14px; width:404px; }
+.gauges .inlay { padding:12px 12px 10px; display:grid; grid-template-columns:repeat(4,1fr); gap:9px; }
+.counter { text-align:center; }
+.wheels { display:inline-flex; gap:2px; padding:4px 5px; border-radius:4px; border:1px solid #2a1c08; box-shadow:inset 0 1px 0 rgba(255,244,200,.7), 0 2px 4px rgba(0,0,0,.8); }
+.wheels span { width:23px; height:36px; display:grid; place-items:center; font:600 25px/1 'Oswald'; color:#241a0c;
+  background:linear-gradient(180deg,#6f644e 0%,#e9dfc2 22%,#fbf5e0 50%,#d8ccac 78%,#5d533f 100%); border-radius:2px; box-shadow:inset 0 0 0 1px rgba(0,0,0,.65); }
+.counter label { display:block; margin-top:5px; font:600 10px 'Oswald'; letter-spacing:.2em; text-transform:uppercase; color:var(--text-dim); }
+.counter label em { font-style:normal; color:#7fc4a8; letter-spacing:.05em; }
+.lever { grid-column:1/-1; margin-top:3px; text-align:center; padding:8px; border-radius:3px; border:1px solid #2a1c08; font:600 12px 'Oswald'; letter-spacing:.2em; text-transform:uppercase;
+  box-shadow:inset 0 1px 0 rgba(255,244,200,.7), inset 0 -2px 3px rgba(60,35,0,.6), 0 2px 4px rgba(0,0,0,.7); }
+
+/* ---- the furnace: the turn control ---- */
+.furnace { position:absolute; right:10px; bottom:8px; width:216px; height:236px; }
+.furnace svg { position:absolute; inset:0; filter:drop-shadow(0 10px 16px rgba(0,0,0,.9)); }
+.furnace .label { position:absolute; left:0; right:0; top:74px; text-align:center; font-family:var(--display); font-weight:900; font-size:27px; line-height:.95; color:#1d0b01;
+  text-shadow:0 1px 0 rgba(255,226,150,.7), 0 0 14px rgba(255,200,120,.9); letter-spacing:.02em; }
+.furnace .hint { position:absolute; left:8px; right:8px; bottom:2px; text-align:center; }
+.furnace .hint .plate { font-size:10.5px; letter-spacing:.12em; padding:5px 18px 4px; }
+.who { position:absolute; right:10px; bottom:246px; width:216px; text-align:center; font-family:var(--display); font-weight:700; font-size:22px; text-shadow:0 2px 6px #000,0 0 12px #000; }
+@keyframes flick { 0%,100%{opacity:.92} 40%{opacity:1} 55%{opacity:.84} 70%{opacity:.97} }
+.glow { animation:flick 2.6s infinite; }
+@keyframes spin { to { transform:rotate(360deg);} }
+
+.maplabel { position:absolute; left:45%; top:41%; font-family:var(--display); font-weight:900; font-size:46px; letter-spacing:.32em; color:#c6d6ff; opacity:.9; text-shadow:0 2px 0 #0b1330, 0 3px 12px #000, 0 0 3px #000; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <linearGradient id="gBrass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6e2a2"/><stop offset=".25" stop-color="#c9a050"/><stop offset=".6" stop-color="#7d5b22"/><stop offset=".85" stop-color="#b88f45"/><stop offset="1" stop-color="#4f3811"/></linearGradient>
+    <linearGradient id="gBrassR" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#f6e2a2"/><stop offset=".3" stop-color="#c9a050"/><stop offset=".7" stop-color="#7d5b22"/><stop offset="1" stop-color="#4f3811"/></linearGradient>
+    <linearGradient id="gIron" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a534b"/><stop offset=".4" stop-color="#2d2925"/><stop offset="1" stop-color="#151311"/></linearGradient>
+    <radialGradient id="gBolt" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff3c4"/><stop offset=".45" stop-color="#b08638"/><stop offset="1" stop-color="#352306"/></radialGradient>
+    <radialGradient id="gFire" cx=".5" cy=".78" r=".75"><stop offset="0" stop-color="#fffbe0"/><stop offset=".25" stop-color="#ffd070"/><stop offset=".55" stop-color="#f5802a"/><stop offset=".85" stop-color="#a5300f"/><stop offset="1" stop-color="#3a0d03"/></radialGradient>
+    <radialGradient id="gGlass" cx=".35" cy=".25" r=".9"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset=".3" stop-color="#fff" stop-opacity=".08"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></radialGradient>
+    <filter id="fRough"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="3" seed="4"/><feDiffuseLighting surfaceScale="1.4" lighting-color="#fff"><feDistantLight azimuth="235" elevation="50"/></feDiffuseLighting><feComposite in2="SourceGraphic" operator="in"/><feBlend in2="SourceGraphic" mode="multiply"/></filter>
+  </defs>
+</svg>
+
+<div class="stage">
+  <div class="map"></div><div class="grade"></div>
+  <div class="maplabel">DAMON</div>
+
+  <!-- top beam -->
+  <div class="beam iron"><div class="bolts"></div></div>
+  <div class="cartwrap"><div class="cartouche brassm"><div class="date engrave">Month 5 · Autumn</div><div class="sub engrave">YEAR ONE OF THE WAR</div></div></div>
+  <div class="track"><span class="bulb on"></span><span class="bulb on"></span><span class="bulb on"></span><span class="bulb on"></span><span class="bulb now"></span><span class="bulb"></span><span class="frost">❄</span><span class="bulb"></span><span class="bulb"></span><span class="bulb"></span><span class="bulb"></span><span class="lbl">ROUND 5 OF 14</span></div>
+  <div class="menu"><span class="plate brassm engrave">Menu</span></div>
+
+  <!-- season dial -->
+  <svg class="dial" viewBox="-62 -62 124 124" id="dial"></svg>
+
+  <!-- realm roster -->
+  <div class="frame roster"><div class="inlay leather" id="roster"></div></div>
+
+  <!-- gazette -->
+  <div class="gazette">
+    <span class="tack" style="left:18px"></span><span class="tack" style="right:22px"></span>
+    <div class="sheet">
+      <h3>The Campaign Gazette</h3><div class="rule"></div>
+      <div class="dateline">MONTH 5 · AUTUMN · YEAR 1 &nbsp;—&nbsp; PRICE ONE CROWN</div>
+      <h4>Tithe Riots</h4>
+      <p>Farmers and dockhands turned the reeves back at the gates with pitchforks and a stolen labourjack.</p>
+      <div class="fx">Vlad: revenue −3 each round until the Winter.</div>
+      <h4>The Field is Kreoss's</h4>
+      <p>The storm broke over both lines. When it passed, the Khadoran 'jacks were cooling wrecks in the shallows.</p>
+      <div class="fx">Kreoss +5 pts (40). Vlad −10 pts (30).</div>
+    </div>
+  </div>
+
+  <!-- hex card -->
+  <div class="frame hexcard">
+    <span class="plate brassm engrave">Highland · held by Damon</span>
+    <div class="inlay leather">
+      <h2>Fortress</h2>
+      <div class="line"><b>2 crowns</b> a round · Rain · Garrison: <b>Damon, 35 points</b></div>
+      <span class="links">History ▸ &nbsp;&nbsp; Table setup ▸</span>
+      <div class="order brassm"><div>March here — battle with Damon (rain)</div></div>
+    </div>
+  </div>
+
+  <!-- instruments -->
+  <div class="frame gauges"><div class="inlay leather">
+    <div class="counter"><div class="wheels brassm"><span>3</span><span>5</span></div><label>Army points</label></div>
+    <div class="counter"><div class="wheels brassm"><span>1</span><span>0</span></div><label>War chest</label></div>
+    <div class="counter"><div class="wheels brassm"><span>0</span><span>5</span></div><label>Revenue <em>+4</em></label></div>
+    <div class="counter"><div class="wheels brassm"><span>0</span><span>4</span></div><label>Hexes</label></div>
+    <div class="lever brassm engrave">Reinforce +5 points · 5 war chest</div>
+  </div></div>
+
+  <!-- furnace turn control -->
+  <div class="who">Kreoss to move</div>
+  <div class="furnace">
+    <svg viewBox="-108 -100 216 236" id="furnace"></svg>
+    <div class="label">March<br>or hold</div>
+    <div class="hint"><span class="plate brassm engrave">Pick a lit hex beside your army</span></div>
+  </div>
+</div>
+
+<script>
+const enc = (s) => `url("data:image/svg+xml,${encodeURIComponent(s)}")`
+const tex = (freq, oct, scale, light, size = 220, extra = '') => enc(
+  `<svg xmlns='http://www.w3.org/2000/svg' width='${size}' height='${size}'><filter id='f' x='0' y='0' width='100%' height='100%'>` +
+  `<feTurbulence type='fractalNoise' baseFrequency='${freq}' numOctaves='${oct}' seed='7' stitchTiles='stitch'/>` +
+  `<feDiffuseLighting surfaceScale='${scale}' diffuseConstant='1' lighting-color='${light}'><feDistantLight azimuth='235' elevation='48'/></feDiffuseLighting>${extra}</filter>` +
+  `<rect width='${size}' height='${size}' filter='url(#f)'/></svg>`)
+const root = document.documentElement.style
+root.setProperty('--tx-iron', tex('0.75', 4, 2.2, '#b9b0a4'))
+root.setProperty('--tx-brass', tex('0.012 0.85', 3, 1.3, '#cfc6b0'))
+root.setProperty('--tx-leather', tex('0.42', 3, 2.6, '#b5a898'))
+
+// one bolt, repeated along the beam
+root.setProperty('--bolt', enc(`<svg xmlns='http://www.w3.org/2000/svg' width='118' height='14'><defs><radialGradient id='b' cx='.35' cy='.3' r='.8'><stop offset='0' stop-color='#9a9186'/><stop offset='.5' stop-color='#4a443e'/><stop offset='1' stop-color='#0c0a08'/></radialGradient></defs><circle cx='59' cy='7' r='5.5' fill='#000' opacity='.6'/><circle cx='59' cy='6.4' r='4.6' fill='url(#b)'/></svg>`))
+
+// 9-slice frame: cast-iron band, brass bead inside, cast brass corner brackets with bolts
+const corner = (tx, ty, sx, sy) => `<g transform='translate(${tx},${ty}) scale(${sx},${sy})'>
+  <path d='M0 0 H40 V7 C30 7 27 11 24 16 C20 16 16 20 16 24 C11 27 7 30 7 40 H0 Z' fill='url(#br)' stroke='#2a1c08' stroke-width='1'/>
+  <path d='M3 3 H36 M3 3 V36' stroke='#fff3c4' stroke-opacity='.6' stroke-width='1' fill='none'/>
+  <path d='M9 9 C18 9 20 12 21 20 M9 9 C9 18 12 20 20 21' stroke='#3a2707' stroke-width='1.1' fill='none' opacity='.75'/>
+  <circle cx='11.5' cy='11.5' r='5.2' fill='#000' opacity='.55'/><circle cx='11' cy='11' r='4.4' fill='url(#bo)'/><path d='M8 13.6 L14 8.4' stroke='#2a1c08' stroke-width='1.2'/>
+</g>`
+root.setProperty('--frame', enc(`<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'>
+<defs>
+ <linearGradient id='br' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#f6e2a2'/><stop offset='.35' stop-color='#c39a4b'/><stop offset='.7' stop-color='#7d5b22'/><stop offset='1' stop-color='#b88f45'/></linearGradient>
+ <radialGradient id='bo' cx='.35' cy='.3' r='.8'><stop offset='0' stop-color='#fff3c4'/><stop offset='.45' stop-color='#b08638'/><stop offset='1' stop-color='#352306'/></radialGradient>
+ <linearGradient id='ir' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#6a6259'/><stop offset='.3' stop-color='#3a3530'/><stop offset='1' stop-color='#141210'/></linearGradient>
+ <filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/><feDiffuseLighting surfaceScale='1.6' lighting-color='#fff'><feDistantLight azimuth='235' elevation='50'/></feDiffuseLighting><feComposite in2='SourceGraphic' operator='in'/><feBlend in2='SourceGraphic' mode='multiply'/></filter>
+</defs>
+<g filter='url(#n)'><path fill-rule='evenodd' fill='url(#ir)' d='M2 2 H118 V118 H2 Z M17 17 V103 H103 V17 Z'/></g>
+<path fill='none' stroke='#000' stroke-width='2' d='M1 1 H119 V119 H1 Z'/>
+<path fill='none' stroke='#8a8177' stroke-opacity='.7' stroke-width='1' d='M3.5 116 V3.5 H116'/>
+<path fill='none' stroke='url(#br)' stroke-width='3' d='M15.5 15.5 H104.5 V104.5 H15.5 Z'/>
+<path fill='none' stroke='#000' stroke-opacity='.8' stroke-width='1' d='M17.5 17.5 H102.5 V102.5 H17.5 Z'/>
+${corner(0,0,1,1)}${corner(120,0,-1,1)}${corner(0,120,1,-1)}${corner(120,120,-1,-1)}
+</svg>`))
+
+// heater shields for the roster
+const shield = (bg, fg, icon) => `<span class="shield" style="display:inline-block;position:relative"><svg viewBox="0 0 34 40" width="34" height="40" style="position:absolute;inset:0"><path d="M2 2 H32 V20 C32 30 24 36 17 39 C10 36 2 30 2 20 Z" fill="${bg}" stroke="url(#gBrass)" stroke-width="2.4"/><path d="M4 4 H30 V12 C20 9 12 9 4 12 Z" fill="#fff" opacity=".16"/></svg><span style="position:absolute;left:7px;top:7px;width:20px;height:20px;background:${fg};-webkit-mask:url('/game-icons/${icon}.svg') center/contain no-repeat"></span></span>`
+const realms = [
+  ['Kreoss','Protectorate of Menoth','#e6dcc0','#7d1a2a','lorc/barbed-sun',4,5,35,true],
+  ['Asphyxious','Cryx','#1c241a','#8fd13a','lorc/broken-skull',7,10,30],
+  ['Damon','Cygnar','#1f4e9c','#e0b93a','lorc/griffin-symbol',8,3,35],
+  ['Vlad','Khador','#a3161a','#d8c06a','lorc/anvil',7,6,30],
+]
+document.getElementById('roster').innerHTML = realms.map(([n,f,bg,fg,ic,h,r,p,a]) =>
+  `<div class="realm${a?' active':''}">${shield(bg,fg,ic)}<span><b>${n}</b><small>${f}</small></span><span class="nums"><span class="num"><strong>${h}</strong><i>HEX</i></span><span class="num"><strong>${r}</strong><i>REV</i></span><span class="num"><strong>${p}</strong><i>PTS</i></span></span></div>`).join('')
+
+// gear path
+function gear(teeth, r1, r2, hole) {
+  let d = ''
+  for (let i = 0; i < teeth; i++) {
+    const a = (i / teeth) * Math.PI * 2, s = Math.PI / teeth
+    const p = (r, t) => `${(Math.cos(t) * r).toFixed(2)} ${(Math.sin(t) * r).toFixed(2)}`
+    d += `${i ? 'L' : 'M'}${p(r1, a - s * .5)} L${p(r2, a - s * .28)} L${p(r2, a + s * .28)} L${p(r1, a + s * .5)} `
+  }
+  return d + `Z M${hole} 0 A${hole} ${hole} 0 1 0 ${-hole} 0 A${hole} ${hole} 0 1 0 ${hole} 0 Z`
+}
+
+// season dial: toothed brass bezel, enamel quadrants, engraved ticks, blued needle, glass
+{
+  const q = [['#5f8a3c','#9fc468','SPR'],['#c79a2a','#f0d878','SUM'],['#a8491c','#e69a4a','AUT'],['#5c7896','#cfe2f2','WIN']]
+  let s = `<path d="${gear(28, 55, 61, 0)}" fill="url(#gBrass)" stroke="#2a1c08" stroke-width="1" filter="url(#fRough)"/>`
+  s += `<circle r="53" fill="url(#gBrass)" stroke="#2a1c08"/><circle r="47" fill="#0c0a08"/>`
+  q.forEach(([c1, c2, t], i) => {
+    const a0 = (i * 90 - 90) * Math.PI / 180, a1 = (i * 90) * Math.PI / 180, R = 45
+    s += `<path d="M0 0 L${Math.cos(a0)*R} ${Math.sin(a0)*R} A${R} ${R} 0 0 1 ${Math.cos(a1)*R} ${Math.sin(a1)*R} Z" fill="${c1}" stroke="#1a1206" stroke-width="1.2"/>`
+    const am = (a0 + a1) / 2
+    s += `<text x="${Math.cos(am)*30}" y="${Math.sin(am)*30+3.5}" text-anchor="middle" font-family="Oswald" font-weight="600" font-size="9" letter-spacing="1" fill="#15100a" opacity=".85">${t}</text>`
+  })
+  for (let i = 0; i < 12; i++) { const a = (i * 30 - 90) * Math.PI / 180; s += `<line x1="${Math.cos(a)*39}" y1="${Math.sin(a)*39}" x2="${Math.cos(a)*45}" y2="${Math.sin(a)*45}" stroke="#15100a" stroke-width="${i%3?1:2.2}"/>` }
+  s += `<circle r="45" fill="none" stroke="#000" stroke-opacity=".5" stroke-width="6"/>`
+  s += `<g transform="rotate(205)"><path d="M-2.6 6 L0 -40 L2.6 6 Z" fill="#1c2a44" stroke="#9fb7e0" stroke-width=".6"/><circle r="6" fill="url(#gBolt)" stroke="#2a1c08"/></g>`
+  s += `<circle r="46" fill="url(#gGlass)"/><path d="M-36 -22 A42 42 0 0 1 10 -41" stroke="#fff" stroke-opacity=".45" stroke-width="3" fill="none" stroke-linecap="round"/>`
+  document.getElementById('dial').innerHTML = s
+}
+
+// furnace: gear ring, riveted iron door, glowing glass, grate bars
+{
+  let s = `<g style="transform-origin:0 0;animation:spin 60s linear infinite"><path d="${gear(22, 92, 104, 0)}" fill="url(#gBrass)" stroke="#2a1c08" filter="url(#fRough)"/></g>`
+  s += `<circle r="90" fill="url(#gIron)" stroke="#000" stroke-width="2" filter="url(#fRough)"/>`
+  for (let i = 0; i < 12; i++) { const a = (i * 30 + 15) * Math.PI / 180; s += `<circle cx="${Math.cos(a)*81}" cy="${Math.sin(a)*81}" r="4.6" fill="#000" opacity=".6"/><circle cx="${Math.cos(a)*81-.5}" cy="${Math.sin(a)*81-.6}" r="3.8" fill="url(#gBolt)"/>` }
+  s += `<circle r="71" fill="url(#gBrass)" stroke="#2a1c08" stroke-width="1.5"/><circle r="64" fill="#120603"/>`
+  s += `<circle class="glow" r="62" fill="url(#gFire)"/>`
+  s += `<circle r="62" fill="url(#gGlass)" opacity=".7"/><circle r="63" fill="none" stroke="#000" stroke-opacity=".55" stroke-width="5"/>`
+  s += `<path d="M-48 -34 A58 58 0 0 1 8 -58" stroke="#fff" stroke-opacity=".5" stroke-width="4" fill="none" stroke-linecap="round"/>`
+  // hinge and latch
+  s += `<rect x="-104" y="-16" width="20" height="32" rx="3" fill="url(#gBrass)" stroke="#2a1c08"/><circle cx="-94" cy="-8" r="3" fill="url(#gBolt)"/><circle cx="-94" cy="8" r="3" fill="url(#gBolt)"/>`
+  s += `<rect x="84" y="-10" width="22" height="20" rx="3" fill="url(#gBrass)" stroke="#2a1c08"/><circle cx="95" cy="0" r="5" fill="url(#gBolt)" stroke="#2a1c08"/>`
+  document.getElementById('furnace').innerHTML = s
+}
+// wax seal on the gazette
+document.querySelector('.sheet').insertAdjacentHTML('beforeend', `<svg class="wax" viewBox="-23 -23 46 46"><path d="M0 -21 C8 -23 13 -17 18 -13 C24 -7 20 1 21 7 C20 15 12 16 7 20 C0 24 -6 19 -12 18 C-20 15 -19 7 -22 1 C-23 -8 -16 -11 -12 -17 C-8 -22 -4 -20 0 -21 Z" fill="#8a1f16"/><circle r="13" fill="#a32a1e" stroke="#5c0f09" stroke-width="1.5"/><path d="M-10 -12 A16 16 0 0 1 6 -14" stroke="#ff9a85" stroke-opacity=".5" stroke-width="2" fill="none"/><text y="5" text-anchor="middle" font-family="Grenze Gotisch" font-weight="900" font-size="15" fill="#5c0f09">K</text></svg>`)
+</script>
+</body>
+</html>

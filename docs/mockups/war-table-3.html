@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>War Table mock-up 3</title>
+<link rel="stylesheet" href="/node_modules/@fontsource/grenze-gotisch/600.css" />
+<link rel="stylesheet" href="/node_modules/@fontsource/grenze-gotisch/700.css" />
+<link rel="stylesheet" href="/node_modules/@fontsource/grenze-gotisch/900.css" />
+<link rel="stylesheet" href="/node_modules/@fontsource/oswald/400.css" />
+<link rel="stylesheet" href="/node_modules/@fontsource/oswald/600.css" />
+<link rel="stylesheet" href="/node_modules/@fontsource/im-fell-english/400.css" />
+<link rel="stylesheet" href="/node_modules/@fontsource/im-fell-english/400-italic.css" />
+<link rel="stylesheet" href="/node_modules/@fontsource/eb-garamond/400.css" />
+<link rel="stylesheet" href="/node_modules/@fontsource/special-elite/400.css" />
+<style>
+:root{--soot:#0e0c0a;--text:#eadfc8;--text-dim:#a89a7e;--brass-hi:#f3dc9a;--brass:#c59d4f;--furnace:#e8742a;--galvanic:#7cc8ea;--ink:#1b1612;--display:'Grenze Gotisch',serif;--rail:158px}
+*{box-sizing:border-box} html,body{margin:0;height:100%;background:var(--soot);color:var(--text);font-family:'Oswald',sans-serif;overflow:hidden}
+.map{position:absolute;inset:0 0 var(--rail) 0;background:#191613 url('/docs/mockups/world.jpg') center/cover;filter:saturate(.86) contrast(1.1) brightness(.92) sepia(.12)}
+.grade{position:absolute;inset:0 0 var(--rail) 0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,rgba(255,180,100,.10),transparent 55%),radial-gradient(ellipse at 50% 50%,transparent 52%,rgba(8,6,4,.8) 100%)}
+.lip{position:absolute;pointer-events:none;inset:0 0 var(--rail) 0;border:12px solid;border-image:linear-gradient(135deg,#4a2a14,#23130a 40%,#3a2010 70%,#1a0e06) 1;box-shadow:inset 0 0 0 1px #000,inset 0 0 0 3px #8e6a2b,inset 0 0 0 4px #000, inset 0 0 40px 10px rgba(0,0,0,.6)}
+.brassm{background:var(--tx-brass),linear-gradient(180deg,#f0d690 0%,#c9a050 22%,#8e6a2b 60%,#b88f45 82%,#5d4318 100%);background-blend-mode:overlay}
+.engrave{color:#2a1c08;text-shadow:0 1px 0 rgba(255,236,170,.55),0 -1px 0 rgba(40,22,0,.5)}
+.row{display:flex;align-items:center;gap:20px;justify-content:space-between}
+.rail{position:absolute;left:0;right:0;bottom:0;height:var(--rail);padding:10px 22px 8px;
+ background:var(--tx-wood),linear-gradient(180deg,#6a3a1c 0%,#4a2612 14%,#3a1c0c 60%,#22100a 100%);background-blend-mode:overlay;
+ box-shadow:inset 0 3px 0 #c59d4f,inset 0 4px 0 #3b2a0c,inset 0 5px 0 rgba(255,220,160,.18),inset 0 14px 22px rgba(0,0,0,.45),0 -8px 26px rgba(0,0,0,.9)}
+.well{background:linear-gradient(180deg,#0b0907,#1c1713);border-radius:6px;border:1px solid #000;box-shadow:inset 0 3px 8px #000,0 1px 0 rgba(255,220,170,.22),0 0 0 2px #8e6a2b,0 0 0 3px #1a1006}
+.cap{font:600 9.5px 'Oswald';letter-spacing:.22em;text-transform:uppercase;color:#c9b48a;text-shadow:0 1px 0 #000}
+.dial{width:104px;height:104px;flex:none;filter:drop-shadow(0 5px 6px rgba(0,0,0,.8))}
+.date{flex:none;text-align:center}
+.date .d{font-family:var(--display);font-weight:700;font-size:23px;line-height:1;padding:7px 24px 6px;border-radius:3px;border:1px solid #3b2a0c;box-shadow:inset 0 1px 0 rgba(255,244,200,.7),inset 0 -2px 3px rgba(60,35,0,.6),0 2px 4px rgba(0,0,0,.7);display:block}
+.track{display:flex;align-items:center;gap:6px;padding:6px 10px;margin-top:8px;border-radius:12px}
+.bulb{width:10px;height:10px;border-radius:50%;border:1px solid #2a1c08;background:radial-gradient(circle at 35% 30%,#4a4036,#191512);box-shadow:0 0 0 1.5px #8e6a2b}
+.bulb.on{background:radial-gradient(circle at 35% 30%,#fff3c0,#e9a63c 55%,#7a4a10);box-shadow:0 0 0 1.5px #8e6a2b,0 0 6px rgba(255,180,80,.55)}
+.bulb.now{background:radial-gradient(circle at 35% 30%,#fff,#ffb45a 45%,#e8591a);box-shadow:0 0 0 1.5px #e9cd84,0 0 14px 3px rgba(255,140,50,.9)}
+.frost{color:var(--galvanic);font-size:13px;text-shadow:0 0 8px var(--galvanic)}
+.realms{display:flex;gap:10px;flex:none;padding:8px 12px 6px}
+.rs{text-align:center;position:relative;padding:0 2px}
+.rs b{display:block;font:600 15px/1 'Oswald';color:var(--brass-hi);margin-top:3px;position:relative}
+.rs.active::before{content:'';position:absolute;inset:-6px -4px -4px;border-radius:5px;background:radial-gradient(ellipse at 50% 30%,rgba(255,150,60,.55),transparent 70%)}
+.rs.active::after{content:'';position:absolute;left:50%;top:-11px;margin-left:-4px;width:8px;height:8px;border-radius:50%;background:radial-gradient(circle,#fff,#ffb45a 45%,#e8591a);box-shadow:0 0 10px 3px rgba(255,140,50,.9)}
+.shield{position:relative;display:inline-block;width:30px;height:36px;filter:drop-shadow(0 2px 2px rgba(0,0,0,.8))}
+.ticker{display:flex;align-items:center;height:40px;margin:0 170px 6px 0;cursor:pointer;position:relative}
+.printer{flex:none;width:58px;height:44px;border-radius:6px 6px 4px 4px;border:1px solid #2a1c08;position:relative;z-index:2;box-shadow:inset 0 1px 0 rgba(255,244,200,.7),inset 0 -3px 5px rgba(60,35,0,.6),0 4px 8px rgba(0,0,0,.8)}
+.printer::before{content:'';position:absolute;right:-1px;top:9px;width:10px;height:26px;background:#090705;border-radius:2px 0 0 2px;box-shadow:inset 0 0 4px #000}
+.printer svg{position:absolute;left:8px;top:4px}
+.tape{flex:1;min-width:0;height:30px;margin-left:-4px;display:flex;align-items:center;white-space:nowrap;overflow:hidden;padding:0 16px;color:var(--ink);font:400 15px 'Special Elite';letter-spacing:.04em;
+ background:#e4d8b6 url('/art/parchment.png');background-blend-mode:multiply;box-shadow:0 3px 6px rgba(0,0,0,.75),inset 0 0 12px rgba(110,70,20,.3);
+ clip-path:polygon(0 0,calc(100% - 9px) 0,100% 18%,calc(100% - 6px) 36%,100% 55%,calc(100% - 8px) 74%,100% 100%,0 100%)}
+.tape b{font:400 16px 'IM Fell English';text-transform:uppercase;margin-right:12px}
+.tape i{font-style:normal;opacity:.55;margin:0 12px}
+.ticker .cap{flex:none;margin-left:14px}
+.readout{flex:1;max-width:520px;display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:16px;padding:8px 12px 7px}
+.readout h2{font-family:var(--display);font-weight:700;font-size:22px;line-height:1;margin:0;color:var(--text)}
+.readout p{margin:4px 0 0;font-size:12.5px;letter-spacing:.04em;color:var(--text-dim)} .readout p b{color:var(--brass-hi);font-weight:400}
+.order{grid-row:1/3;grid-column:2;padding:2px;border-radius:3px;border:1px solid #2a1c08;box-shadow:0 0 16px rgba(255,120,40,.35)}
+.order div{padding:5px 8px;text-align:center;font:600 11.5px 'Oswald';letter-spacing:.14em;text-transform:uppercase;color:#1c0d02;background:radial-gradient(ellipse at 50% 130%,#fff0b0,#ffb14a 35%,#e8641f 70%,#8f2b0c);box-shadow:inset 0 2px 5px rgba(60,10,0,.7)}
+.furnace{flex:none;width:160px;height:160px;position:relative;margin-top:-62px}
+.furnace svg{position:absolute;inset:0;filter:drop-shadow(0 8px 12px rgba(0,0,0,.9))}
+.furnace .label{position:absolute;left:0;right:0;top:57px;text-align:center;font-family:var(--display);font-weight:900;font-size:22px;line-height:.95;color:#1d0b01;text-shadow:0 1px 0 rgba(255,226,150,.7),0 0 12px rgba(255,200,120,.9)}
+.furnace .who{position:absolute;left:-30px;right:-30px;bottom:-6px;text-align:center}
+.toggles{flex:none;display:flex;gap:10px}
+.tg{text-align:center}.tg .cap{display:block;margin-top:5px;font-size:8.5px}
+.sw{width:22px;height:38px;border-radius:11px;margin:auto;position:relative}
+.sw::after{content:'';position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3c4,#b08638 45%,#352306);box-shadow:0 2px 3px #000}
+.sw.off::after{top:19px;filter:brightness(.6)}
+@keyframes flick{0%,100%{opacity:.92}40%{opacity:1}55%{opacity:.84}70%{opacity:.97}} .glow{animation:flick 2.6s infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.maplabel{position:absolute;font-family:var(--display);font-weight:900;letter-spacing:.3em;text-shadow:0 2px 0 rgba(0,0,0,.7),0 3px 10px #000,0 0 3px #000;opacity:.95;pointer-events:none}
+.sheet{display:none;position:absolute;left:50%;bottom:calc(var(--rail) - 30px);left:70px;width:560px;margin-left:0;background:#e4d8b6 url('/art/parchment.png');background-blend-mode:multiply;color:var(--ink);padding:20px 26px 66px;box-shadow:0 -6px 40px rgba(0,0,0,.9),inset 0 0 50px rgba(110,70,20,.3);transform:rotate(-.4deg)}
+body.open .sheet{display:block}
+.sheet h3{font:400 30px 'IM Fell English';margin:0;text-align:center}.sheet .rule{height:6px;border-top:2px solid var(--ink);border-bottom:1px solid var(--ink);margin:5px 0 0}
+.sheet .dateline{font:400 11px 'Special Elite';text-align:center;letter-spacing:.1em;margin:6px 0 4px;border-bottom:1px solid var(--ink);padding-bottom:5px}
+.sheet h4{font:400 19px 'IM Fell English';margin:12px 0 2px;text-transform:uppercase}.sheet p{font:400 16px/1.3 'EB Garamond';margin:0 0 4px}.sheet .fx{font:400 11.5px/1.35 'Special Elite';color:#4a3523}
+.cols{columns:2;column-gap:22px;column-rule:1px solid rgba(27,22,18,.5)} .cols>div{break-inside:avoid}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <linearGradient id="gBrass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6e2a2"/><stop offset=".25" stop-color="#c9a050"/><stop offset=".6" stop-color="#7d5b22"/><stop offset=".85" stop-color="#b88f45"/><stop offset="1" stop-color="#4f3811"/></linearGradient>
+    <linearGradient id="gBrassR" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#f6e2a2"/><stop offset=".3" stop-color="#c9a050"/><stop offset=".7" stop-color="#7d5b22"/><stop offset="1" stop-color="#4f3811"/></linearGradient>
+    <linearGradient id="gIron" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a534b"/><stop offset=".4" stop-color="#2d2925"/><stop offset="1" stop-color="#151311"/></linearGradient>
+    <radialGradient id="gBolt" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff3c4"/><stop offset=".45" stop-color="#b08638"/><stop offset="1" stop-color="#352306"/></radialGradient>
+    <radialGradient id="gFire" cx=".5" cy=".78" r=".75"><stop offset="0" stop-color="#fffbe0"/><stop offset=".25" stop-color="#ffd070"/><stop offset=".55" stop-color="#f5802a"/><stop offset=".85" stop-color="#a5300f"/><stop offset="1" stop-color="#3a0d03"/></radialGradient>
+    <radialGradient id="gGlass" cx=".35" cy=".25" r=".9"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset=".3" stop-color="#fff" stop-opacity=".08"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></radialGradient>
+    <filter id="fRough"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="3" seed="4"/><feDiffuseLighting surfaceScale="1.4" lighting-color="#fff"><feDistantLight azimuth="235" elevation="50"/></feDiffuseLighting><feComposite in2="SourceGraphic" operator="in"/><feBlend in2="SourceGraphic" mode="multiply"/></filter>
+  </defs>
+</svg>
+
+<div class="map"></div><div class="grade"></div><div class="lip"></div>
+<div class="maplabel" style="left:24.5%;top:47%;font-size:26px;color:#ffb0a8">VLAD</div>
+<div class="maplabel" style="left:49%;top:63%;font-size:30px;color:#ffd98a">DAMON</div>
+<div class="maplabel" style="left:63%;top:49%;font-size:24px;color:#cdb8ff">KREOSS</div>
+<div class="maplabel" style="left:54%;top:36%;font-size:24px;color:#a8e0d0">KAYA</div>
+<div class="sheet"><h3>The Campaign Gazette</h3><div class="rule"></div><div class="dateline">MONTH 5 · AUTUMN · YEAR 1</div><div class="cols">
+<div><h4>The Field is Kreoss's</h4><p>The storm broke over both lines. When it passed, the Khadoran 'jacks were cooling wrecks in the shallows.</p><div class="fx">Kreoss carried the field against Vlad. Thunderstorm.</div></div>
+<div><h4>Tithe Riots</h4><p>Farmers and dockhands turned the reeves back at the gates with pitchforks and a stolen labourjack.</p><div class="fx">Vlad's realm. Until the Winter.</div></div>
+<div><h4>Damon takes the village</h4><p>The column came down the valley road at dawn behind two warjacks. By noon a new flag was over the mill.</p><div class="fx">Village taken from Kaya.</div></div>
+<div><h4>The Wharves are Full</h4><p>Coal barges three abreast on the river and not a berth free in the city.</p><div class="fx">Asphyxious's realm. Until the Winter.</div></div>
+</div></div>
+<div class="rail">
+<div class="ticker" onclick="document.body.classList.toggle('open')">
+  <div class="printer brassm"><svg width="36" height="36" viewBox="-25 -25 50 50" id="pg"></svg></div>
+  <div class="tape"><b>The Field is Kreoss's</b>The storm broke over both lines. When it passed, the Khadoran 'jacks were cooling wrecks in the shallows.<i>···</i>Tithe riots in Vlad's realm<i>···</i>Damon takes the village</div>
+  <span class="cap">Gazette · press to read</span>
+ </div>
+<div class="row">
+ <svg class="dial" viewBox="-62 -62 124 124" id="dial"></svg>
+ <div class="date"><span class="d brassm engrave">Month 5 · Autumn</span>
+  <div class="track well"><span class="bulb on"></span><span class="bulb on"></span><span class="bulb on"></span><span class="bulb on"></span><span class="bulb now"></span><span class="bulb"></span><span class="frost">❄</span><span class="bulb"></span><span class="bulb"></span><span class="bulb"></span><span class="bulb"></span></div></div>
+ <div class="realms well" id="realms"></div>
+  <div class="readout well"><h2>Fortress</h2><p>Highland · held by <b>Damon</b> · Rain</p><div class="order brassm"><div>March here — battle with Damon</div></div></div>
+ <div class="toggles"><div class="tg"><div class="sw well"></div><span class="cap">Sound</span></div><div class="tg"><div class="sw well off"></div><span class="cap">Names</span></div><div class="tg"><div class="sw well"></div><span class="cap">Weather</span></div></div>
+ <div class="furnace"><svg viewBox="-108 -108 216 216" id="furnace"></svg><div class="label">March<br>or hold</div><div class="who cap">Kreoss to move</div></div>
+</div></div>
+<script>
+const enc = (s) => `url("data:image/svg+xml,${encodeURIComponent(s)}")`
+const tex = (freq, oct, scale, light, size = 220, extra = '') => enc(
+  `<svg xmlns='http://www.w3.org/2000/svg' width='${size}' height='${size}'><filter id='f' x='0' y='0' width='100%' height='100%'>` +
+  `<feTurbulence type='fractalNoise' baseFrequency='${freq}' numOctaves='${oct}' seed='7' stitchTiles='stitch'/>` +
+  `<feDiffuseLighting surfaceScale='${scale}' diffuseConstant='1' lighting-color='${light}'><feDistantLight azimuth='235' elevation='48'/></feDiffuseLighting>${extra}</filter>` +
+  `<rect width='${size}' height='${size}' filter='url(#f)'/></svg>`)
+const root = document.documentElement.style
+root.setProperty('--tx-iron', tex('0.75', 4, 2.2, '#b9b0a4'))
+root.setProperty('--tx-brass', tex('0.012 0.85', 3, 1.3, '#cfc6b0'))
+root.setProperty('--tx-leather', tex('0.42', 3, 2.6, '#b5a898'))
+
+// one bolt, repeated along the beam
+root.setProperty('--bolt', enc(`<svg xmlns='http://www.w3.org/2000/svg' width='118' height='14'><defs><radialGradient id='b' cx='.35' cy='.3' r='.8'><stop offset='0' stop-color='#9a9186'/><stop offset='.5' stop-color='#4a443e'/><stop offset='1' stop-color='#0c0a08'/></radialGradient></defs><circle cx='59' cy='7' r='5.5' fill='#000' opacity='.6'/><circle cx='59' cy='6.4' r='4.6' fill='url(#b)'/></svg>`))
+
+// 9-slice frame: cast-iron band, brass bead inside, cast brass corner brackets with bolts
+const corner = (tx, ty, sx, sy) => `<g transform='translate(${tx},${ty}) scale(${sx},${sy})'>
+  <path d='M0 0 H40 V7 C30 7 27 11 24 16 C20 16 16 20 16 24 C11 27 7 30 7 40 H0 Z' fill='url(#br)' stroke='#2a1c08' stroke-width='1'/>
+  <path d='M3 3 H36 M3 3 V36' stroke='#fff3c4' stroke-opacity='.6' stroke-width='1' fill='none'/>
+  <path d='M9 9 C18 9 20 12 21 20 M9 9 C9 18 12 20 20 21' stroke='#3a2707' stroke-width='1.1' fill='none' opacity='.75'/>
+  <circle cx='11.5' cy='11.5' r='5.2' fill='#000' opacity='.55'/><circle cx='11' cy='11' r='4.4' fill='url(#bo)'/><path d='M8 13.6 L14 8.4' stroke='#2a1c08' stroke-width='1.2'/>
+</g>`
+root.setProperty('--frame', enc(`<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'>
+<defs>
+ <linearGradient id='br' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#f6e2a2'/><stop offset='.35' stop-color='#c39a4b'/><stop offset='.7' stop-color='#7d5b22'/><stop offset='1' stop-color='#b88f45'/></linearGradient>
+ <radialGradient id='bo' cx='.35' cy='.3' r='.8'><stop offset='0' stop-color='#fff3c4'/><stop offset='.45' stop-color='#b08638'/><stop offset='1' stop-color='#352306'/></radialGradient>
+ <linearGradient id='ir' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#6a6259'/><stop offset='.3' stop-color='#3a3530'/><stop offset='1' stop-color='#141210'/></linearGradient>
+ <filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/><feDiffuseLighting surfaceScale='1.6' lighting-color='#fff'><feDistantLight azimuth='235' elevation='50'/></feDiffuseLighting><feComposite in2='SourceGraphic' operator='in'/><feBlend in2='SourceGraphic' mode='multiply'/></filter>
+</defs>
+<g filter='url(#n)'><path fill-rule='evenodd' fill='url(#ir)' d='M2 2 H118 V118 H2 Z M17 17 V103 H103 V17 Z'/></g>
+<path fill='none' stroke='#000' stroke-width='2' d='M1 1 H119 V119 H1 Z'/>
+<path fill='none' stroke='#8a8177' stroke-opacity='.7' stroke-width='1' d='M3.5 116 V3.5 H116'/>
+<path fill='none' stroke='url(#br)' stroke-width='3' d='M15.5 15.5 H104.5 V104.5 H15.5 Z'/>
+<path fill='none' stroke='#000' stroke-opacity='.8' stroke-width='1' d='M17.5 17.5 H102.5 V102.5 H17.5 Z'/>
+${corner(0,0,1,1)}${corner(120,0,-1,1)}${corner(0,120,1,-1)}${corner(120,120,-1,-1)}
+</svg>`))
+
+// gear path
+function gear(teeth, r1, r2, hole) {
+  let d = ''
+  for (let i = 0; i < teeth; i++) {
+    const a = (i / teeth) * Math.PI * 2, s = Math.PI / teeth
+    const p = (r, t) => `${(Math.cos(t) * r).toFixed(2)} ${(Math.sin(t) * r).toFixed(2)}`
+    d += `${i ? 'L' : 'M'}${p(r1, a - s * .5)} L${p(r2, a - s * .28)} L${p(r2, a + s * .28)} L${p(r1, a + s * .5)} `
+  }
+  return d + `Z M${hole} 0 A${hole} ${hole} 0 1 0 ${-hole} 0 A${hole} ${hole} 0 1 0 ${hole} 0 Z`
+}
+
+
+root.setProperty('--tx-wood', tex('0.006 0.22', 4, 2.4, '#d8cfc0', 400))
+const shield=(bg,fg,icon)=>`<span class="shield"><svg viewBox="0 0 34 40" width="30" height="36" style="position:absolute;inset:0"><path d="M2 2 H32 V20 C32 30 24 36 17 39 C10 36 2 30 2 20 Z" fill="${bg}" stroke="url(#gBrass)" stroke-width="2.4"/><path d="M4 4 H30 V12 C20 9 12 9 4 12 Z" fill="#fff" opacity=".16"/></svg><span style="position:absolute;left:6px;top:6px;width:18px;height:18px;background:${fg};-webkit-mask:url('/game-icons/${icon}.svg') center/contain no-repeat"></span></span>`
+const realms=[['#e6dcc0','#7d1a2a','lorc/barbed-sun',14,1],['#1c241a','#8fd13a','lorc/broken-skull',19],['#1f4e9c','#e0b93a','lorc/griffin-symbol',23],['#a3161a','#d8c06a','lorc/anvil',17],['#8a1f1a','#c9a23a','lorc/crossed-swords',11],['#3d5a2a','#b98a4a','lorc/animal-skull',9]]
+document.getElementById('realms').innerHTML=realms.map(([bg,fg,ic,h,a])=>`<div class="rs${a?' active':''}">${shield(bg,fg,ic)}<b>${h}</b></div>`).join('')
+document.getElementById('pg').innerHTML=`<g style="transform-origin:0 0;animation:spin 14s linear infinite"><path d="${gear(12,17,23,6)}" fill="#3b2a0c" fill-rule="evenodd" opacity=".85"/></g>`
+{
+  const q=[['#5f8a3c','SPR'],['#c79a2a','SUM'],['#a8491c','AUT'],['#5c7896','WIN']]
+  let s=`<path d="${gear(28,55,61,0)}" fill="url(#gBrass)" stroke="#2a1c08" filter="url(#fRough)"/><circle r="53" fill="url(#gBrass)" stroke="#2a1c08"/><circle r="47" fill="#0c0a08"/>`
+  q.forEach(([c1,t],i)=>{const a0=(i*90-90)*Math.PI/180,a1=(i*90)*Math.PI/180,R=45,am=(a0+a1)/2
+    s+=`<path d="M0 0 L${Math.cos(a0)*R} ${Math.sin(a0)*R} A${R} ${R} 0 0 1 ${Math.cos(a1)*R} ${Math.sin(a1)*R} Z" fill="${c1}" stroke="#1a1206" stroke-width="1.2"/><text x="${Math.cos(am)*30}" y="${Math.sin(am)*30+3.5}" text-anchor="middle" font-family="Oswald" font-weight="600" font-size="9" letter-spacing="1" fill="#15100a" opacity=".85">${t}</text>`})
+  for(let i=0;i<12;i++){const a=(i*30-90)*Math.PI/180;s+=`<line x1="${Math.cos(a)*39}" y1="${Math.sin(a)*39}" x2="${Math.cos(a)*45}" y2="${Math.sin(a)*45}" stroke="#15100a" stroke-width="${i%3?1:2.2}"/>`}
+  s+=`<g transform="rotate(205)"><path d="M-2.6 6 L0 -40 L2.6 6 Z" fill="#1c2a44" stroke="#9fb7e0" stroke-width=".6"/><circle r="6" fill="url(#gBolt)" stroke="#2a1c08"/></g><circle r="46" fill="url(#gGlass)"/><path d="M-36 -22 A42 42 0 0 1 10 -41" stroke="#fff" stroke-opacity=".45" stroke-width="3" fill="none" stroke-linecap="round"/>`
+  document.getElementById('dial').innerHTML=s
+}
+{
+  let s=`<g style="transform-origin:0 0;animation:spin 60s linear infinite"><path d="${gear(22,92,104,0)}" fill="url(#gBrass)" stroke="#2a1c08" filter="url(#fRough)"/></g><circle r="90" fill="url(#gIron)" stroke="#000" stroke-width="2" filter="url(#fRough)"/>`
+  for(let i=0;i<12;i++){const a=(i*30+15)*Math.PI/180;s+=`<circle cx="${Math.cos(a)*81}" cy="${Math.sin(a)*81}" r="4.6" fill="#000" opacity=".6"/><circle cx="${Math.cos(a)*81-.5}" cy="${Math.sin(a)*81-.6}" r="3.8" fill="url(#gBolt)"/>`}
+  s+=`<circle r="71" fill="url(#gBrass)" stroke="#2a1c08" stroke-width="1.5"/><circle r="64" fill="#120603"/><circle class="glow" r="62" fill="url(#gFire)"/><circle r="62" fill="url(#gGlass)" opacity=".7"/><circle r="63" fill="none" stroke="#000" stroke-opacity=".55" stroke-width="5"/><path d="M-48 -34 A58 58 0 0 1 8 -58" stroke="#fff" stroke-opacity=".5" stroke-width="4" fill="none" stroke-linecap="round"/>`
+  document.getElementById('furnace').innerHTML=s
+}
+</script></body></html>

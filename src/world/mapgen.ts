@@ -6,7 +6,7 @@
  * docs/rules/ADAPTATIONS.md and marked ADAPTATION here.
  */
 import { mulberry32 } from '../campaign/rng'
-import { edgeAt, edgeClass, TILES, type EdgeKind, type Pack } from './catalog'
+import { edgeAt, edgeClass, TILES, type EdgeKind, type Pack, type TileDef } from './catalog'
 import { distance, key, neighbor, neighbors, opposite, parseKey, type Axial } from './hexgrid'
 
 export interface PlacedTile extends Axial {
@@ -104,6 +104,24 @@ function edgesFit(mine: EdgeKind, theirs: EdgeKind): boolean {
   return true
 }
 
+/** Largest height difference (mm) allowed anywhere along two joining coast edges. */
+const COAST_TOLERANCE_MM = 1.0
+
+/**
+ * p12 rule 10, coastlines continue from tile to tile: two coast edges join only where their measured
+ * ground profiles line up (cliff to cliff, beach to beach, waterline to waterline). Measured over all
+ * Hexton coast edges, cliffs never come within 1 mm of beaches or river mouths, so without this the
+ * coastline breaks into a cliff wall standing over a beach.
+ */
+function coastFits(t: TileDef, rot: number, dir: number, n: PlacedTile): boolean {
+  const mine = t.coastProfile?.[(((dir - rot) % 6) + 6) % 6]
+  const nt = TILES[n.tile]
+  const theirs = nt.coastProfile?.[(((opposite(dir) - n.rot) % 6) + 6) % 6]
+  if (!mine || !theirs) return true
+  const last = theirs.length - 1
+  return mine.every((h, k) => Math.abs(h - theirs[last - k]) <= COAST_TOLERANCE_MM)
+}
+
 export function layMap(seed: number, options: MapgenOptions = DEFAULT_MAPGEN): LaidMap {
   const rand = mulberry32(seed ^ 0x5eed)
   const packs = buildPacks(options.packCopies)
@@ -144,6 +162,7 @@ export function layMap(seed: number, options: MapgenOptions = DEFAULT_MAPGEN): L
             if (!theirs) continue
             const mine = edgeAt(t, rot, d)
             if (!edgesFit(mine, theirs)) fits = false
+            else if (!coastFits(t, rot, d, placed.get(key(neighbor(cell, d).q, neighbor(cell, d).r))!)) fits = false
             // p8: the new tile only has to match its pack against one existing edge.
             if (MATCHING_PACKS[theirs].includes(slot.pack)) packMatch = true
             // ADAPTATION A2: Hexton has no highland tiles with river sources, so a single-exit river
@@ -211,32 +230,71 @@ export function layMap(seed: number, options: MapgenOptions = DEFAULT_MAPGEN): L
 
 /**
  * Open water beyond the coastline. Mighty Empires has no sea tiles ("Sea - None", p6); these are only
- * drawn so the map sits in water: two rings out from every open edge of the continent.
+ * drawn so coasts open onto water, placed only where every edge matches (see below).
  */
 function fillSea(placed: Map<string, PlacedTile>, rand: () => number): PlacedTile[] {
   // Open sea is AO01 "Ocean 01"; the other ocean tiles (islands, shipwrecks, Monstrous Fish, Skull Island,
   // Whirlpool, temples) are feature tiles per the Hexton Expansions tile guide, not filler.
-  const seaCodes = ['AO01'].filter((c) => TILES[c]?.built)
-  if (!seaCodes.length) return []
-  const sea = new Map<string, PlacedTile>()
-  // Every open edge of the continent, so no tile's cut side faces the empty table.
-  let ring: Axial[] = []
-  for (const p of placed.values())
+  const ocean = TILES.AO01?.built ? TILES.AO01 : null
+  if (!ocean) return []
+  // Coastal tiles without rivers, to close a coastline left open at the edge of the laid map.
+  const shores = Object.values(TILES).filter((t) => t.built && t.pack === 'coastal' && !t.special)
+  const fill = new Map<string, PlacedTile>()
+  const at = (c: Axial) => placed.get(key(c.q, c.r)) ?? fill.get(key(c.q, c.r))
+
+  // Only matching edges, by the same rules the map is laid by (edgesFit): sea meets sea, a coast edge
+  // meets the opposite coast edge, land meets land, rivers never end in a wall. Every outward edge must
+  // be open sea, so a filler never leaves a new coastline hanging. A cell nothing fits stays empty.
+  const fits = (t: TileDef, rot: number, c: Axial) => {
     for (let d = 0; d < 6; d++) {
-      const n = neighbor(p, d)
-      if (!placed.has(key(n.q, n.r))) ring.push(n)
+      const mine = edgeAt(t, rot, d)
+      const n = at(neighbor(c, d))
+      if (!n) {
+        if (mine !== 'Sea') return false
+        continue
+      }
+      if (!edgesFit(mine, edgeAt(TILES[n.tile], n.rot, opposite(d)))) return false
+      if (!coastFits(t, rot, d, n)) return false
     }
-  for (let step = 0; step < 2; step++) {
+    return true
+  }
+  const options = (c: Axial) => {
+    const sea: PlacedTile[] = []
+    const shore: PlacedTile[] = []
+    for (let rot = 0; rot < 6; rot++) if (fits(ocean, rot, c)) sea.push({ q: c.q, r: c.r, tile: ocean.code, rot })
+    if (sea.length) return sea
+    for (const t of shores)
+      for (let rot = 0; rot < 6; rot++) if (fits(t, rot, c)) shore.push({ q: c.q, r: c.r, tile: t.code, rot })
+    return shore
+  }
+
+  // Two rings of open water beyond the coast; shore tiles placed on the way count as coast.
+  let ring: Axial[] = []
+  for (const p of placed.values()) for (const n of neighbors(p)) if (!at(n)) ring.push(n)
+  for (let step = 0; step < 3; step++) {
     const next: Axial[] = []
-    for (const c of ring) {
-      const k = key(c.q, c.r)
-      if (placed.has(k) || sea.has(k)) continue
-      sea.set(k, { q: c.q, r: c.r, tile: seaCodes[Math.floor(rand() * seaCodes.length)], rot: Math.floor(rand() * 6) })
-      next.push(...neighbors(c))
+    let progress = true
+    let pending = ring
+    while (progress) {
+      progress = false
+      const left: Axial[] = []
+      for (const c of pending) {
+        if (at(c)) continue
+        const opts = options(c)
+        if (!opts.length) {
+          left.push(c)
+          continue
+        }
+        const pick = opts[Math.floor(rand() * opts.length)]
+        fill.set(key(c.q, c.r), pick)
+        progress = true
+        if (pick.tile !== ocean.code || step < 2) next.push(...neighbors(c))
+      }
+      pending = left
     }
     ring = next
   }
-  return [...sea.values()]
+  return [...fill.values()]
 }
 
 /**

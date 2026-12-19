@@ -67,6 +67,8 @@ def main():
         edges = json.load(fh)
     with open(os.path.join(ROOT, "data", "hexton_tiles.json")) as fh:
         names = json.load(fh)
+    with open(os.path.join(ROOT, "data", "edge_profiles.json")) as fh:
+        profiles = json.load(fh)
     tiles = {}
     for code, info in sorted(edges.items()):
         e = info["edges"]
@@ -102,6 +104,12 @@ def main():
             "set": meta["set"], "category": meta["guideCategory"],
             "pack": pack, "special": special, "settlement": [settlement] if settlement else [],
             "edges": e, "heightMaxMm": info["height_max_mm"], "built": os.path.exists(glb),
+            # coast edges only: ground height (mm) at 20 points along the edge, counter-clockwise, so two
+            # coastlines join only where their cliffs, beaches and waterlines line up (mapgen coastFits)
+            "coastProfile": [
+                [round((a + b) / 2, 2) for a, b in zip(pr[0::2], pr[1::2])] if k.startswith("Coast") else None
+                for k, pr in zip(e, profiles[code]["edges"])
+            ],
         }
     out = os.path.join(ROOT, "src", "world", "tile-catalog.json")
     os.makedirs(os.path.dirname(out), exist_ok=True)

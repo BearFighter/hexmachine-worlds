@@ -30,6 +30,8 @@ export interface TileDef {
   settlement: SettlementKind[]
   edges: EdgeKind[]
   heightMaxMm: number
+  /** Per edge: ground height (mm) at 20 points along a coast edge, counter-clockwise; null for other edges. */
+  coastProfile: (number[] | null)[]
   built: boolean
 }
 

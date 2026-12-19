@@ -31,16 +31,16 @@ interface Instance {
   hexId: string | null
 }
 
-function familyOf(code: string, hex: Hex | null): number {
+/** Paint family from the tile catalogue (docs/tiles/hexton-tiles.md). */
+function familyOf(code: string): number {
   const t = TILES[code]
   if (!t) return FAMILY.land
-  if (t.settlement.includes('fortress') && hex && (hex.settlement === 'fortress')) return FAMILY.fortress
-  if (code.startsWith('AF')) return FAMILY.fortress
-  if (code.startsWith('EM') || code.startsWith('AS')) return FAMILY.settlement
+  if (t.settlement.includes('fortress')) return FAMILY.fortress
+  if (t.settlement.length) return FAMILY.settlement
   if (t.pack === 'highland') return FAMILY.highland
   if (t.special === 'swamp') return FAMILY.marsh
   if (t.pack === 'coastal' || t.pack === 'sea' || t.special === 'riverEnd') return FAMILY.coast
-  if (code.startsWith('AW')) return FAMILY.forest
+  if (t.category === 'Woodlands') return FAMILY.forest
   return FAMILY.land
 }
 
@@ -311,7 +311,7 @@ export class WorldRenderer {
   }
 
   private makeTileMesh(code: string, geo: THREE.BufferGeometry, n: number): THREE.InstancedMesh {
-    const fam = familyOf(code, null)
+    const fam = familyOf(code)
     const wm = waterMm(code)
     const mk = `${fam}|${wm}`
     if (!this.materials.has(mk)) this.materials.set(mk, createTerrainMaterial(fam, wm))

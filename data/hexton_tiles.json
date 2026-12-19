@@ -1,0 +1,1166 @@
+{
+ "AA01": {
+  "set": "Agriculture Set 01",
+  "guideName": "Windmill",
+  "guideCategory": "Agriculture",
+  "guide": "HH Tile Guide EXPANSIONS.pdf"
+ },
+ "AA02": {
+  "set": "Agriculture Set 01",
+  "guideName": "Barn",
+  "guideCategory": "Agriculture",
+  "guide": "HH Tile Guide EXPANSIONS.pdf"
+ },
+ "AA03": {
+  "set": "Agriculture Set 01",
+  "guideName": "Pumpkin Patch",
+  "guideCategory": "Agriculture",
+  "guide": "HH Tile Guide EXPANSIONS.pdf"
+ },
+ "AA04": {
+  "set": "Agriculture Set 01",
+  "guideName": "Crops",
+  "guideCategory": "Agriculture",
+  "guide": "HH Tile Guide EXPANSIONS.pdf"
+ },
+ "AA05": {
+  "set": "Agriculture Set 01",
+  "guideName": "Harvest Time",
+  "guideCategory": "Agriculture",
+  "guide": "HH Tile Guide EXPANSIONS.pdf"
+ },
+ "AB01": {
+  "set": "River Crossing Set 01",
+  "guideName": "Crossing 01",
+  "guideCategory": "River Crossings",
+  "guide": "HH Tile Guide EXPANSIONS.pdf"
+ },
+ "AB02": {
+  "set": "River Crossing Set 01",
+  "guideName": "Crossing 02",
+  "guideCategory": "River Crossings",
+  "guide": "HH Tile Guide EXPANSIONS.pdf"
+ },
+ "AB03": {
+  "set": "River Crossing Set 01",
+  "guideName": "Crossing 03",
+  "guideCategory": "River Crossings",
+  "guide": "HH Tile Guide EXPANSIONS.pdf"
+ },
+ "AB04": {
+  "set": "River Crossing Set 01",
+  "guideName": "Crossing 04",
+  "guideCategory": "River Crossings",
+  "guide": "HH Tile Guide EXPANSIONS.pdf"
+ },
+ "AB05": {
+  "set": "River Crossing Set 01",
+  "guideName": "Crossing 05",
+  "guideCategory": "River Crossings",
+  "guide": "HH Tile Guide EXPANSIONS.pdf"
+ },
+ "AB06": {
+  "set": "River Crossing Set 01",
+  "guideName": "Crossing 06",
+  "guideCategory": "River Crossings",
+  "guide": "HH Tile Guide EXPANSIONS.pdf"
+ },
+ "AB07": {
+  "set": "River Crossing Set 01",
+  "guideName": "3 Way Crossing",
+  "guideCategory": "River Crossings",
+  "guide": "HH Tile Guide EXPANSIONS.pdf"
+ },
+ "AB08": {
+  "set": "River Crossing Set 01",
+  "guideName": "Ferry",
+  "guideCategory": "River Crossings",
+  "guide": "HH Tile Guide EXPANSIONS.pdf"
+ },
+ "AB09": {
+  "set": "River Crossing Set 01",
+  "guideName": "Ford",
+  "guideCategory": "River Crossings",
+  "guide": "HH Tile Guide EXPANSIONS.pdf"
+ },
+ "AC01": {
+  "set": "Coast Set 01",
+  "guideName": "Coastal Cliff 01",
+  "guideCategory": "Coastal Set 1",
+  "guide": "HH Tile Guide EXPANSIONS.pdf"
+ },
+ "AC02": {
+  "set": "Coast Set 01",
+  "guideName": "Coastal Cliff 02",
+  "guideCategory": "Coastal Set 1",
+  "guide": "HH Tile Guide EXPANSIONS.pdf"
+ },
+ "AC03": {
+  "set": "Coast Set 01",
+  "guideName": "Coastal Cliff 03",
+  "guideCategory": "Coastal Set 1",
+  "guide": "HH Tile Guide EXPANSIONS.pdf"
+ },
+ "AC04": {
+  "set": "Coast Set 01",
+  "guideName": "Coastal Cliff 04",
+  "guideCategory": "Coastal Set 1",
+  "guide": "HH Tile Guide EXPANSIONS.pdf"
+ },
+ "AC05": {
+  "set": "Coast Set 01",
+  "guideName": "Coastal Cliff 05",
+  "guideCategory": "Coastal Set 1",
+  "guide": "HH Tile Guide EXPANSIONS.pdf"
+ },
+ "AC06": {
+  "set": "Coast Set 01",
+  "guideName": "Coastal Cliff 06",
+  "guideCategory": "Coastal Set 1",
+  "guide": "HH Tile Guide EXPANSIONS.pdf"
+ },
+ "AC07": {
+  "set": "Coast Set 01",
+  "guideName": "Coastal Cliff 07",
+  "guideCategory": "Coastal Set 1",
+  "guide": "HH Tile Guide EXPANSIONS.pdf"
+ },
+ "AC08": {
+  "set": "Coast Set 02",
+  "guideName": "Beach 01",
+  "guideCategory": "Coastal Set 1",
+  "guide": "HH Tile Guide EXPANSIONS.pdf"
+ },
+ "AC09": {
+  "set": "Coast Set 02",
+  "guideName": "Beach 02",
+  "guideCategory": "Coastal Set 2",
+  "guide": "HH Tile Guide EXPANSIONS.pdf"
+ },
+ "AC10": {
+  "set": "Coast Set 02",
+  "guideName": "Beach 03",
+  "guideCategory": "Coastal Set 2",
+  "guide": "HH Tile Guide EXPANSIONS.pdf"
+ },
+ "AC11": {
+  "set": "Coast Set 02",
+  "guideName": "Beach 04",
+  "guideCategory": "Coastal Set 2",
+  "guide": "HH Tile Guide EXPANSIONS.pdf"
+ },
+ "AC12": {
+  "set": "Coast Set 02",
+  "guideName": "Beach 05",
+  "guideCategory": "Coastal Set 2",
+  "guide": "HH Tile Guide EXPANSIONS.pdf"
+ },
+ "AC13": {
+  "set": "Coast Set 02",
+  "guideName": "Beach 06",
+  "guideCategory": "Coastal Set 2",
+  "guide": "HH Tile Guide EXPANSIONS.pdf"
+ },
+ "AC14": {
+  "set": "Coast Set 02",
+  "guideName": "Beach 07",
+  "guideCategory": "Coastal Set 2",
+  "guide": "HH Tile Guide EXPANSIONS.pdf"
+ },
+ "AC15": {
+  "set": "Coast Set 02",
+  "guideName": "Beach 08",
+  "guideCategory": "Coastal Set 2",
+  "guide": "HH Tile Guide EXPANSIONS.pdf"
+ },
+ "AC16": {
+  "set": "Coastal Settlements Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AF01": {
+  "set": "Core set",
+  "guideName": "Fort 01",
+  "guideCategory": "Forts",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AF02": {
+  "set": "Core set",
+  "guideName": "Fort 02",
+  "guideCategory": "Forts",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AF03": {
+  "set": "Coastal Settlements Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AG01": {
+  "set": "Marshes Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AG02": {
+  "set": "Marshes Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AG03": {
+  "set": "Marshes Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AG04": {
+  "set": "Marshes Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AG05": {
+  "set": "Marshes Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AG06": {
+  "set": "Marshes Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AG07": {
+  "set": "Marshes Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AG08": {
+  "set": "Marshes Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AG09": {
+  "set": "Marshes Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AG10": {
+  "set": "Marshes Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AG11": {
+  "set": "Marshes Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AG12": {
+  "set": "Marshes Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AG13": {
+  "set": "Marshes Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AG14": {
+  "set": "Marshes Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AG15": {
+  "set": "Marshes Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AG16": {
+  "set": "Marshes Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AH01": {
+  "set": "Core set",
+  "guideName": "Hills 01",
+  "guideCategory": "Hills",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AH02": {
+  "set": "Core set",
+  "guideName": "Hills 02",
+  "guideCategory": "Hills",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AH03": {
+  "set": "Core set",
+  "guideName": "Hills 03",
+  "guideCategory": "Hills",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AH04": {
+  "set": "Core set",
+  "guideName": "Hills 04",
+  "guideCategory": "Hills",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AH05": {
+  "set": "Core set",
+  "guideName": "Hills 05",
+  "guideCategory": "Hills",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AH06": {
+  "set": "Core set",
+  "guideName": "Hills 06",
+  "guideCategory": "Hills",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AI11": {
+  "set": "Woodland Roads Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AL01": {
+  "set": "Core set",
+  "guideName": "Portal",
+  "guideCategory": "Legendaries",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AL02": {
+  "set": "Core set",
+  "guideName": "Great Tree",
+  "guideCategory": "Legendaries",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AL03": {
+  "set": "Core set",
+  "guideName": "Villain's Lair",
+  "guideCategory": "Legendaries",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AL04": {
+  "set": "Core set",
+  "guideName": "Volcano",
+  "guideCategory": "Legendaries",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AL05": {
+  "set": "Core set",
+  "guideName": "Wizard's Tower",
+  "guideCategory": "Legendaries",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AL06": {
+  "set": "Core set",
+  "guideName": "Volcanic Fortress",
+  "guideCategory": "Legendaries",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AL07": {
+  "set": "Castle Gravenhof",
+  "guideName": "Castle Gravenhof",
+  "guideCategory": "Legendaries",
+  "guide": "HH Tile Guide EXPANSIONS.pdf"
+ },
+ "AM01": {
+  "set": "Core set",
+  "guideName": "Mountains 01",
+  "guideCategory": "Mountains",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AM02": {
+  "set": "Core set",
+  "guideName": "Mountains 02",
+  "guideCategory": "Mountains",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AM03": {
+  "set": "Core set",
+  "guideName": "Mountains 03",
+  "guideCategory": "Mountains",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AM04": {
+  "set": "Core set",
+  "guideName": "Mountains 04",
+  "guideCategory": "Mountains",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AM05": {
+  "set": "Core set",
+  "guideName": "Mountains 05",
+  "guideCategory": "Mountains",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AM06": {
+  "set": "Core set",
+  "guideName": "Mountains 06",
+  "guideCategory": "Mountains",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AM07": {
+  "set": "Core set",
+  "guideName": "Mountains 07",
+  "guideCategory": "Mountains",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AM08": {
+  "set": "Core set",
+  "guideName": "Mountains 08",
+  "guideCategory": "Mountains",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AM09": {
+  "set": "Core set",
+  "guideName": "Mountains 09",
+  "guideCategory": "Mountains",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AM10": {
+  "set": "Core set",
+  "guideName": "Mountains 10",
+  "guideCategory": "Mountains",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AO01": {
+  "set": "Coast Set 01",
+  "guideName": "Ocean 01",
+  "guideCategory": "Coastal Set 1",
+  "guide": "HH Tile Guide EXPANSIONS.pdf"
+ },
+ "AO02": {
+  "set": "Coast Set 01",
+  "guideName": "Islands 01",
+  "guideCategory": "Coastal Set 1",
+  "guide": "HH Tile Guide EXPANSIONS.pdf"
+ },
+ "AO03": {
+  "set": "Coast Set 02",
+  "guideName": "Islands 02",
+  "guideCategory": "Coastal Set 2",
+  "guide": "HH Tile Guide EXPANSIONS.pdf"
+ },
+ "AO04": {
+  "set": "Ocean Set 01",
+  "guideName": "Shipwrecks",
+  "guideCategory": "Coastal Set 2",
+  "guide": "HH Tile Guide EXPANSIONS.pdf"
+ },
+ "AO05": {
+  "set": "Ocean Set 01",
+  "guideName": "Monstrous Fish",
+  "guideCategory": "Coastal Set 2",
+  "guide": "HH Tile Guide EXPANSIONS.pdf"
+ },
+ "AO06": {
+  "set": "Ocean Set 01",
+  "guideName": "Skull Island",
+  "guideCategory": "Coastal Set 2",
+  "guide": "HH Tile Guide EXPANSIONS.pdf"
+ },
+ "AO07": {
+  "set": "Ocean Set 01",
+  "guideName": "Whirlpool",
+  "guideCategory": "Coastal Set 2",
+  "guide": "HH Tile Guide EXPANSIONS.pdf"
+ },
+ "AO08": {
+  "set": "Ocean Set 01",
+  "guideName": "Sunken Temple",
+  "guideCategory": "Coastal Set 2",
+  "guide": "HH Tile Guide EXPANSIONS.pdf"
+ },
+ "AO09": {
+  "set": "Ocean Set 01",
+  "guideName": "Pirate Temple",
+  "guideCategory": "Coastal Set 2",
+  "guide": "HH Tile Guide EXPANSIONS.pdf"
+ },
+ "AP01": {
+  "set": "Core set",
+  "guideName": "Plains 01",
+  "guideCategory": "Plains",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AP02": {
+  "set": "Core set",
+  "guideName": "Plains 02",
+  "guideCategory": "Plains",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AP03": {
+  "set": "Core set",
+  "guideName": "Plains 03",
+  "guideCategory": "Plains",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AP04": {
+  "set": "Core set",
+  "guideName": "Plains 04",
+  "guideCategory": "Plains",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AP05": {
+  "set": "Core set",
+  "guideName": "Plains 05",
+  "guideCategory": "Plains",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AP06": {
+  "set": "Core set",
+  "guideName": "Plains 06",
+  "guideCategory": "Plains",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AQ01": {
+  "set": "Mining Set 01",
+  "guideName": "Tracks",
+  "guideCategory": "Mines",
+  "guide": "HH Tile Guide EXPANSIONS.pdf"
+ },
+ "AQ02": {
+  "set": "Mining Set 01",
+  "guideName": "Claypit",
+  "guideCategory": "Mines",
+  "guide": "HH Tile Guide EXPANSIONS.pdf"
+ },
+ "AQ03": {
+  "set": "Mining Set 01",
+  "guideName": "Quarry",
+  "guideCategory": "Mines",
+  "guide": "HH Tile Guide EXPANSIONS.pdf"
+ },
+ "AQ04": {
+  "set": "Mining Set 01",
+  "guideName": "Headframe",
+  "guideCategory": "Mines",
+  "guide": "HH Tile Guide EXPANSIONS.pdf"
+ },
+ "AQ05": {
+  "set": "Woodland Roads Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AR01": {
+  "set": "Core set",
+  "guideName": "Road 01",
+  "guideCategory": "Roads",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AR02": {
+  "set": "Core set",
+  "guideName": "Road 02",
+  "guideCategory": "Roads",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AR03": {
+  "set": "Core set",
+  "guideName": "Road 03",
+  "guideCategory": "Roads",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AR04": {
+  "set": "Core set",
+  "guideName": "Road 04",
+  "guideCategory": "Roads",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AR05": {
+  "set": "Core set",
+  "guideName": "Road 05",
+  "guideCategory": "Roads",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AR06": {
+  "set": "Core set",
+  "guideName": "Road 06",
+  "guideCategory": "Roads",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AR07": {
+  "set": "Core set",
+  "guideName": "Road 07",
+  "guideCategory": "Roads",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AR08": {
+  "set": "Core set",
+  "guideName": "Road 08",
+  "guideCategory": "Roads",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AR09": {
+  "set": "Core set",
+  "guideName": "Road 09",
+  "guideCategory": "Roads",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AR10": {
+  "set": "Core set",
+  "guideName": "Road 10",
+  "guideCategory": "Roads",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AR11": {
+  "set": "Core set",
+  "guideName": "Road 11",
+  "guideCategory": "Roads",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AR12": {
+  "set": "Core set",
+  "guideName": "Road 12",
+  "guideCategory": "Roads",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AR13": {
+  "set": "Core set",
+  "guideName": "Road 13",
+  "guideCategory": "Roads",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AR14": {
+  "set": "Core set",
+  "guideName": "Road 14",
+  "guideCategory": "Roads",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AR15": {
+  "set": "Core set",
+  "guideName": "Road 15",
+  "guideCategory": "Roads",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AR16": {
+  "set": "Woodland Roads Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AR17": {
+  "set": "Woodland Roads Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AR18": {
+  "set": "Woodland Roads Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AR19": {
+  "set": "Woodland Roads Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AR20": {
+  "set": "Woodland Roads Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AR21": {
+  "set": "Woodland Roads Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AR22": {
+  "set": "Woodland Roads Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AR23": {
+  "set": "Woodland Roads Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AR24": {
+  "set": "Woodland Roads Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AR25": {
+  "set": "Woodland Roads Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AR26": {
+  "set": "Woodland Roads Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AR27": {
+  "set": "Woodland Roads Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AR28": {
+  "set": "Woodland Roads Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AS01": {
+  "set": "Core set",
+  "guideName": "Village 01",
+  "guideCategory": "Settlements",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AS02": {
+  "set": "Core set",
+  "guideName": "Village 02",
+  "guideCategory": "Settlements",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AS03": {
+  "set": "Core set",
+  "guideName": "Town 01",
+  "guideCategory": "Settlements",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AS04": {
+  "set": "Core set",
+  "guideName": "Town 04",
+  "guideCategory": "Settlements",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AS05": {
+  "set": "Woodland Roads Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AS06": {
+  "set": "Coastal Settlements Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AS07": {
+  "set": "Coastal Settlements Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AS08": {
+  "set": "Coastal Settlements Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AS09": {
+  "set": "Coastal Settlements Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AS10": {
+  "set": "Coastal Settlements Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AS11": {
+  "set": "Coastal Settlements Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AV01": {
+  "set": "Core set",
+  "guideName": "Rivers 01",
+  "guideCategory": "Rivers",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AV02": {
+  "set": "Core set",
+  "guideName": "Rivers 02",
+  "guideCategory": "Rivers",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AV03": {
+  "set": "Core set",
+  "guideName": "Rivers 03",
+  "guideCategory": "Rivers",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AV04": {
+  "set": "Core set",
+  "guideName": "Rivers 04",
+  "guideCategory": "Rivers",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AV05": {
+  "set": "Core set",
+  "guideName": "Rivers 05",
+  "guideCategory": "Rivers",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AV06": {
+  "set": "Core set",
+  "guideName": "Rivers 06",
+  "guideCategory": "Rivers",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AV07": {
+  "set": "Core set",
+  "guideName": "Rivers 07",
+  "guideCategory": "Rivers",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AV08": {
+  "set": "Core set",
+  "guideName": "Rivers 08",
+  "guideCategory": "Rivers",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AV09": {
+  "set": "Core set",
+  "guideName": "Rivers 09",
+  "guideCategory": "Rivers",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AV10": {
+  "set": "Core set",
+  "guideName": "Rivers 10",
+  "guideCategory": "Rivers",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AV11": {
+  "set": "Core set",
+  "guideName": "Rivers 11",
+  "guideCategory": "Rivers",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AV12": {
+  "set": "Core set",
+  "guideName": "Rivers 12",
+  "guideCategory": "Rivers",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AV13": {
+  "set": "Core set",
+  "guideName": "Rivers 13",
+  "guideCategory": "Rivers",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AV14": {
+  "set": "Core set",
+  "guideName": "Rivers 14",
+  "guideCategory": "Rivers",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AV15": {
+  "set": "River Expansion Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AV16": {
+  "set": "River Expansion Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AV17": {
+  "set": "River Expansion Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AV18": {
+  "set": "River Expansion Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AV19": {
+  "set": "River Expansion Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AV20": {
+  "set": "River Expansion Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AV21": {
+  "set": "River Expansion Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AV22": {
+  "set": "River Expansion Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AV23": {
+  "set": "River Expansion Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AV24": {
+  "set": "River Expansion Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AV25": {
+  "set": "River Expansion Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AV26": {
+  "set": "River Expansion Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AV27": {
+  "set": "River Expansion Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AV28": {
+  "set": "River Expansion Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AV29": {
+  "set": "River Expansion Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AV30": {
+  "set": "River Expansion Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AV31": {
+  "set": "River Expansion Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AV32": {
+  "set": "River Expansion Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AV33": {
+  "set": "River Expansion Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AV34": {
+  "set": "River Expansion Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AV35": {
+  "set": "River Expansion Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AV36": {
+  "set": "River Expansion Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AV37": {
+  "set": "River Expansion Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AV38": {
+  "set": "River Expansion Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AV39": {
+  "set": "River Expansion Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AV40": {
+  "set": "River Expansion Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AV41": {
+  "set": "River Expansion Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AV42": {
+  "set": "River Expansion Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "AW01": {
+  "set": "Core set",
+  "guideName": "Woodlands 01",
+  "guideCategory": "Woodlands",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AW02": {
+  "set": "Core set",
+  "guideName": "Woodlands 02",
+  "guideCategory": "Woodlands",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AW03": {
+  "set": "Core set",
+  "guideName": "Woodlands 03",
+  "guideCategory": "Woodlands",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AW04": {
+  "set": "Core set",
+  "guideName": "Woodlands 04",
+  "guideCategory": "Woodlands",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AW05": {
+  "set": "Core set",
+  "guideName": "Woodlands 05",
+  "guideCategory": "Woodlands",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AW06": {
+  "set": "Core set",
+  "guideName": "Woodlands 06",
+  "guideCategory": "Woodlands",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AW07": {
+  "set": "Core set",
+  "guideName": "Woodlands 07",
+  "guideCategory": "Woodlands",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "AW08": {
+  "set": "Core set",
+  "guideName": "Woodlands 08",
+  "guideCategory": "Woodlands",
+  "guide": "HH Tile Guide CORE.pdf"
+ },
+ "EM01": {
+  "set": "Epic Cities Middle Class Districts Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "EM02": {
+  "set": "Epic Cities Middle Class Districts Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "EM03": {
+  "set": "Epic Cities Middle Class Districts Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "EM04": {
+  "set": "Epic Cities Middle Class Districts Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "EM05": {
+  "set": "Epic Cities Middle Class Districts Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "EM06": {
+  "set": "Epic Cities Middle Class Districts Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "EM07": {
+  "set": "Epic Cities Middle Class Districts Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "EM08": {
+  "set": "Epic Cities Middle Class Districts Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "EM09": {
+  "set": "Epic Cities Middle Class Districts Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "EM10": {
+  "set": "Epic Cities Middle Class Districts Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "EM11": {
+  "set": "Epic Cities Middle Class Districts Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "EM12": {
+  "set": "Epic Cities Middle Class Districts Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ }
+}

@@ -77,7 +77,9 @@ export function pickSettlementTile(hex: Hex, settlement: Settlement, salt: numbe
   const options: Array<{ tile: string; rot: number }> = []
   for (const t of Object.values(TILES)) {
     if (!t.built || !t.settlement.includes(kind)) continue
-    const samePack = t.pack === base.pack || (t.pack === null && base.pack === 'lowland')
+    // Settlement tiles have no pack of their own; one may stand in for a lowland, river valley or coastal
+    // tile when its rivers, coast and sea line up exactly (below). Mountains and marsh keep their own tile.
+    const samePack = t.pack === base.pack || (t.pack === null && base.pack !== 'highland' && base.special !== 'swamp')
     if (!samePack) continue
     for (let rot = 0; rot < 6; rot++) {
       if ([0, 1, 2, 3, 4, 5].every((d) => edgeClass(edgeAt(t, rot, d)) === want[d])) options.push({ tile: t.code, rot })

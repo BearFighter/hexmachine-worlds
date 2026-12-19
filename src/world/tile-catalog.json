@@ -4,7 +4,9 @@
  "tiles": {
   "AA01": {
    "code": "AA01",
-   "name": "Farmland 01",
+   "name": "Windmill",
+   "set": "Agriculture Set 01",
+   "category": "Agriculture",
    "pack": null,
    "special": null,
    "settlement": [
@@ -23,7 +25,9 @@
   },
   "AA02": {
    "code": "AA02",
-   "name": "Farmland 02",
+   "name": "Barn",
+   "set": "Agriculture Set 01",
+   "category": "Agriculture",
    "pack": null,
    "special": null,
    "settlement": [
@@ -42,7 +46,9 @@
   },
   "AA03": {
    "code": "AA03",
-   "name": "Farmland 03",
+   "name": "Pumpkin Patch",
+   "set": "Agriculture Set 01",
+   "category": "Agriculture",
    "pack": null,
    "special": null,
    "settlement": [
@@ -61,7 +67,9 @@
   },
   "AA04": {
    "code": "AA04",
-   "name": "Farmland 04",
+   "name": "Crops",
+   "set": "Agriculture Set 01",
+   "category": "Agriculture",
    "pack": null,
    "special": null,
    "settlement": [
@@ -80,7 +88,9 @@
   },
   "AA05": {
    "code": "AA05",
-   "name": "Farmland 05",
+   "name": "Harvest Time",
+   "set": "Agriculture Set 01",
+   "category": "Agriculture",
    "pack": null,
    "special": null,
    "settlement": [
@@ -99,12 +109,12 @@
   },
   "AB01": {
    "code": "AB01",
-   "name": "River crossing 01",
+   "name": "Crossing 01",
+   "set": "River Crossing Set 01",
+   "category": "River Crossings",
    "pack": "riverValley",
    "special": null,
-   "settlement": [
-    "village"
-   ],
+   "settlement": [],
    "edges": [
     "Plain",
     "Plain",
@@ -118,12 +128,12 @@
   },
   "AB02": {
    "code": "AB02",
-   "name": "River crossing 02",
+   "name": "Crossing 02",
+   "set": "River Crossing Set 01",
+   "category": "River Crossings",
    "pack": "riverValley",
    "special": null,
-   "settlement": [
-    "village"
-   ],
+   "settlement": [],
    "edges": [
     "Plain",
     "Plain",
@@ -137,12 +147,12 @@
   },
   "AB03": {
    "code": "AB03",
-   "name": "River crossing 03",
+   "name": "Crossing 03",
+   "set": "River Crossing Set 01",
+   "category": "River Crossings",
    "pack": "riverValley",
    "special": null,
-   "settlement": [
-    "village"
-   ],
+   "settlement": [],
    "edges": [
     "River",
     "Plain",
@@ -156,12 +166,12 @@
   },
   "AB04": {
    "code": "AB04",
-   "name": "River crossing 04",
+   "name": "Crossing 04",
+   "set": "River Crossing Set 01",
+   "category": "River Crossings",
    "pack": "riverValley",
    "special": null,
-   "settlement": [
-    "village"
-   ],
+   "settlement": [],
    "edges": [
     "Plain",
     "River",
@@ -175,12 +185,12 @@
   },
   "AB05": {
    "code": "AB05",
-   "name": "River crossing 05",
+   "name": "Crossing 05",
+   "set": "River Crossing Set 01",
+   "category": "River Crossings",
    "pack": "riverValley",
    "special": null,
-   "settlement": [
-    "village"
-   ],
+   "settlement": [],
    "edges": [
     "Plain",
     "River",
@@ -194,12 +204,12 @@
   },
   "AB06": {
    "code": "AB06",
-   "name": "River crossing 06",
+   "name": "Crossing 06",
+   "set": "River Crossing Set 01",
+   "category": "River Crossings",
    "pack": "riverValley",
    "special": null,
-   "settlement": [
-    "village"
-   ],
+   "settlement": [],
    "edges": [
     "River",
     "Plain",
@@ -213,7 +223,9 @@
   },
   "AB07": {
    "code": "AB07",
-   "name": "River crossing 07",
+   "name": "3 Way Crossing",
+   "set": "River Crossing Set 01",
+   "category": "River Crossings",
    "pack": "riverValley",
    "special": "fork",
    "settlement": [],
@@ -230,12 +242,12 @@
   },
   "AB08": {
    "code": "AB08",
-   "name": "River crossing 08",
+   "name": "Ferry",
+   "set": "River Crossing Set 01",
+   "category": "River Crossings",
    "pack": "riverValley",
    "special": null,
-   "settlement": [
-    "village"
-   ],
+   "settlement": [],
    "edges": [
     "Plain",
     "River",
@@ -249,7 +261,9 @@
   },
   "AB09": {
    "code": "AB09",
-   "name": "River crossing 09",
+   "name": "Ford",
+   "set": "River Crossing Set 01",
+   "category": "River Crossings",
    "pack": "riverValley",
    "special": null,
    "settlement": [],
@@ -266,7 +280,9 @@
   },
   "AC01": {
    "code": "AC01",
-   "name": "Coast 01",
+   "name": "Coastal Cliff 01",
+   "set": "Coast Set 01",
+   "category": "Coastal Set 1",
    "pack": "coastal",
    "special": "riverEnd",
    "settlement": [],
@@ -283,7 +299,9 @@
   },
   "AC02": {
    "code": "AC02",
-   "name": "Coast 02",
+   "name": "Coastal Cliff 02",
+   "set": "Coast Set 01",
+   "category": "Coastal Set 1",
    "pack": "coastal",
    "special": null,
    "settlement": [],
@@ -300,7 +318,9 @@
   },
   "AC03": {
    "code": "AC03",
-   "name": "Coast 03",
+   "name": "Coastal Cliff 03",
+   "set": "Coast Set 01",
+   "category": "Coastal Set 1",
    "pack": "coastal",
    "special": null,
    "settlement": [],
@@ -317,7 +337,9 @@
   },
   "AC04": {
    "code": "AC04",
-   "name": "Coast 04",
+   "name": "Coastal Cliff 04",
+   "set": "Coast Set 01",
+   "category": "Coastal Set 1",
    "pack": "coastal",
    "special": null,
    "settlement": [],
@@ -334,7 +356,9 @@
   },
   "AC05": {
    "code": "AC05",
-   "name": "Coast 05",
+   "name": "Coastal Cliff 05",
+   "set": "Coast Set 01",
+   "category": "Coastal Set 1",
    "pack": "coastal",
    "special": null,
    "settlement": [],
@@ -351,7 +375,9 @@
   },
   "AC06": {
    "code": "AC06",
-   "name": "Coast 06",
+   "name": "Coastal Cliff 06",
+   "set": "Coast Set 01",
+   "category": "Coastal Set 1",
    "pack": "coastal",
    "special": null,
    "settlement": [],
@@ -368,7 +394,9 @@
   },
   "AC07": {
    "code": "AC07",
-   "name": "Coast 07",
+   "name": "Coastal Cliff 07",
+   "set": "Coast Set 01",
+   "category": "Coastal Set 1",
    "pack": "coastal",
    "special": null,
    "settlement": [],
@@ -385,7 +413,9 @@
   },
   "AC08": {
    "code": "AC08",
-   "name": "Coast 08",
+   "name": "Beach 01",
+   "set": "Coast Set 02",
+   "category": "Coastal Set 1",
    "pack": "coastal",
    "special": "riverEnd",
    "settlement": [],
@@ -402,7 +432,9 @@
   },
   "AC09": {
    "code": "AC09",
-   "name": "Coast 09",
+   "name": "Beach 02",
+   "set": "Coast Set 02",
+   "category": "Coastal Set 2",
    "pack": "coastal",
    "special": null,
    "settlement": [],
@@ -419,7 +451,9 @@
   },
   "AC10": {
    "code": "AC10",
-   "name": "Coast 10",
+   "name": "Beach 03",
+   "set": "Coast Set 02",
+   "category": "Coastal Set 2",
    "pack": "coastal",
    "special": null,
    "settlement": [],
@@ -436,7 +470,9 @@
   },
   "AC11": {
    "code": "AC11",
-   "name": "Coast 11",
+   "name": "Beach 04",
+   "set": "Coast Set 02",
+   "category": "Coastal Set 2",
    "pack": "coastal",
    "special": null,
    "settlement": [],
@@ -453,7 +489,9 @@
   },
   "AC12": {
    "code": "AC12",
-   "name": "Coast 12",
+   "name": "Beach 05",
+   "set": "Coast Set 02",
+   "category": "Coastal Set 2",
    "pack": "coastal",
    "special": null,
    "settlement": [],
@@ -470,7 +508,9 @@
   },
   "AC13": {
    "code": "AC13",
-   "name": "Coast 13",
+   "name": "Beach 06",
+   "set": "Coast Set 02",
+   "category": "Coastal Set 2",
    "pack": "coastal",
    "special": null,
    "settlement": [],
@@ -487,7 +527,9 @@
   },
   "AC14": {
    "code": "AC14",
-   "name": "Coast 14",
+   "name": "Beach 07",
+   "set": "Coast Set 02",
+   "category": "Coastal Set 2",
    "pack": "coastal",
    "special": null,
    "settlement": [],
@@ -504,7 +546,9 @@
   },
   "AC15": {
    "code": "AC15",
-   "name": "Coast 15",
+   "name": "Beach 08",
+   "set": "Coast Set 02",
+   "category": "Coastal Set 2",
    "pack": "coastal",
    "special": null,
    "settlement": [],
@@ -521,7 +565,9 @@
   },
   "AC16": {
    "code": "AC16",
-   "name": "Coast 16",
+   "name": "Coastal Settlements Set 01 AC16",
+   "set": "Coastal Settlements Set 01",
+   "category": null,
    "pack": "coastal",
    "special": null,
    "settlement": [],
@@ -539,6 +585,8 @@
   "AF01": {
    "code": "AF01",
    "name": "Fort 01",
+   "set": "Core set",
+   "category": "Forts",
    "pack": null,
    "special": null,
    "settlement": [
@@ -558,6 +606,8 @@
   "AF02": {
    "code": "AF02",
    "name": "Fort 02",
+   "set": "Core set",
+   "category": "Forts",
    "pack": null,
    "special": null,
    "settlement": [
@@ -576,7 +626,9 @@
   },
   "AF03": {
    "code": "AF03",
-   "name": "Fort 03",
+   "name": "Coastal Settlements Set 01 AF03",
+   "set": "Coastal Settlements Set 01",
+   "category": null,
    "pack": null,
    "special": null,
    "settlement": [
@@ -595,7 +647,9 @@
   },
   "AG01": {
    "code": "AG01",
-   "name": "Marsh 01",
+   "name": "Marshes Set 01 AG01",
+   "set": "Marshes Set 01",
+   "category": null,
    "pack": "riverValley",
    "special": "swamp",
    "settlement": [],
@@ -612,7 +666,9 @@
   },
   "AG02": {
    "code": "AG02",
-   "name": "Marsh 02",
+   "name": "Marshes Set 01 AG02",
+   "set": "Marshes Set 01",
+   "category": null,
    "pack": "riverValley",
    "special": "swamp",
    "settlement": [],
@@ -629,7 +685,9 @@
   },
   "AG03": {
    "code": "AG03",
-   "name": "Marsh 03",
+   "name": "Marshes Set 01 AG03",
+   "set": "Marshes Set 01",
+   "category": null,
    "pack": "riverValley",
    "special": "swamp",
    "settlement": [],
@@ -646,7 +704,9 @@
   },
   "AG04": {
    "code": "AG04",
-   "name": "Marsh 04",
+   "name": "Marshes Set 01 AG04",
+   "set": "Marshes Set 01",
+   "category": null,
    "pack": "riverValley",
    "special": "swamp",
    "settlement": [],
@@ -663,7 +723,9 @@
   },
   "AG05": {
    "code": "AG05",
-   "name": "Marsh 05",
+   "name": "Marshes Set 01 AG05",
+   "set": "Marshes Set 01",
+   "category": null,
    "pack": "riverValley",
    "special": "swamp",
    "settlement": [],
@@ -680,7 +742,9 @@
   },
   "AG06": {
    "code": "AG06",
-   "name": "Marsh 06",
+   "name": "Marshes Set 01 AG06",
+   "set": "Marshes Set 01",
+   "category": null,
    "pack": "riverValley",
    "special": "swamp",
    "settlement": [],
@@ -697,7 +761,9 @@
   },
   "AG07": {
    "code": "AG07",
-   "name": "Marsh 07",
+   "name": "Marshes Set 01 AG07",
+   "set": "Marshes Set 01",
+   "category": null,
    "pack": "riverValley",
    "special": "swamp",
    "settlement": [],
@@ -714,7 +780,9 @@
   },
   "AG08": {
    "code": "AG08",
-   "name": "Marsh 08",
+   "name": "Marshes Set 01 AG08",
+   "set": "Marshes Set 01",
+   "category": null,
    "pack": "riverValley",
    "special": "swamp",
    "settlement": [],
@@ -731,7 +799,9 @@
   },
   "AG09": {
    "code": "AG09",
-   "name": "Marsh 09",
+   "name": "Marshes Set 01 AG09",
+   "set": "Marshes Set 01",
+   "category": null,
    "pack": "riverValley",
    "special": "swamp",
    "settlement": [],
@@ -748,7 +818,9 @@
   },
   "AG10": {
    "code": "AG10",
-   "name": "Marsh 10",
+   "name": "Marshes Set 01 AG10",
+   "set": "Marshes Set 01",
+   "category": null,
    "pack": "riverValley",
    "special": "swamp",
    "settlement": [],
@@ -765,7 +837,9 @@
   },
   "AG11": {
    "code": "AG11",
-   "name": "Marsh 11",
+   "name": "Marshes Set 01 AG11",
+   "set": "Marshes Set 01",
+   "category": null,
    "pack": "riverValley",
    "special": "swamp",
    "settlement": [],
@@ -782,7 +856,9 @@
   },
   "AG12": {
    "code": "AG12",
-   "name": "Marsh 12",
+   "name": "Marshes Set 01 AG12",
+   "set": "Marshes Set 01",
+   "category": null,
    "pack": "riverValley",
    "special": "swamp",
    "settlement": [],
@@ -799,7 +875,9 @@
   },
   "AG13": {
    "code": "AG13",
-   "name": "Marsh 13",
+   "name": "Marshes Set 01 AG13",
+   "set": "Marshes Set 01",
+   "category": null,
    "pack": "riverValley",
    "special": "swamp",
    "settlement": [],
@@ -816,7 +894,9 @@
   },
   "AG14": {
    "code": "AG14",
-   "name": "Marsh 14",
+   "name": "Marshes Set 01 AG14",
+   "set": "Marshes Set 01",
+   "category": null,
    "pack": "riverValley",
    "special": "swamp",
    "settlement": [],
@@ -833,7 +913,9 @@
   },
   "AG15": {
    "code": "AG15",
-   "name": "Marsh 15",
+   "name": "Marshes Set 01 AG15",
+   "set": "Marshes Set 01",
+   "category": null,
    "pack": "riverValley",
    "special": "swamp",
    "settlement": [],
@@ -850,7 +932,9 @@
   },
   "AG16": {
    "code": "AG16",
-   "name": "Marsh 16",
+   "name": "Marshes Set 01 AG16",
+   "set": "Marshes Set 01",
+   "category": null,
    "pack": "riverValley",
    "special": "swamp",
    "settlement": [],
@@ -868,6 +952,8 @@
   "AH01": {
    "code": "AH01",
    "name": "Hills 01",
+   "set": "Core set",
+   "category": "Hills",
    "pack": "lowland",
    "special": null,
    "settlement": [],
@@ -885,6 +971,8 @@
   "AH02": {
    "code": "AH02",
    "name": "Hills 02",
+   "set": "Core set",
+   "category": "Hills",
    "pack": "lowland",
    "special": null,
    "settlement": [],
@@ -902,6 +990,8 @@
   "AH03": {
    "code": "AH03",
    "name": "Hills 03",
+   "set": "Core set",
+   "category": "Hills",
    "pack": "lowland",
    "special": null,
    "settlement": [],
@@ -919,6 +1009,8 @@
   "AH04": {
    "code": "AH04",
    "name": "Hills 04",
+   "set": "Core set",
+   "category": "Hills",
    "pack": "lowland",
    "special": null,
    "settlement": [],
@@ -936,6 +1028,8 @@
   "AH05": {
    "code": "AH05",
    "name": "Hills 05",
+   "set": "Core set",
+   "category": "Hills",
    "pack": "lowland",
    "special": null,
    "settlement": [],
@@ -953,6 +1047,8 @@
   "AH06": {
    "code": "AH06",
    "name": "Hills 06",
+   "set": "Core set",
+   "category": "Hills",
    "pack": "lowland",
    "special": null,
    "settlement": [],
@@ -969,7 +1065,9 @@
   },
   "AL04": {
    "code": "AL04",
-   "name": "Legendary 04",
+   "name": "Volcano",
+   "set": "Core set",
+   "category": "Legendaries",
    "pack": "highland",
    "special": null,
    "settlement": [],
@@ -987,6 +1085,8 @@
   "AM01": {
    "code": "AM01",
    "name": "Mountains 01",
+   "set": "Core set",
+   "category": "Mountains",
    "pack": "highland",
    "special": null,
    "settlement": [],
@@ -1004,6 +1104,8 @@
   "AM02": {
    "code": "AM02",
    "name": "Mountains 02",
+   "set": "Core set",
+   "category": "Mountains",
    "pack": "highland",
    "special": null,
    "settlement": [],
@@ -1021,6 +1123,8 @@
   "AM03": {
    "code": "AM03",
    "name": "Mountains 03",
+   "set": "Core set",
+   "category": "Mountains",
    "pack": "highland",
    "special": null,
    "settlement": [],
@@ -1038,6 +1142,8 @@
   "AM04": {
    "code": "AM04",
    "name": "Mountains 04",
+   "set": "Core set",
+   "category": "Mountains",
    "pack": "highland",
    "special": null,
    "settlement": [],
@@ -1055,6 +1161,8 @@
   "AM05": {
    "code": "AM05",
    "name": "Mountains 05",
+   "set": "Core set",
+   "category": "Mountains",
    "pack": "highland",
    "special": null,
    "settlement": [],
@@ -1072,6 +1180,8 @@
   "AM06": {
    "code": "AM06",
    "name": "Mountains 06",
+   "set": "Core set",
+   "category": "Mountains",
    "pack": "highland",
    "special": null,
    "settlement": [],
@@ -1089,6 +1199,8 @@
   "AM07": {
    "code": "AM07",
    "name": "Mountains 07",
+   "set": "Core set",
+   "category": "Mountains",
    "pack": "highland",
    "special": null,
    "settlement": [],
@@ -1106,6 +1218,8 @@
   "AM08": {
    "code": "AM08",
    "name": "Mountains 08",
+   "set": "Core set",
+   "category": "Mountains",
    "pack": "highland",
    "special": null,
    "settlement": [],
@@ -1123,6 +1237,8 @@
   "AM09": {
    "code": "AM09",
    "name": "Mountains 09",
+   "set": "Core set",
+   "category": "Mountains",
    "pack": "highland",
    "special": null,
    "settlement": [],
@@ -1140,6 +1256,8 @@
   "AM10": {
    "code": "AM10",
    "name": "Mountains 10",
+   "set": "Core set",
+   "category": "Mountains",
    "pack": "highland",
    "special": null,
    "settlement": [],
@@ -1156,7 +1274,9 @@
   },
   "AO01": {
    "code": "AO01",
-   "name": "Open sea 01",
+   "name": "Ocean 01",
+   "set": "Coast Set 01",
+   "category": "Coastal Set 1",
    "pack": "sea",
    "special": null,
    "settlement": [],
@@ -1171,145 +1291,11 @@
    "heightMaxMm": 1.42,
    "built": true
   },
-  "AO02": {
-   "code": "AO02",
-   "name": "Open sea 02",
-   "pack": "sea",
-   "special": null,
-   "settlement": [],
-   "edges": [
-    "Sea",
-    "Sea",
-    "Sea",
-    "Sea",
-    "Sea",
-    "Sea"
-   ],
-   "heightMaxMm": 6.93,
-   "built": true
-  },
-  "AO03": {
-   "code": "AO03",
-   "name": "Open sea 03",
-   "pack": "sea",
-   "special": null,
-   "settlement": [],
-   "edges": [
-    "Sea",
-    "Sea",
-    "Sea",
-    "Sea",
-    "Sea",
-    "Sea"
-   ],
-   "heightMaxMm": 9.58,
-   "built": true
-  },
-  "AO04": {
-   "code": "AO04",
-   "name": "Open sea 04",
-   "pack": "sea",
-   "special": null,
-   "settlement": [],
-   "edges": [
-    "Sea",
-    "Sea",
-    "Sea",
-    "Sea",
-    "Sea",
-    "Sea"
-   ],
-   "heightMaxMm": 6.6,
-   "built": true
-  },
-  "AO05": {
-   "code": "AO05",
-   "name": "Open sea 05",
-   "pack": "sea",
-   "special": null,
-   "settlement": [],
-   "edges": [
-    "Sea",
-    "Sea",
-    "Sea",
-    "Sea",
-    "Sea",
-    "Sea"
-   ],
-   "heightMaxMm": 21.09,
-   "built": false
-  },
-  "AO06": {
-   "code": "AO06",
-   "name": "Open sea 06",
-   "pack": "sea",
-   "special": null,
-   "settlement": [],
-   "edges": [
-    "Sea",
-    "Sea",
-    "Sea",
-    "Sea",
-    "Sea",
-    "Sea"
-   ],
-   "heightMaxMm": 29.14,
-   "built": false
-  },
-  "AO07": {
-   "code": "AO07",
-   "name": "Open sea 07",
-   "pack": "sea",
-   "special": null,
-   "settlement": [],
-   "edges": [
-    "Sea",
-    "Sea",
-    "Sea",
-    "Sea",
-    "Sea",
-    "Sea"
-   ],
-   "heightMaxMm": 3.28,
-   "built": false
-  },
-  "AO08": {
-   "code": "AO08",
-   "name": "Open sea 08",
-   "pack": "sea",
-   "special": null,
-   "settlement": [],
-   "edges": [
-    "Sea",
-    "Sea",
-    "Sea",
-    "Sea",
-    "Sea",
-    "Sea"
-   ],
-   "heightMaxMm": 24.98,
-   "built": false
-  },
-  "AO09": {
-   "code": "AO09",
-   "name": "Open sea 09",
-   "pack": "sea",
-   "special": null,
-   "settlement": [],
-   "edges": [
-    "Sea",
-    "Sea",
-    "Sea",
-    "Sea",
-    "Sea",
-    "Sea"
-   ],
-   "heightMaxMm": 25.01,
-   "built": false
-  },
   "AP01": {
    "code": "AP01",
    "name": "Plains 01",
+   "set": "Core set",
+   "category": "Plains",
    "pack": "lowland",
    "special": null,
    "settlement": [],
@@ -1322,11 +1308,13 @@
     "Plain"
    ],
    "heightMaxMm": 4.63,
-   "built": false
+   "built": true
   },
   "AP02": {
    "code": "AP02",
    "name": "Plains 02",
+   "set": "Core set",
+   "category": "Plains",
    "pack": "lowland",
    "special": null,
    "settlement": [],
@@ -1339,11 +1327,13 @@
     "Plain"
    ],
    "heightMaxMm": 4.12,
-   "built": false
+   "built": true
   },
   "AP03": {
    "code": "AP03",
    "name": "Plains 03",
+   "set": "Core set",
+   "category": "Plains",
    "pack": "lowland",
    "special": null,
    "settlement": [],
@@ -1356,11 +1346,13 @@
     "Plain"
    ],
    "heightMaxMm": 3.71,
-   "built": false
+   "built": true
   },
   "AP04": {
    "code": "AP04",
    "name": "Plains 04",
+   "set": "Core set",
+   "category": "Plains",
    "pack": "lowland",
    "special": null,
    "settlement": [],
@@ -1373,11 +1365,13 @@
     "Plain"
    ],
    "heightMaxMm": 6.54,
-   "built": false
+   "built": true
   },
   "AP05": {
    "code": "AP05",
    "name": "Plains 05",
+   "set": "Core set",
+   "category": "Plains",
    "pack": "lowland",
    "special": null,
    "settlement": [],
@@ -1390,11 +1384,13 @@
     "Plain"
    ],
    "heightMaxMm": 7.68,
-   "built": false
+   "built": true
   },
   "AP06": {
    "code": "AP06",
    "name": "Plains 06",
+   "set": "Core set",
+   "category": "Plains",
    "pack": "lowland",
    "special": null,
    "settlement": [],
@@ -1407,11 +1403,13 @@
     "Plain"
    ],
    "heightMaxMm": 7.19,
-   "built": false
+   "built": true
   },
   "AS01": {
    "code": "AS01",
-   "name": "Settlement 01",
+   "name": "Village 01",
+   "set": "Core set",
+   "category": "Settlements",
    "pack": null,
    "special": null,
    "settlement": [
@@ -1426,11 +1424,13 @@
     "Plain"
    ],
    "heightMaxMm": 11.8,
-   "built": false
+   "built": true
   },
   "AS02": {
    "code": "AS02",
-   "name": "Settlement 02",
+   "name": "Village 02",
+   "set": "Core set",
+   "category": "Settlements",
    "pack": null,
    "special": null,
    "settlement": [
@@ -1445,15 +1445,17 @@
     "Plain"
    ],
    "heightMaxMm": 11.79,
-   "built": false
+   "built": true
   },
   "AS03": {
    "code": "AS03",
-   "name": "Settlement 03",
+   "name": "Town 01",
+   "set": "Core set",
+   "category": "Settlements",
    "pack": null,
    "special": null,
    "settlement": [
-    "city"
+    "village"
    ],
    "edges": [
     "Plain",
@@ -1464,15 +1466,17 @@
     "Plain"
    ],
    "heightMaxMm": 15.34,
-   "built": false
+   "built": true
   },
   "AS04": {
    "code": "AS04",
-   "name": "Settlement 04",
+   "name": "Town 04",
+   "set": "Core set",
+   "category": "Settlements",
    "pack": null,
    "special": null,
    "settlement": [
-    "city"
+    "village"
    ],
    "edges": [
     "Plain",
@@ -1483,11 +1487,34 @@
     "Plain"
    ],
    "heightMaxMm": 15.02,
-   "built": false
+   "built": true
+  },
+  "AS05": {
+   "code": "AS05",
+   "name": "Woodland Roads Set 01 AS05",
+   "set": "Woodland Roads Set 01",
+   "category": null,
+   "pack": null,
+   "special": null,
+   "settlement": [
+    "village"
+   ],
+   "edges": [
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 9.79,
+   "built": true
   },
   "AS06": {
    "code": "AS06",
-   "name": "Settlement 06",
+   "name": "Coastal Settlements Set 01 AS06",
+   "set": "Coastal Settlements Set 01",
+   "category": null,
    "pack": null,
    "special": null,
    "settlement": [
@@ -1502,11 +1529,13 @@
     "Plain"
    ],
    "heightMaxMm": 9.19,
-   "built": false
+   "built": true
   },
   "AS07": {
    "code": "AS07",
-   "name": "Settlement 07",
+   "name": "Coastal Settlements Set 01 AS07",
+   "set": "Coastal Settlements Set 01",
+   "category": null,
    "pack": null,
    "special": null,
    "settlement": [
@@ -1521,11 +1550,13 @@
     "Coast:b"
    ],
    "heightMaxMm": 9.75,
-   "built": false
+   "built": true
   },
   "AS08": {
    "code": "AS08",
-   "name": "Settlement 08",
+   "name": "Coastal Settlements Set 01 AS08",
+   "set": "Coastal Settlements Set 01",
+   "category": null,
    "pack": null,
    "special": null,
    "settlement": [
@@ -1540,15 +1571,17 @@
     "Plain"
    ],
    "heightMaxMm": 9.76,
-   "built": false
+   "built": true
   },
   "AS09": {
    "code": "AS09",
-   "name": "Settlement 09",
+   "name": "Coastal Settlements Set 01 AS09",
+   "set": "Coastal Settlements Set 01",
+   "category": null,
    "pack": null,
    "special": null,
    "settlement": [
-    "city"
+    "village"
    ],
    "edges": [
     "Coast:b",
@@ -1559,15 +1592,17 @@
     "Plain"
    ],
    "heightMaxMm": 9.09,
-   "built": false
+   "built": true
   },
   "AS10": {
    "code": "AS10",
-   "name": "Settlement 10",
+   "name": "Coastal Settlements Set 01 AS10",
+   "set": "Coastal Settlements Set 01",
+   "category": null,
    "pack": null,
    "special": null,
    "settlement": [
-    "city"
+    "village"
    ],
    "edges": [
     "Sea",
@@ -1578,15 +1613,17 @@
     "Coast:b"
    ],
    "heightMaxMm": 9.08,
-   "built": false
+   "built": true
   },
   "AS11": {
    "code": "AS11",
-   "name": "Settlement 11",
+   "name": "Coastal Settlements Set 01 AS11",
+   "set": "Coastal Settlements Set 01",
+   "category": null,
    "pack": null,
    "special": null,
    "settlement": [
-    "city"
+    "village"
    ],
    "edges": [
     "Coast:b",
@@ -1597,11 +1634,13 @@
     "Plain"
    ],
    "heightMaxMm": 9.13,
-   "built": false
+   "built": true
   },
   "AV01": {
    "code": "AV01",
-   "name": "River 01",
+   "name": "Rivers 01",
+   "set": "Core set",
+   "category": "Rivers",
    "pack": "riverValley",
    "special": "lake",
    "settlement": [],
@@ -1614,11 +1653,13 @@
     "Plain"
    ],
    "heightMaxMm": 5.93,
-   "built": false
+   "built": true
   },
   "AV02": {
    "code": "AV02",
-   "name": "River 02",
+   "name": "Rivers 02",
+   "set": "Core set",
+   "category": "Rivers",
    "pack": "riverValley",
    "special": null,
    "settlement": [],
@@ -1631,11 +1672,13 @@
     "River"
    ],
    "heightMaxMm": 8.09,
-   "built": false
+   "built": true
   },
   "AV03": {
    "code": "AV03",
-   "name": "River 03",
+   "name": "Rivers 03",
+   "set": "Core set",
+   "category": "Rivers",
    "pack": "riverValley",
    "special": null,
    "settlement": [],
@@ -1648,11 +1691,13 @@
     "Plain"
    ],
    "heightMaxMm": 9.7,
-   "built": false
+   "built": true
   },
   "AV04": {
    "code": "AV04",
-   "name": "River 04",
+   "name": "Rivers 04",
+   "set": "Core set",
+   "category": "Rivers",
    "pack": "riverValley",
    "special": null,
    "settlement": [],
@@ -1665,11 +1710,13 @@
     "Plain"
    ],
    "heightMaxMm": 9.03,
-   "built": false
+   "built": true
   },
   "AV05": {
    "code": "AV05",
-   "name": "River 05",
+   "name": "Rivers 05",
+   "set": "Core set",
+   "category": "Rivers",
    "pack": "riverValley",
    "special": null,
    "settlement": [],
@@ -1682,11 +1729,13 @@
     "Plain"
    ],
    "heightMaxMm": 8.1,
-   "built": false
+   "built": true
   },
   "AV06": {
    "code": "AV06",
-   "name": "River 06",
+   "name": "Rivers 06",
+   "set": "Core set",
+   "category": "Rivers",
    "pack": "riverValley",
    "special": null,
    "settlement": [],
@@ -1699,11 +1748,13 @@
     "Plain"
    ],
    "heightMaxMm": 8.56,
-   "built": false
+   "built": true
   },
   "AV07": {
    "code": "AV07",
-   "name": "River 07",
+   "name": "Rivers 07",
+   "set": "Core set",
+   "category": "Rivers",
    "pack": "riverValley",
    "special": "fork",
    "settlement": [],
@@ -1716,11 +1767,13 @@
     "Plain"
    ],
    "heightMaxMm": 9.52,
-   "built": false
+   "built": true
   },
   "AV08": {
    "code": "AV08",
-   "name": "River 08",
+   "name": "Rivers 08",
+   "set": "Core set",
+   "category": "Rivers",
    "pack": "riverValley",
    "special": "fork",
    "settlement": [],
@@ -1733,11 +1786,13 @@
     "River"
    ],
    "heightMaxMm": 8.83,
-   "built": false
+   "built": true
   },
   "AV09": {
    "code": "AV09",
-   "name": "River 09",
+   "name": "Rivers 09",
+   "set": "Core set",
+   "category": "Rivers",
    "pack": "riverValley",
    "special": "lake",
    "settlement": [],
@@ -1750,16 +1805,16 @@
     "Plain"
    ],
    "heightMaxMm": 14.07,
-   "built": false
+   "built": true
   },
   "AV10": {
    "code": "AV10",
-   "name": "River 10",
+   "name": "Rivers 10",
+   "set": "Core set",
+   "category": "Rivers",
    "pack": "riverValley",
    "special": null,
-   "settlement": [
-    "village"
-   ],
+   "settlement": [],
    "edges": [
     "Plain",
     "River",
@@ -1769,16 +1824,16 @@
     "River"
    ],
    "heightMaxMm": 8.25,
-   "built": false
+   "built": true
   },
   "AV11": {
    "code": "AV11",
-   "name": "River 11",
+   "name": "Rivers 11",
+   "set": "Core set",
+   "category": "Rivers",
    "pack": "riverValley",
    "special": null,
-   "settlement": [
-    "village"
-   ],
+   "settlement": [],
    "edges": [
     "Plain",
     "River",
@@ -1788,16 +1843,16 @@
     "Plain"
    ],
    "heightMaxMm": 8.85,
-   "built": false
+   "built": true
   },
   "AV12": {
    "code": "AV12",
-   "name": "River 12",
+   "name": "Rivers 12",
+   "set": "Core set",
+   "category": "Rivers",
    "pack": "riverValley",
    "special": null,
-   "settlement": [
-    "village"
-   ],
+   "settlement": [],
    "edges": [
     "Plain",
     "River",
@@ -1807,16 +1862,16 @@
     "Plain"
    ],
    "heightMaxMm": 7.94,
-   "built": false
+   "built": true
   },
   "AV13": {
    "code": "AV13",
-   "name": "River 13",
+   "name": "Rivers 13",
+   "set": "Core set",
+   "category": "Rivers",
    "pack": "riverValley",
    "special": null,
-   "settlement": [
-    "village"
-   ],
+   "settlement": [],
    "edges": [
     "River",
     "River",
@@ -1826,16 +1881,16 @@
     "Plain"
    ],
    "heightMaxMm": 10.44,
-   "built": false
+   "built": true
   },
   "AV14": {
    "code": "AV14",
-   "name": "River 14",
+   "name": "Rivers 14",
+   "set": "Core set",
+   "category": "Rivers",
    "pack": "riverValley",
    "special": "fork",
-   "settlement": [
-    "city"
-   ],
+   "settlement": [],
    "edges": [
     "River",
     "Plain",
@@ -1845,11 +1900,13 @@
     "Plain"
    ],
    "heightMaxMm": 8.44,
-   "built": false
+   "built": true
   },
   "AV15": {
    "code": "AV15",
-   "name": "River 15",
+   "name": "River Expansion Set 01 AV15",
+   "set": "River Expansion Set 01",
+   "category": null,
    "pack": "riverValley",
    "special": "riverEnd",
    "settlement": [],
@@ -1862,11 +1919,13 @@
     "Sea"
    ],
    "heightMaxMm": 7.29,
-   "built": false
+   "built": true
   },
   "AV16": {
    "code": "AV16",
-   "name": "River 16",
+   "name": "River Expansion Set 01 AV16",
+   "set": "River Expansion Set 01",
+   "category": null,
    "pack": "riverValley",
    "special": "riverEnd",
    "settlement": [],
@@ -1879,11 +1938,13 @@
     "River"
    ],
    "heightMaxMm": 7.52,
-   "built": false
+   "built": true
   },
   "AV17": {
    "code": "AV17",
-   "name": "River 17",
+   "name": "River Expansion Set 01 AV17",
+   "set": "River Expansion Set 01",
+   "category": null,
    "pack": "riverValley",
    "special": "riverEnd",
    "settlement": [],
@@ -1896,11 +1957,13 @@
     "Plain"
    ],
    "heightMaxMm": 7.44,
-   "built": false
+   "built": true
   },
   "AV18": {
    "code": "AV18",
-   "name": "River 18",
+   "name": "River Expansion Set 01 AV18",
+   "set": "River Expansion Set 01",
+   "category": null,
    "pack": "riverValley",
    "special": "riverEnd",
    "settlement": [],
@@ -1913,11 +1976,13 @@
     "River"
    ],
    "heightMaxMm": 8.24,
-   "built": false
+   "built": true
   },
   "AV19": {
    "code": "AV19",
-   "name": "River 19",
+   "name": "River Expansion Set 01 AV19",
+   "set": "River Expansion Set 01",
+   "category": null,
    "pack": "riverValley",
    "special": "riverEnd",
    "settlement": [],
@@ -1930,11 +1995,13 @@
     "Plain"
    ],
    "heightMaxMm": 9.61,
-   "built": false
+   "built": true
   },
   "AV20": {
    "code": "AV20",
-   "name": "River 20",
+   "name": "River Expansion Set 01 AV20",
+   "set": "River Expansion Set 01",
+   "category": null,
    "pack": "riverValley",
    "special": "riverEnd",
    "settlement": [],
@@ -1947,11 +2014,13 @@
     "Plain"
    ],
    "heightMaxMm": 8.42,
-   "built": false
+   "built": true
   },
   "AV21": {
    "code": "AV21",
-   "name": "River 21",
+   "name": "River Expansion Set 01 AV21",
+   "set": "River Expansion Set 01",
+   "category": null,
    "pack": "riverValley",
    "special": "riverEnd",
    "settlement": [],
@@ -1964,11 +2033,13 @@
     "Plain"
    ],
    "heightMaxMm": 9.12,
-   "built": false
+   "built": true
   },
   "AV22": {
    "code": "AV22",
-   "name": "River 22",
+   "name": "River Expansion Set 01 AV22",
+   "set": "River Expansion Set 01",
+   "category": null,
    "pack": "riverValley",
    "special": "riverEnd",
    "settlement": [],
@@ -1981,11 +2052,13 @@
     "Coast:b"
    ],
    "heightMaxMm": 8.01,
-   "built": false
+   "built": true
   },
   "AV23": {
    "code": "AV23",
-   "name": "River 23",
+   "name": "River Expansion Set 01 AV23",
+   "set": "River Expansion Set 01",
+   "category": null,
    "pack": "riverValley",
    "special": "riverEnd",
    "settlement": [],
@@ -1998,11 +2071,13 @@
     "River"
    ],
    "heightMaxMm": 9.29,
-   "built": false
+   "built": true
   },
   "AV24": {
    "code": "AV24",
-   "name": "River 24",
+   "name": "River Expansion Set 01 AV24",
+   "set": "River Expansion Set 01",
+   "category": null,
    "pack": "riverValley",
    "special": "riverEnd",
    "settlement": [],
@@ -2015,11 +2090,13 @@
     "Coast:b"
    ],
    "heightMaxMm": 8.34,
-   "built": false
+   "built": true
   },
   "AV25": {
    "code": "AV25",
-   "name": "River 25",
+   "name": "River Expansion Set 01 AV25",
+   "set": "River Expansion Set 01",
+   "category": null,
    "pack": "riverValley",
    "special": "riverEnd",
    "settlement": [],
@@ -2032,11 +2109,13 @@
     "Sea"
    ],
    "heightMaxMm": 6.79,
-   "built": false
+   "built": true
   },
   "AV26": {
    "code": "AV26",
-   "name": "River 26",
+   "name": "River Expansion Set 01 AV26",
+   "set": "River Expansion Set 01",
+   "category": null,
    "pack": "riverValley",
    "special": "riverEnd",
    "settlement": [],
@@ -2049,11 +2128,13 @@
     "Coast:a"
    ],
    "heightMaxMm": 7.06,
-   "built": false
+   "built": true
   },
   "AV27": {
    "code": "AV27",
-   "name": "River 27",
+   "name": "River Expansion Set 01 AV27",
+   "set": "River Expansion Set 01",
+   "category": null,
    "pack": "riverValley",
    "special": "riverEnd",
    "settlement": [],
@@ -2066,11 +2147,13 @@
     "River"
    ],
    "heightMaxMm": 7.29,
-   "built": false
+   "built": true
   },
   "AV28": {
    "code": "AV28",
-   "name": "River 28",
+   "name": "River Expansion Set 01 AV28",
+   "set": "River Expansion Set 01",
+   "category": null,
    "pack": "riverValley",
    "special": "riverEnd",
    "settlement": [],
@@ -2083,11 +2166,13 @@
     "Coast:a"
    ],
    "heightMaxMm": 7.22,
-   "built": false
+   "built": true
   },
   "AV29": {
    "code": "AV29",
-   "name": "River 29",
+   "name": "River Expansion Set 01 AV29",
+   "set": "River Expansion Set 01",
+   "category": null,
    "pack": "riverValley",
    "special": "riverEnd",
    "settlement": [],
@@ -2100,11 +2185,13 @@
     "Coast:b"
    ],
    "heightMaxMm": 6.8,
-   "built": false
+   "built": true
   },
   "AV30": {
    "code": "AV30",
-   "name": "River 30",
+   "name": "River Expansion Set 01 AV30",
+   "set": "River Expansion Set 01",
+   "category": null,
    "pack": "riverValley",
    "special": "riverEnd",
    "settlement": [],
@@ -2117,11 +2204,13 @@
     "River"
    ],
    "heightMaxMm": 7.57,
-   "built": false
+   "built": true
   },
   "AV31": {
    "code": "AV31",
-   "name": "River 31",
+   "name": "River Expansion Set 01 AV31",
+   "set": "River Expansion Set 01",
+   "category": null,
    "pack": "riverValley",
    "special": "riverEnd",
    "settlement": [],
@@ -2134,11 +2223,13 @@
     "River"
    ],
    "heightMaxMm": 7.2,
-   "built": false
+   "built": true
   },
   "AV32": {
    "code": "AV32",
-   "name": "River 32",
+   "name": "River Expansion Set 01 AV32",
+   "set": "River Expansion Set 01",
+   "category": null,
    "pack": "riverValley",
    "special": "riverEnd",
    "settlement": [],
@@ -2151,11 +2242,13 @@
     "River"
    ],
    "heightMaxMm": 6.89,
-   "built": false
+   "built": true
   },
   "AV33": {
    "code": "AV33",
-   "name": "River 33",
+   "name": "River Expansion Set 01 AV33",
+   "set": "River Expansion Set 01",
+   "category": null,
    "pack": "coastal",
    "special": null,
    "settlement": [],
@@ -2168,11 +2261,13 @@
     "Sea"
    ],
    "heightMaxMm": 8.65,
-   "built": false
+   "built": true
   },
   "AV34": {
    "code": "AV34",
-   "name": "River 34",
+   "name": "River Expansion Set 01 AV34",
+   "set": "River Expansion Set 01",
+   "category": null,
    "pack": "coastal",
    "special": null,
    "settlement": [],
@@ -2185,11 +2280,13 @@
     "Coast:b"
    ],
    "heightMaxMm": 7.1,
-   "built": false
+   "built": true
   },
   "AV35": {
    "code": "AV35",
-   "name": "River 35",
+   "name": "River Expansion Set 01 AV35",
+   "set": "River Expansion Set 01",
+   "category": null,
    "pack": "coastal",
    "special": null,
    "settlement": [],
@@ -2202,11 +2299,13 @@
     "Plain"
    ],
    "heightMaxMm": 7.37,
-   "built": false
+   "built": true
   },
   "AV36": {
    "code": "AV36",
-   "name": "River 36",
+   "name": "River Expansion Set 01 AV36",
+   "set": "River Expansion Set 01",
+   "category": null,
    "pack": "coastal",
    "special": null,
    "settlement": [],
@@ -2219,11 +2318,13 @@
     "Plain"
    ],
    "heightMaxMm": 7.82,
-   "built": false
+   "built": true
   },
   "AV37": {
    "code": "AV37",
-   "name": "River 37",
+   "name": "River Expansion Set 01 AV37",
+   "set": "River Expansion Set 01",
+   "category": null,
    "pack": "coastal",
    "special": null,
    "settlement": [],
@@ -2236,28 +2337,13 @@
     "Plain"
    ],
    "heightMaxMm": 8.35,
-   "built": false
-  },
-  "AV38": {
-   "code": "AV38",
-   "name": "River 38",
-   "pack": "sea",
-   "special": null,
-   "settlement": [],
-   "edges": [
-    "Sea",
-    "Sea",
-    "Sea",
-    "Sea",
-    "Sea",
-    "Sea"
-   ],
-   "heightMaxMm": 7.27,
-   "built": false
+   "built": true
   },
   "AV39": {
    "code": "AV39",
-   "name": "River 39",
+   "name": "River Expansion Set 01 AV39",
+   "set": "River Expansion Set 01",
+   "category": null,
    "pack": "riverValley",
    "special": "lake",
    "settlement": [],
@@ -2270,11 +2356,13 @@
     "Plain"
    ],
    "heightMaxMm": 28.34,
-   "built": false
+   "built": true
   },
   "AV40": {
    "code": "AV40",
-   "name": "River 40",
+   "name": "River Expansion Set 01 AV40",
+   "set": "River Expansion Set 01",
+   "category": null,
    "pack": "riverValley",
    "special": "lake",
    "settlement": [],
@@ -2287,11 +2375,13 @@
     "Plain"
    ],
    "heightMaxMm": 26.37,
-   "built": false
+   "built": true
   },
   "AV41": {
    "code": "AV41",
-   "name": "River 41",
+   "name": "River Expansion Set 01 AV41",
+   "set": "River Expansion Set 01",
+   "category": null,
    "pack": "riverValley",
    "special": "lake",
    "settlement": [],
@@ -2304,11 +2394,13 @@
     "Plain"
    ],
    "heightMaxMm": 12.51,
-   "built": false
+   "built": true
   },
   "AV42": {
    "code": "AV42",
-   "name": "River 42",
+   "name": "River Expansion Set 01 AV42",
+   "set": "River Expansion Set 01",
+   "category": null,
    "pack": "riverValley",
    "special": "lake",
    "settlement": [],
@@ -2321,11 +2413,13 @@
     "Plain"
    ],
    "heightMaxMm": 12.93,
-   "built": false
+   "built": true
   },
   "AW01": {
    "code": "AW01",
    "name": "Woodlands 01",
+   "set": "Core set",
+   "category": "Woodlands",
    "pack": "lowland",
    "special": null,
    "settlement": [],
@@ -2338,11 +2432,13 @@
     "Forest"
    ],
    "heightMaxMm": 8.06,
-   "built": false
+   "built": true
   },
   "AW02": {
    "code": "AW02",
    "name": "Woodlands 02",
+   "set": "Core set",
+   "category": "Woodlands",
    "pack": "lowland",
    "special": null,
    "settlement": [],
@@ -2355,11 +2451,13 @@
     "Forest"
    ],
    "heightMaxMm": 8.1,
-   "built": false
+   "built": true
   },
   "AW03": {
    "code": "AW03",
    "name": "Woodlands 03",
+   "set": "Core set",
+   "category": "Woodlands",
    "pack": "lowland",
    "special": null,
    "settlement": [],
@@ -2372,11 +2470,13 @@
     "Forest"
    ],
    "heightMaxMm": 11.04,
-   "built": false
+   "built": true
   },
   "AW04": {
    "code": "AW04",
    "name": "Woodlands 04",
+   "set": "Core set",
+   "category": "Woodlands",
    "pack": "lowland",
    "special": null,
    "settlement": [],
@@ -2389,11 +2489,13 @@
     "Forest"
    ],
    "heightMaxMm": 9.33,
-   "built": false
+   "built": true
   },
   "AW05": {
    "code": "AW05",
    "name": "Woodlands 05",
+   "set": "Core set",
+   "category": "Woodlands",
    "pack": "lowland",
    "special": null,
    "settlement": [],
@@ -2406,11 +2508,13 @@
     "Forest"
    ],
    "heightMaxMm": 9.15,
-   "built": false
+   "built": true
   },
   "AW06": {
    "code": "AW06",
    "name": "Woodlands 06",
+   "set": "Core set",
+   "category": "Woodlands",
    "pack": "lowland",
    "special": null,
    "settlement": [],
@@ -2423,11 +2527,13 @@
     "Forest"
    ],
    "heightMaxMm": 7.74,
-   "built": false
+   "built": true
   },
   "AW07": {
    "code": "AW07",
    "name": "Woodlands 07",
+   "set": "Core set",
+   "category": "Woodlands",
    "pack": "lowland",
    "special": null,
    "settlement": [],
@@ -2440,11 +2546,13 @@
     "Forest"
    ],
    "heightMaxMm": 9.49,
-   "built": false
+   "built": true
   },
   "AW08": {
    "code": "AW08",
    "name": "Woodlands 08",
+   "set": "Core set",
+   "category": "Woodlands",
    "pack": "lowland",
    "special": null,
    "settlement": [],
@@ -2457,11 +2565,13 @@
     "Forest"
    ],
    "heightMaxMm": 12.64,
-   "built": false
+   "built": true
   },
   "EM01": {
    "code": "EM01",
-   "name": "City district 01",
+   "name": "Epic Cities Middle Class Districts Set 01 EM01",
+   "set": "Epic Cities Middle Class Districts Set 01",
+   "category": null,
    "pack": null,
    "special": null,
    "settlement": [
@@ -2476,11 +2586,13 @@
     "Plain"
    ],
    "heightMaxMm": 11.11,
-   "built": false
+   "built": true
   },
   "EM02": {
    "code": "EM02",
-   "name": "City district 02",
+   "name": "Epic Cities Middle Class Districts Set 01 EM02",
+   "set": "Epic Cities Middle Class Districts Set 01",
+   "category": null,
    "pack": null,
    "special": null,
    "settlement": [
@@ -2495,11 +2607,13 @@
     "Plain"
    ],
    "heightMaxMm": 11.09,
-   "built": false
+   "built": true
   },
   "EM03": {
    "code": "EM03",
-   "name": "City district 03",
+   "name": "Epic Cities Middle Class Districts Set 01 EM03",
+   "set": "Epic Cities Middle Class Districts Set 01",
+   "category": null,
    "pack": null,
    "special": null,
    "settlement": [
@@ -2514,11 +2628,13 @@
     "Plain"
    ],
    "heightMaxMm": 26.01,
-   "built": false
+   "built": true
   },
   "EM04": {
    "code": "EM04",
-   "name": "City district 04",
+   "name": "Epic Cities Middle Class Districts Set 01 EM04",
+   "set": "Epic Cities Middle Class Districts Set 01",
+   "category": null,
    "pack": null,
    "special": null,
    "settlement": [
@@ -2533,11 +2649,13 @@
     "Plain"
    ],
    "heightMaxMm": 26.03,
-   "built": false
+   "built": true
   },
   "EM05": {
    "code": "EM05",
-   "name": "City district 05",
+   "name": "Epic Cities Middle Class Districts Set 01 EM05",
+   "set": "Epic Cities Middle Class Districts Set 01",
+   "category": null,
    "pack": null,
    "special": null,
    "settlement": [
@@ -2552,11 +2670,13 @@
     "Plain"
    ],
    "heightMaxMm": 19.74,
-   "built": false
+   "built": true
   },
   "EM06": {
    "code": "EM06",
-   "name": "City district 06",
+   "name": "Epic Cities Middle Class Districts Set 01 EM06",
+   "set": "Epic Cities Middle Class Districts Set 01",
+   "category": null,
    "pack": null,
    "special": null,
    "settlement": [
@@ -2571,11 +2691,13 @@
     "Plain"
    ],
    "heightMaxMm": 19.74,
-   "built": false
+   "built": true
   },
   "EM07": {
    "code": "EM07",
-   "name": "City district 07",
+   "name": "Epic Cities Middle Class Districts Set 01 EM07",
+   "set": "Epic Cities Middle Class Districts Set 01",
+   "category": null,
    "pack": null,
    "special": null,
    "settlement": [
@@ -2590,11 +2712,13 @@
     "Plain"
    ],
    "heightMaxMm": 12.6,
-   "built": false
+   "built": true
   },
   "EM08": {
    "code": "EM08",
-   "name": "City district 08",
+   "name": "Epic Cities Middle Class Districts Set 01 EM08",
+   "set": "Epic Cities Middle Class Districts Set 01",
+   "category": null,
    "pack": null,
    "special": null,
    "settlement": [
@@ -2609,11 +2733,13 @@
     "Plain"
    ],
    "heightMaxMm": 12.61,
-   "built": false
+   "built": true
   },
   "EM09": {
    "code": "EM09",
-   "name": "City district 09",
+   "name": "Epic Cities Middle Class Districts Set 01 EM09",
+   "set": "Epic Cities Middle Class Districts Set 01",
+   "category": null,
    "pack": null,
    "special": null,
    "settlement": [
@@ -2628,11 +2754,13 @@
     "Plain"
    ],
    "heightMaxMm": 20.32,
-   "built": false
+   "built": true
   },
   "EM10": {
    "code": "EM10",
-   "name": "City district 10",
+   "name": "Epic Cities Middle Class Districts Set 01 EM10",
+   "set": "Epic Cities Middle Class Districts Set 01",
+   "category": null,
    "pack": null,
    "special": null,
    "settlement": [
@@ -2647,11 +2775,13 @@
     "Plain"
    ],
    "heightMaxMm": 20.32,
-   "built": false
+   "built": true
   },
   "EM11": {
    "code": "EM11",
-   "name": "City district 11",
+   "name": "Epic Cities Middle Class Districts Set 01 EM11",
+   "set": "Epic Cities Middle Class Districts Set 01",
+   "category": null,
    "pack": null,
    "special": null,
    "settlement": [
@@ -2666,11 +2796,13 @@
     "Plain"
    ],
    "heightMaxMm": 13.82,
-   "built": false
+   "built": true
   },
   "EM12": {
    "code": "EM12",
-   "name": "City district 12",
+   "name": "Epic Cities Middle Class Districts Set 01 EM12",
+   "set": "Epic Cities Middle Class Districts Set 01",
+   "category": null,
    "pack": null,
    "special": null,
    "settlement": [
@@ -2685,7 +2817,7 @@
     "Plain"
    ],
    "heightMaxMm": 13.81,
-   "built": false
+   "built": true
   }
  }
 }

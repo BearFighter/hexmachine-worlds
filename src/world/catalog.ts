@@ -22,6 +22,9 @@ export type SettlementKind = 'village' | 'fortress' | 'city'
 export interface TileDef {
   code: string
   name: string
+  /** Hexton set the tile comes from, and its tile-guide category (null when no guide lists it). */
+  set: string
+  category: string | null
   pack: Pack | null
   special: Special
   settlement: SettlementKind[]

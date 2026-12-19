@@ -214,7 +214,9 @@ export function layMap(seed: number, options: MapgenOptions = DEFAULT_MAPGEN): L
  * drawn so the sea edges of coastal tiles open onto water. Two rings out from every sea-facing edge.
  */
 function fillSea(placed: Map<string, PlacedTile>, rand: () => number): PlacedTile[] {
-  const seaCodes = Object.values(TILES).filter((t) => t.pack === 'sea' && t.built).map((t) => t.code)
+  // Open sea is AO01 "Ocean 01"; the other ocean tiles (islands, shipwrecks, Monstrous Fish, Skull Island,
+  // Whirlpool, temples) are feature tiles per the Hexton Expansions tile guide, not filler.
+  const seaCodes = ['AO01'].filter((c) => TILES[c]?.built)
   if (!seaCodes.length) return []
   const sea = new Map<string, PlacedTile>()
   let ring: Axial[] = []
@@ -225,7 +227,7 @@ function fillSea(placed: Map<string, PlacedTile>, rand: () => number): PlacedTil
       const n = neighbor(p, d)
       if (!placed.has(key(n.q, n.r))) ring.push(n)
     }
-  for (let step = 0; step < 3; step++) {
+  for (let step = 0; step < 2; step++) {
     const next: Axial[] = []
     for (const c of ring) {
       const k = key(c.q, c.r)

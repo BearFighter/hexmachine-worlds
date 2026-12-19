@@ -118,6 +118,31 @@ export class WorldRenderer {
   /** The light under the illusion: it shows as a bright rim round the edge of the world. */
   private readonly underglow = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.3, 0.95, 1.7), transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })
   private motes: THREE.Points | null = null
+  /** Chimney smoke over held towns: the foundries of the Iron Kingdoms are on the map, not only round it. */
+  private readonly smokeMat = new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 }, uScale: { value: 800 } },
+    vertexShader: `uniform float uTime; uniform float uScale; attribute vec3 aInfo; varying float vA; varying float vDark;
+void main() {
+  float k = fract(aInfo.x + uTime * (0.07 + 0.05 * aInfo.y));
+  vec3 p = position;
+  p.y += k * aInfo.z;
+  p.x += k * k * aInfo.z * 0.55 + sin(uTime * 0.6 + aInfo.x * 30.0) * 0.02 * k;      // the westerly carries it
+  p.z += (aInfo.y - 0.5) * 0.12 * k;
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  gl_Position = projectionMatrix * mv;
+  gl_PointSize = min((0.05 + 0.16 * k) * uScale / -mv.z, 40.0);
+  vA = smoothstep(0.0, 0.1, k) * (1.0 - k) * 0.5;
+  vDark = aInfo.z;
+}`,
+    fragmentShader: `varying float vA; varying float vDark;
+void main() {
+  float a = (1.0 - smoothstep(0.05, 0.5, length(gl_PointCoord - 0.5))) * vA;
+  if (a < 0.01) discard;
+  gl_FragColor = vec4(mix(vec3(0.16, 0.145, 0.13), vec3(0.05, 0.045, 0.04), smoothstep(0.5, 1.0, vDark)), a);
+}`,
+    transparent: true,
+    depthWrite: false,
+  })
   private readonly moteMat = new THREE.ShaderMaterial({
     uniforms: { uTime: { value: 0 }, uScale: { value: 800 } },
     vertexShader: `uniform float uTime; uniform float uScale; attribute float aSeed; varying float vA;
@@ -200,6 +225,7 @@ void main() {
     })
     this.ember.userData.shared = true
     this.shaft.userData.shared = true
+    this.smokeMat.userData.shared = true
     this.labelRenderer.domElement.className = 'world-labels'
     container.appendChild(this.labelRenderer.domElement)
     window.addEventListener('keydown', this.onKey)
@@ -876,6 +902,38 @@ void main() {
         this.markers.add(flag)
       }
     }
+    // Smoke: held cities and fortresses, a taller and darker column over a capital, thin black over ruins.
+    {
+      const pos: number[] = []
+      const info: number[] = []
+      let k = 0
+      for (const h of c.hexes) {
+        const s = h.settlement
+        const tall = h.razed ? 0.5 : !h.owner ? 0 : s === 'capital' ? 1.0 : s === 'city' ? 0.7 : s === 'fortress' ? 0.45 : 0
+        if (!tall || (s !== 'capital' && s !== 'city' && s !== 'fortress' && s !== 'village')) continue
+        const w = toWorld(h)
+        const stacks = s === 'capital' ? 3 : s === 'city' ? 2 : 1
+        for (let j = 0; j < stacks; j++) {
+          const a = (h.q * 1.3 + h.r * 2.1 + j * 2.4) % 6.28
+          const x = w.x + Math.cos(a) * 0.22 * (j ? 1 : 0.3)
+          const z = w.z + Math.sin(a) * 0.22 * (j ? 1 : 0.3)
+          const y = this.groundAt(x, z) + 0.05
+          for (let i = 0; i < 16; i++) {
+            pos.push(x, y, z)
+            info.push(((k++ * 0.618034) % 1), (i * 0.37 + j * 0.21) % 1, h.razed ? 0.95 : tall)
+          }
+        }
+      }
+      if (pos.length) {
+        const g = new THREE.BufferGeometry()
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+        g.setAttribute('aInfo', new THREE.Float32BufferAttribute(info, 3))
+        const smoke = new THREE.Points(g, this.smokeMat)
+        smoke.frustumCulled = false
+        smoke.renderOrder = 4
+        this.markers.add(smoke)
+      }
+    }
     // Legendary sites (PROPOSALS.md P1): a shaft of galvanic light over the tile, seen from across the table.
     for (const h of c.hexes) {
       if (!TILES[h.tile]?.legendary) continue
@@ -1024,6 +1082,8 @@ void main() {
     this.water.userData.uniforms.uTime.value = t
     this.chart.uniforms.uTime.value = t
     this.moteMat.uniforms.uTime.value = t
+    this.smokeMat.uniforms.uTime.value = t
+    this.smokeMat.uniforms.uScale.value = this.renderer.domElement.height
     this.moteMat.uniforms.uScale.value = this.renderer.domElement.height
     flagTime.value = t
     if (this.fly) {
@@ -1097,6 +1157,7 @@ void main() {
     this.chart.dispose()
     this.underglow.dispose()
     this.moteMat.dispose()
+    this.smokeMat.dispose()
     this.motes?.geometry.dispose()
     this.composer.dispose()
     this.weatherLayer.dispose()

@@ -120,3 +120,25 @@ of the four packs and 6 capital tiles) per three players, rounded up:
 3. **Oblivion player count.** Oblivion is written for 2-4 players (Guardians against Corruptors, two per side
    at four). How does it run with 5-20 players?
 4. **Hexton extras.** Claude's proposals are in PROPOSALS.md.
+
+## The war table (presentation; decided by Damon, 2026-12-19)
+
+These are rulings on how the campaign is shown, not on its rules.
+
+- **The look is steampunk fantasy.** Real materials (wood, brass, iron, paper), not flat panels.
+- **The map is the star.** The whole world at war, changing hands, fills the screen. Controls sit in one
+  wooden rail on the bottom edge: gauges, plates, switches and one furnace button for whatever the turn is
+  waiting on. Information at the top of the screen is also allowed.
+- **The world is a warcaster's illusion over the table**: a full 3D hologram floating above the wood, not a
+  literal paper map.
+- **Borders**: a realm's outer frontier is a thick line of its colour; edges inside the realm are much
+  thinner, so its tiles blend together.
+- **The Campaign Gazette is a ticker printer**: it shows the latest headline, and is pressed to pull out
+  the full page.
+- **No player-facing information on the table**: army lists, war chests and purchases belong to a separate
+  web app (to be built; it will import lists exported from the Warmachine app). The table runs the turns:
+  marching, recording who won a battle, ending the turn. The engine's Reinforce action is kept but has no
+  control on the table until that app exists.
+- **Title type**: Grenze Gotisch.
+- **Sound**: ambience, effects and music, each with its own volume and mute. Medieval music on the map;
+  epic and symphonic metal in battle.

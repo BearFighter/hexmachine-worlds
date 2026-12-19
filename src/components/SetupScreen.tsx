@@ -70,7 +70,7 @@ export default function SetupScreen({ onStart }: Props) {
 
   return (
     <div className="setup-screen">
-      <div className="setup-card">
+      <div className="setup-card paper">
         <header className="setup-header">
           <div className="eyebrow">Warmachine MK4 · the muster roll</div>
           <h1>HexMachine: Worlds</h1>

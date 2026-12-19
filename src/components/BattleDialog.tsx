@@ -73,7 +73,7 @@ export default function BattleDialog({ campaign, dispatch }: Props) {
 
           <section className="battle-section">
             <h3>Battlefield</h3>
-            <p className="battlefield-text">{battlefieldText(hex)}</p>
+            <p className="battlefield-text">{battlefieldText(hex, pb.scenario)}</p>
           </section>
 
           <section className={`battle-section battle-weather weather-${weather.kind}`}>

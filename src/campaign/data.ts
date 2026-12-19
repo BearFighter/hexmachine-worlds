@@ -68,10 +68,21 @@ export const TILE_TYPE_CHART: Record<LandPack, Array<Exclude<Settlement, 'none' 
   coastal: ['barren', 'barren', 'barren', 'barren', 'barren', 'village', 'village', 'village', 'fortress', 'city', 'city'],
 }
 
-export function battlefieldText(hex: Hex): string {
+/** Oblivion: Stygian Prophecies scenarios (pp94-111), as printed. */
+export const OBLIVION_SCENARIOS = [
+  'Doomed Patrol (p94)', 'Rising Tensions (p95)', 'Border War (p96)', 'A War for Peace (p97)',
+  'Fueling the Fire (p98)', 'Seeds of Hope (p99)', 'The Sanguine Trail (p100)', 'Reckless Assault (p101)',
+  'Burial at Sea (p102)', 'Toward the Light (p104)', 'Left Behind (p105)', 'Dark Days (p106)',
+  'The End is Nigh (p107)', 'Clouded Visions (p108)', 'The Last Ride (p109)', 'Gateway to Oblivion (pp110-111)',
+]
+
+export function battlefieldText(hex: Hex, scenario?: string): string {
   const site = TILES[hex.tile]
+  // PROPOSALS.md P1; Damon: "branching narrative path for 2 players, more and it's random"
   if (site?.legendary)
-    return `${site.name}, a legendary site: this battle is an Oblivion scenario instead of a Terrain Table battle (PROPOSALS.md P1). Which scenario is played here is not decided yet.`
+    return scenario
+      ? `${site.name}, a legendary site: fight the Oblivion scenario ${scenario}, rolled at random.`
+      : `${site.name}, a legendary site: fight the next scenario on Oblivion's scenario tree (p88). The app does not track the tree yet.`
   return `Roll the battlefield on the Mighty Empires Terrain Table (p52), ${PACKS[hex.pack].terrainTableColumn} column.`
 }
 

@@ -84,6 +84,8 @@ export interface PendingBattle {
   round: number
   /** The weather on the hex when the battle was joined (campaign/weather.ts). */
   weather?: WeatherReport
+  /** On a legendary site with more than two players: the Oblivion scenario rolled for it. */
+  scenario?: string
 }
 
 /** 'capitals': players choose capital tiles in dice order (p13). 'play': the campaign runs. */

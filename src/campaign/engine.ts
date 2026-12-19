@@ -1,6 +1,6 @@
 import type { Army, Campaign, Heraldry, Hex, LogKind, Player, SetupConfig } from './types'
 import { generateMap, hexDistance, landNeighbors, legendaryOf, pickSettlementTile, setsForPlayers } from './map'
-import { PACKS, SETTLEMENTS, TILE_TYPE_CHART, WEATHER_NAMES } from './data'
+import { OBLIVION_SCENARIOS, PACKS, SETTLEMENTS, TILE_TYPE_CHART, WEATHER_NAMES } from './data'
 import { calendarOf, MONTHS_PER_SEASON, weatherOnHex } from './weather'
 import { endYear, recover, rollEvents } from './events'
 
@@ -240,6 +240,10 @@ function moveArmy(c: Campaign, destId: string): Campaign {
       turnIndex: next.turnIndex,
       round: next.round,
       weather: weatherOnHex(next, destId),
+      scenario:
+        legendaryOf(destHex) && next.players.length > 2
+          ? OBLIVION_SCENARIOS[Math.floor(Math.random() * OBLIVION_SCENARIOS.length)]
+          : undefined,
     }
     const sky = next.pendingBattle.weather!
     addLog(

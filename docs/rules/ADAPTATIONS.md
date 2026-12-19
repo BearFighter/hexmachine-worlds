@@ -324,6 +324,15 @@ These are rulings on how the campaign is shown, not on its rules.
   literal paper map.
 - **Borders**: a realm's outer frontier is a thick line of its colour; edges inside the realm are much
   thinner, so its tiles blend together.
+- **The ocean** (Damon, 2026-12-19: "the ocean tiles are breaking the texture of the actual water ... have
+  it plonk down into an existing ocean and skip placing water tiles, and let's get an actual ocean
+  simulation with waves"): AO01 ocean tiles stay in the campaign's data but are never drawn or laid. The
+  sea is one sheet of water that is there before the first tile comes down; it draws back from under each
+  board tile as it lands. The swell is a sum of nine Gerstner waves (Fournier and Reeves 1986; GPU Gems
+  ch. 1): the three longest move the surface, all nine light it, speeds follow the deep-water rule, and
+  the short waves are read a little out of place so crests bend and do not cross in a lattice. Whitecaps
+  form where crests are pinched hardest. The swell rises away from land and the water is paler over the
+  shelf; bays, rivers and lakes are still. A line of wash runs on sea shores.
 - **Tile edges** (Damon, 2026-12-19: "better visually blend the edges of the hexes"): the baked shade and
   relief of each tile fade out toward its rim, so two tiles no longer meet in a dark crease; the earth-
   coloured cut side of a tile is drawn only below the ground, so a hill that runs to its tile's edge keeps

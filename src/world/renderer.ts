@@ -22,6 +22,8 @@ import { WeatherLayer } from './weatherLayer'
 import { createWaterMaterial, hexSheet } from './waterMaterial'
 
 /** Water levels in print mm (see waterMaterial.ts). */
+/** Open ocean in the tile catalogue: kept in the campaign's data, never drawn. */
+const OCEAN_TILE = 'AO01'
 const RIVER_WATER_MM = 0.62
 const SEA_WATER_MM = 1.15
 const INDEPENDENT = '#d9822b' // Mighty Empires independent flags are orange (p13)
@@ -371,7 +373,11 @@ void main() {
     this.lay = { start: performance.now() + 500, step, total, last: -1 }
     this.markers.visible = false
     this.labels.visible = false
-    for (const o of this.terrain.children) if (o.userData.water) o.visible = false
+    // the sea is there already; rivers and lakes come with the finished map
+    for (const o of this.terrain.children) {
+      if (o.userData.inland) o.visible = false
+      if (o.userData.cover) o.visible = true
+    }
     // the camera comes down over the table as the map is laid
     const toT = this.controls.target.clone()
     const toP = this.camera.position.clone()
@@ -398,7 +404,7 @@ void main() {
     this.lay = null
     this.markers.visible = true
     this.labels.visible = true
-    for (const o of this.terrain.children) if (o.userData.water) o.visible = true
+    for (const o of this.terrain.children) if (o.userData.water) o.visible = !o.userData.cover
     this.fly = null
     this.fitCamera()
     this.updateLod(true)
@@ -553,7 +559,10 @@ void main() {
       groups.get(code)!.push(item)
     }
     c.hexes.forEach((h, i) => add(h.showTile, { q: h.q, r: h.r, rot: h.showRot, hexId: h.id, order: i }))
-    c.sea.forEach((s, i) => add(s.tile, { q: s.q, r: s.r, rot: s.rot, hexId: null, order: c.hexes.length + i }))
+    // The open ocean is one sheet of water, not tiles (Damon, 2026-12-19: "the ocean tiles are breaking the
+    // texture of the actual water ... have it plonk down into an existing ocean and skip placing water
+    // tiles"). Only the coast tiles round the board are drawn and laid.
+    c.sea.filter((s) => s.tile !== OCEAN_TILE).forEach((s, i) => add(s.tile, { q: s.q, r: s.r, rot: s.rot, hexId: null, order: c.hexes.length + i }))
 
     // Biome climate (looks only): runs from the map's south edge to its north edge; seeded per campaign.
     const northness = c.hexes.map((h) => -toWorld(h).z)
@@ -608,18 +617,13 @@ void main() {
       this.terrain.add(group.lo)
       this.groups.set(code, group)
     }
-    // Water sheets: river/marsh level on inland hexes, sea level on coasts and open sea.
+    // Water. Rivers and lakes are a still sheet on their own hexes; the sea is one sheet over everything
+    // that is not board, out to the edge of the illusion (no void spaces: a continent in its sea).
     this.terrain.children.filter((o) => o.userData.water).forEach((o) => this.terrain.remove(o))
-    const cells = [
-      // towns, farms and forts are carved below river level in places: no water sheet on them unless
-      // the tile itself carries a river or coast
-      ...c.hexes
-        .filter((h) => waterMm(h.showTile) > 0)
-        .map((h) => ({ ...toWorld(h), y: waterMm(h.showTile) * MM })),
-      ...c.sea.map((s) => ({ ...toWorld(s), y: SEA_WATER_MM * MM })),
-    ]
-    // Damon: no void spaces. Every cell without a tile, out to the edge of the illusion, is open ocean,
-    // so the world is whole: a continent in its sea. Looks only; these are not campaign hexes.
+    const SEA_Y = SEA_WATER_MM * MM
+    // towns, farms and forts are carved below river level in places: no water sheet on them unless the
+    // tile itself carries a river or coast
+    const inlandCells = c.hexes.filter((h) => waterMm(h.showTile) > 0).map((h) => ({ ...toWorld(h), y: waterMm(h.showTile) * MM }))
     const box = this.bounds(c)
     const mid = box.getCenter(new THREE.Vector3())
     const half = box.getSize(new THREE.Vector3()).multiplyScalar(0.5 * 1.4142 * 0.9)
@@ -634,26 +638,51 @@ void main() {
       }
       return g
     }
+    const board = new Set(c.hexes.map((h) => key(h.q, h.r)))
+    const seaCells: Array<{ x: number; z: number; y: number }> = []
     {
-      const taken = new Set([...c.hexes, ...c.sea].map((h) => key(h.q, h.r)))
       const a0 = fromWorld(mid.x, mid.z)
       const reach = Math.ceil(Math.max(half.x, half.z) / 1.5) + 2
       for (let dq = -reach; dq <= reach; dq++)
         for (let dr = -reach; dr <= reach; dr++) {
           const q = a0.q + dq
           const r = a0.r + dr
-          if (taken.has(key(q, r))) continue
+          if (board.has(key(q, r))) continue
           const w = toWorld({ q, r })
           if (((w.x - mid.x) / (half.x + 1.2)) ** 2 + ((w.z - mid.z) / (half.z + 1.2)) ** 2 > 1) continue
-          cells.push({ ...w, y: SEA_WATER_MM * MM })
+          seaCells.push({ ...w, y: SEA_Y })
         }
     }
-    const water = new THREE.Mesh(rounded(hexSheet(cells, 1.0)), this.water)
-    water.userData.water = true
-    water.receiveShadow = true
-    this.terrain.add(water)
+    // How far each point of the sea is from land (board and coast tiles), in tile radii: the swell rises
+    // away from the shore and the water is shoal close in. Bays and the coast tiles' own water stay calm.
+    const landAt = [...c.hexes, ...c.sea.filter((t) => t.tile !== OCEAN_TILE)].map((t) => toWorld(t))
+    const smooth = (a: number, b: number, v: number) => {
+      const u = Math.min(1, Math.max(0, (v - a) / (b - a)))
+      return u * u * (3 - 2 * u)
+    }
+    const seaAt = (x: number, z: number): [number, number] => {
+      let d = Infinity
+      for (const l of landAt) d = Math.min(d, Math.hypot(l.x - x, l.z - z))
+      return [smooth(1.0, 2.8, d), 1 - smooth(0.7, 2.6, d)]
+    }
+    const ocean = new THREE.Mesh(rounded(hexSheet(seaCells, 1.0, 4, seaAt)), this.water)
+    ocean.userData.water = true
+    ocean.receiveShadow = true
+    this.terrain.add(ocean)
+    const inland = new THREE.Mesh(hexSheet(inlandCells, 1.0), this.water)
+    inland.userData.water = true
+    inland.userData.inland = true
+    inland.receiveShadow = true
+    this.terrain.add(inland)
+    // while the map is laid, the sea also lies where the board will stand: each tile comes down into it
+    const cover = new THREE.Mesh(hexSheet(c.hexes.map((h) => ({ ...toWorld(h), y: SEA_Y })), 1.0), this.water)
+    cover.userData.water = true
+    cover.userData.cover = true
+    cover.visible = false
+    this.terrain.add(cover)
     // the deep under the ocean: an unlit dark sheet, so the table does not show through the water
-    const deep = new THREE.Mesh(rounded(hexSheet(cells.map((k) => ({ ...k, y: -0.04 })), 1.0)), this.underglow)
+    const deepCells = [...seaCells, ...c.hexes.map((h) => toWorld(h))].map((k) => ({ x: k.x, z: k.z, y: -0.12 }))
+    const deep = new THREE.Mesh(rounded(hexSheet(deepCells, 1.0)), this.underglow)
     deep.userData.water = true
     this.terrain.add(deep)
     // motes of light rising from the table through the illusion
@@ -683,7 +712,7 @@ void main() {
     this.updateLod(true)
     this.buildMarkers()
     this.onReady?.()
-    if (this.layWanted) this.beginLaying(c.hexes.length + c.sea.length)
+    if (this.layWanted) this.beginLaying(c.hexes.length + c.sea.filter((t) => t.tile !== OCEAN_TILE).length)
     else void this.loadHi(sig)
   }
 
@@ -1270,6 +1299,10 @@ void main() {
       const lay = this.lay
       const n = Math.floor((performance.now() - lay.start) / lay.step)
       for (const g of this.groups.values()) this.fillMesh(g, g.lo, g.loSlots)
+      // the sea draws back from under each board tile as it lands (18 vertices a hexagon, in board order)
+      const landed = Math.max(0, Math.floor((performance.now() - lay.start - 320) / lay.step))
+      for (const o of this.terrain.children)
+        if (o.userData.cover) (o as THREE.Mesh).geometry.setDrawRange(Math.min(landed, 1e6) * 18, Infinity)
       if (n > lay.last && n < lay.total && n % Math.max(1, Math.round(90 / lay.step)) === 0) this.onTileLaid?.()
       lay.last = Math.max(lay.last, n)
       if (n > lay.total + 320 / lay.step + 4) this.finishLaying()

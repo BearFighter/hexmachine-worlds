@@ -89,7 +89,7 @@ export function createTerrainMaterial(family: number, waterMm: number): THREE.Me
     uSeason: season,
   }
   mat.userData.uniforms = uniforms
-  mat.customProgramCacheKey = () => 'hexton-terrain-v26'
+  mat.customProgramCacheKey = () => 'hexton-terrain-v27'
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms, { uClimate: climate, uPolitical: political })
     shader.vertexShader = shader.vertexShader
@@ -338,6 +338,12 @@ float hx_edgeDist(vec2 p) {
   c = mix(c, sand * (0.9 + 0.2 * n2), shore);
   // beds below the water: dark, the water surface does the colouring
   c = mix(c, vec3(0.160, 0.170, 0.130), (1.0 - smoothstep(uWaterMm - 0.4, uWaterMm, hmm)) * wet);
+  // surf: on sea shores (the sea stands higher than rivers) a line of wash runs up the beach and back
+  if (uWaterMm > 0.9) {
+    float run = 0.10 + 0.22 * (0.5 + 0.5 * sin(uTime * 0.9 + n3 * 9.0 + n1 * 4.0));
+    float wash = smoothstep(uWaterMm - 0.05, uWaterMm + 0.02, hmm) * (1.0 - smoothstep(uWaterMm + run * 0.6, uWaterMm + run, hmm));
+    c = mix(c, vec3(0.800, 0.840, 0.840), wash * (0.35 + 0.4 * n2) * (1.0 - lump));
+  }
 
   // buildings: lime-washed walls, roofs per building (slate north, terracotta south, thatch), stone forts
   // one roofing material per town (per tile), as real towns share theirs: slate in the cold north,

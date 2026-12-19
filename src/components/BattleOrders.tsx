@@ -3,6 +3,7 @@ import type { Dispatch } from 'react'
 import type { Action } from '../campaign/engine'
 import { LOSS_PENALTY, MIN_POINTS, WIN_BONUS } from '../campaign/engine'
 import type { Campaign } from '../campaign/types'
+import { AGENDAS, SCENARIO } from '../campaign/oblivion'
 import { battlefieldText, encounterForPoints, WEATHER_BATTLE_EFFECTS, WEATHER_NAMES, WEATHER_ROLLS } from '../campaign/data'
 import { placeName } from '../campaign/gazette'
 import { calendarOf } from '../campaign/weather'
@@ -36,6 +37,16 @@ export default function BattleOrders({ campaign, dispatch, rolls, onRoll, onMini
   const defenderArmy = campaign.armies.find((a) => a.playerId === pb.defenderId)!
   const hex = campaign.hexes.find((h) => h.id === pb.hexId)!
   const level = encounterForPoints(Math.min(attackerArmy.points, defenderArmy.points))
+  // an Oblivion campaign: this battle is one of the tree's scenarios
+  const o = campaign.oblivion
+  const tree = pb.mission ? SCENARIO[pb.mission.scenario] : null
+  const nameOf = (id?: string) => campaign.players.find((p) => p.id === id)?.name ?? ''
+  const sideText = (id: string, points: number, faction: string) =>
+    tree && o ? `${faction} · ${AGENDAS[o.players[id].agenda].label}` : `${faction} · ${points} points`
+  const journeys =
+    tree?.tier === 5 && o
+      ? campaign.players.filter((p) => o.players[p.id].journey?.won).map((p) => `${p.name}: ${SCENARIO[o.players[p.id].journey!.scenario].name}`)
+      : []
   const weather = pb.weather ?? { kind: 'clear' as const, intensity: 0 }
   const table = WEATHER_ROLLS[weather.kind]
   const last = rolls[rolls.length - 1]
@@ -58,35 +69,78 @@ export default function BattleOrders({ campaign, dispatch, rolls, onRoll, onMini
             <Shield heraldry={attacker.heraldry} size={44} />
             <div>
               <strong>{attacker.name}</strong> <em>attacks</em>
-              <span>
-                {attacker.faction} · {attackerArmy.points} points
-              </span>
+              <span>{sideText(attacker.id, attackerArmy.points, attacker.faction)}</span>
             </div>
           </div>
           <div className="orders-vs">⚔</div>
           <div className="orders-side right">
             <div>
               <strong>{defender.name}</strong> <em>defends</em>
-              <span>
-                {defender.faction} · {defenderArmy.points} points
-              </span>
+              <span>{sideText(defender.id, defenderArmy.points, defender.faction)}</span>
             </div>
             <Shield heraldry={defender.heraldry} size={44} />
           </div>
         </div>
 
         <dl className="orders-facts">
-          <dt>Encounter</dt>
-          <dd>
-            <b>
-              {level.name} · {level.points} points
-            </b>{' '}
-            {level.note} Both players build to this level: up to 4 points under, never over.
-            {level.points === 100 &&
-              ' At 100 points you may agree to play Total War instead: each player adds 1–3 free huge-based Cohort models and battle engines.'}
-          </dd>
-          <dt>Field</dt>
-          <dd>{battlefieldText(hex, pb.scenario)}</dd>
+          {tree ? (
+            <>
+              <dt>Scenario</dt>
+              <dd>
+                <b>
+                  {tree.name} · Oblivion {tree.page}
+                </b>{' '}
+                {tree.tier === 1 ? 'Tier 1, the prologue.' : tree.tier === 5 ? 'Tier 5, the finale.' : `${AGENDAS[tree.agenda!].label} tier ${tree.tier}.`} Setup,
+                special rules and victory conditions are on that page.
+              </dd>
+              <dt>Armies</dt>
+              <dd>
+                <b>{tree.tier === 5 ? '100 points an Agenda' : `${tree.points} points each`}</b> {tree.army}
+              </dd>
+              <dt>Roles</dt>
+              <dd>
+                {pb.mission?.protagonistId ? (
+                  <>
+                    <b>{nameOf(pb.mission.protagonistId)}</b> is the Protagonist and <b>{nameOf(pb.mission.antagonistId)}</b> the
+                    Antagonist. Antagonist Bonus [{tree.bonus}]: {tree.bonus === 1 ? 'one Omen draw' : `${tree.bonus} Omen draws`} if
+                    the Antagonist wins (p90).
+                  </>
+                ) : tree.tier === 5 ? (
+                  <>
+                    Every player fights, Guardians against Corruptors; the Agenda that wins it wins the campaign (p89).{' '}
+                    {journeys.length > 0 ? (
+                      <>
+                        The Journey (p110), for winning their last scenario as Protagonist: <b>{journeys.join('; ')}</b>.
+                      </>
+                    ) : (
+                      'No player won their last scenario as Protagonist, so nobody has a Journey benefit (p110).'
+                    )}
+                  </>
+                ) : (
+                  'Tier 1 has no Protagonist or Antagonist, and no Antagonist Bonus (p88).'
+                )}
+              </dd>
+              <dt>Terrain</dt>
+              <dd>
+                Creeping Madness (p93), in every scenario of the campaign: a model that begins its activation within a dense fog
+                terrain feature must use its Normal Movement to run.
+              </dd>
+            </>
+          ) : (
+            <>
+              <dt>Encounter</dt>
+              <dd>
+                <b>
+                  {level.name} · {level.points} points
+                </b>{' '}
+                {level.note} Both players build to this level: up to 4 points under, never over.
+                {level.points === 100 &&
+                  ' At 100 points you may agree to play Total War instead: each player adds 1–3 free huge-based Cohort models and battle engines.'}
+              </dd>
+              <dt>Field</dt>
+              <dd>{o ? `A meeting on the march, not a scenario of the tree. ${battlefieldText(hex, undefined, true)}` : battlefieldText(hex, pb.scenario)}</dd>
+            </>
+          )}
           <dt>Weather</dt>
           <dd>
             <b>
@@ -140,12 +194,21 @@ export default function BattleOrders({ campaign, dispatch, rolls, onRoll, onMini
 
         <div className="orders-result">
           <button type="button" className="btn btn-fire" onClick={() => resolve('attacker')}>
-            {attacker.name} carried the field
+            {tree?.tier === 5 && o ? `The ${AGENDAS[o.players[attacker.id].agenda].plural} won` : `${attacker.name} carried the field`}
           </button>
           <button type="button" className="btn btn-fire" onClick={() => resolve('defender')}>
-            {defender.name} held the field
+            {tree?.tier === 5 && o ? `The ${AGENDAS[o.players[defender.id].agenda].plural} won` : `${defender.name} held the field`}
           </button>
         </div>
+        {tree && (
+          <p className="orders-small">
+            {pb.mission?.protagonistId
+              ? `The result sets ${nameOf(pb.mission.protagonistId)}'s scenario in the next tier (p88).`
+              : tree.tier === 5
+                ? 'This battle ends the campaign.'
+                : 'The three prologue scenarios are played in order against the same opponent (p88).'}
+          </p>
+        )}
         <p className="orders-small">
           The victor holds the hex and gains {WIN_BONUS} army points. The loser falls back and loses {LOSS_PENALTY}, never
           below {MIN_POINTS}.

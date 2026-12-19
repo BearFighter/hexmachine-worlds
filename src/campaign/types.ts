@@ -1,8 +1,10 @@
 // Campaign data model.
 // Map and realms follow Mighty Empires (1990): the map is laid from tile packs (pp. 7-12), each player
 // founds a capital on a capital tile and rolls the Tile Type chart for the realm around it (p13).
-// MK4 rules decide battles. Oblivion (Agendas, scenario tree, Omen cards) is not wired in yet.
+// MK4 rules decide battles. With 2 to 4 players the campaign is Oblivion's scenario tree, played on the
+// map (campaign/oblivion.ts).
 import type { Pack, Special } from '../world/catalog'
+import type { Agenda, Mission, OblivionState } from './oblivion'
 
 /** Tile Type chart results (p13), plus the capital city. */
 export type Settlement = 'none' | 'barren' | 'village' | 'fortress' | 'city' | 'capital'
@@ -90,6 +92,7 @@ export interface BattleRecord {
   level: string
   points: number
   scenario?: string
+  mission?: Mission
   /** Free text from the players: who led each side, and a line of notes. No effect on anything. */
   attackerCaster?: string
   defenderCaster?: string
@@ -134,8 +137,10 @@ export interface PendingBattle {
   name?: string
   /** The weather on the hex when the battle was joined (campaign/weather.ts). */
   weather?: WeatherReport
-  /** On a legendary site with more than two players: the Oblivion scenario rolled for it. */
+  /** On a legendary site with more than four players: the Oblivion scenario rolled for it. */
   scenario?: string
+  /** An Oblivion campaign (2-4 players): the scenario of the tree this battle is. */
+  mission?: Mission
 }
 
 /** 'capitals': players choose capital tiles in dice order (p13). 'play': the campaign runs. */
@@ -173,6 +178,8 @@ export interface Campaign {
    */
   winter: null | 'autumn' | 'winter'
   status: 'active' | 'finished'
+  /** 2-4 players: the Oblivion campaign played on this map (campaign/oblivion.ts). */
+  oblivion?: OblivionState
 }
 
 export type WeatherKind = 'clear' | 'rain' | 'storm' | 'snow' | 'blizzard'
@@ -185,7 +192,7 @@ export interface WeatherReport {
 
 export interface SetupConfig {
   /** 2-20 players. */
-  players: { name: string; faction: string; heraldry: Heraldry }[]
+  players: { name: string; faction: string; heraldry: Heraldry; agenda?: Agenda }[]
   rounds: number
   unusedCapitals: 'unexplored' | 'independent'
   seed?: number

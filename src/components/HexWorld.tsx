@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Campaign } from '../campaign/types'
 import { PACKS, SETTLEMENTS, WEATHER_NAMES } from '../campaign/data'
 import { legendaryOf } from '../campaign/map'
+import { siteOf } from '../campaign/oblivion'
 import { weatherMap } from '../campaign/weather'
 import { WorldRenderer } from '../world/renderer'
 import type { WorldOptions } from '../world/renderer'
@@ -136,9 +137,15 @@ function HoverPlate({ campaign, hexId, x, y }: { campaign: Campaign; hexId: stri
   const armyOwner = army ? campaign.players.find((p) => p.id === army.playerId) : null
   const w = weatherMap(campaign).get(hex.id)
   const battles = campaign.log.filter((e) => e.hexId === hex.id && e.battle?.winnerId)
+  const scenario = siteOf(campaign, hex.id)
   return (
     <div className="hover-plate" style={{ left: x + 16, top: y + 14 }}>
       <b>{title}</b>
+      {scenario && (
+        <span>
+          Oblivion: {scenario.name} ({scenario.page})
+        </span>
+      )}
       <span>{owner ? `Held by ${owner.name}` : 'Unclaimed'}</span>
       {armyOwner && <span>{armyOwner.name}'s army is here</span>}
       {w && w.kind !== 'clear' && <span>{WEATHER_NAMES[w.kind]}</span>}

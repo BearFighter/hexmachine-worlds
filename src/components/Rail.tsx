@@ -72,6 +72,17 @@ export function SeasonDial({ calendar }: { calendar: Calendar }) {
 /** One lamp per round, a frost mark where each Winter falls (after every sixth month, p16 and p35). */
 export function RoundTrack({ campaign }: { campaign: Campaign }) {
   const lamps: ReactNode[] = []
+  // an Oblivion campaign runs by its tree's five tiers, not by a count of rounds
+  if (campaign.oblivion) {
+    const tier = campaign.oblivion.tier
+    return (
+      <div className="track well tiers" title={`Oblivion tier ${tier} of 5 · round ${campaign.round}`} aria-label={`Oblivion tier ${tier} of 5`}>
+        {[1, 2, 3, 4, 5].map((t) => (
+          <span key={t} className={`bulb${t === tier ? ' now' : t < tier ? ' on' : ''}`} />
+        ))}
+      </div>
+    )
+  }
   for (let r = 1; r <= campaign.rounds; r++) {
     const now = !campaign.winter && r === campaign.round
     const past = r < campaign.round

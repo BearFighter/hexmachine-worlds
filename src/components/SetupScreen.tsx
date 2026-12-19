@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { defaultHeraldry, FACTION_HERALDRY, FACTIONS } from '../campaign/data'
-import { setsForPlayers } from '../campaign/map'
+import { AGENDAS, agendaSplitError, defaultAgenda, OBLIVION_MAX_PLAYERS, oblivionLand, type Agenda } from '../campaign/oblivion'
 import type { Heraldry, SetupConfig } from '../campaign/types'
 import { HeraldryEditor, Shield } from './Heraldry'
 
@@ -21,6 +21,8 @@ interface PlayerRow {
   name: string
   faction: string
   heraldry: Heraldry
+  /** Oblivion Agenda, used with 2 to 4 players. */
+  agenda: Agenda
   /** The player chose this heraldry by hand: changing faction leaves it alone. */
   custom?: boolean
 }
@@ -34,7 +36,7 @@ function heraldryFor(faction: string, i: number, others: PlayerRow[]): Heraldry 
 
 const defaultRow = (i: number, others: PlayerRow[] = []): PlayerRow => {
   const faction = FACTIONS[i % FACTIONS.length]
-  return { name: '', faction, heraldry: heraldryFor(faction, i, others) }
+  return { name: '', faction, heraldry: heraldryFor(faction, i, others), agenda: defaultAgenda(i) }
 }
 
 export default function SetupScreen({ onStart }: Props) {
@@ -57,10 +59,25 @@ export default function SetupScreen({ onStart }: Props) {
     setPlayers((rows) => rows.map((r, k) => (k === i ? { ...r, ...patch } : r)))
   }
 
+  /** With two players one must take each Agenda (Oblivion p88), so choosing one settles the other. */
+  function setAgenda(i: number, agenda: Agenda) {
+    setPlayers((rows) =>
+      rows.map((r, k) => (k === i ? { ...r, agenda } : rows.length === 2 ? { ...r, agenda: agenda === 'guardian' ? 'corruptor' : 'guardian' } : r)),
+    )
+  }
+  const oblivion = players.length <= OBLIVION_MAX_PLAYERS
+  const splitError = oblivion ? agendaSplitError(players.map((p) => p.agenda)) : null
+
   function start() {
+    if (splitError) return
     const parsedSeed = seed.trim() ? Number(seed) : undefined
     onStart({
-      players: players.map((p, i) => ({ name: p.name || `Player ${i + 1}`, faction: p.faction, heraldry: p.heraldry })),
+      players: players.map((p, i) => ({
+        name: p.name || `Player ${i + 1}`,
+        faction: p.faction,
+        heraldry: p.heraldry,
+        agenda: oblivion ? p.agenda : undefined,
+      })),
       rounds,
       // every capital tile is assigned to a player now, so none is left over
       unusedCapitals: 'unexplored',
@@ -76,7 +93,8 @@ export default function SetupScreen({ onStart }: Props) {
           <h1>HexMachine: Worlds</h1>
           <p className="setup-subtitle">
             A Warmachine MK4 campaign for 2 to 20 players. Every campaign lays a new Mighty Empires
-            map from Hexton Hills tiles; the battles are fought on the tabletop.
+            map from Hexton Hills tiles; the battles are fought on the tabletop. With 2 to 4 players it is
+            an Oblivion campaign, Stygian Prophecies, played out across the map.
           </p>
           <div className="ornament">◆ ◆ ◆</div>
         </header>
@@ -97,7 +115,7 @@ export default function SetupScreen({ onStart }: Props) {
           </div>
           <div className="setup-player-list">
             {players.map((p, i) => (
-              <div className="setup-player-row" key={i}>
+              <div className={`setup-player-row${oblivion ? ' with-agenda' : ''}`} key={i}>
                 <button
                   type="button"
                   className="setup-player-banner"
@@ -129,27 +147,52 @@ export default function SetupScreen({ onStart }: Props) {
                     </option>
                   ))}
                 </select>
+                {oblivion && (
+                  <select aria-label={`Player ${i + 1} Agenda`} value={p.agenda} onChange={(e) => setAgenda(i, e.target.value as Agenda)}>
+                    <option value="guardian">{AGENDAS.guardian.label}</option>
+                    <option value="corruptor">{AGENDAS.corruptor.label}</option>
+                  </select>
+                )}
               </div>
             ))}
           </div>
-          <p className="muted setup-sets">
-            Map: {setsForPlayers(players.length)} Mighty Empires set{setsForPlayers(players.length) > 1 ? 's' : ''} (one
-            per two or three players, p13), {6 * setsForPlayers(players.length)} capital tiles.
-          </p>
+          {oblivion ? (
+            <p className="muted setup-sets">
+              Oblivion, 2 to 4 players: Guardians try to repel the infernal invasion, Corruptors aid it (p87). Any
+              player may field any Faction. Map: {oblivionLand(players.length)} tiles, a capital each and one for every
+              scenario of the tree.
+            </p>
+          ) : (
+            <p className="muted setup-sets">
+              Open war for five players or more. Map: {4 * players.length} tiles, a capital each.
+            </p>
+          )}
+          {splitError && <p className="setup-error">{splitError}</p>}
         </section>
 
         <section className="panel setup-options">
           <h2 className="panel-title">Campaign</h2>
-          <label className="field">
-            <span>Length</span>
-            <select value={rounds} onChange={(e) => setRounds(Number(e.target.value))}>
-              {ROUND_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          {oblivion ? (
+            <div className="field">
+              <span>Length</span>
+              <p className="muted setup-length">
+                The five tiers of the scenario tree, ending with Gateway to Oblivion: {players.length === 3
+                  ? 'about eight games each for the two who share an Agenda, sixteen for the one alone on theirs.'
+                  : 'ten games a player.'}
+              </p>
+            </div>
+          ) : (
+            <label className="field">
+              <span>Length</span>
+              <select value={rounds} onChange={(e) => setRounds(Number(e.target.value))}>
+                {ROUND_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label className="field">
             <span>Map seed (optional)</span>
             <input
@@ -173,13 +216,14 @@ export default function SetupScreen({ onStart }: Props) {
           />
         )}
 
-        <button className="btn btn-primary btn-start" onClick={start}>
+        <button className="btn btn-primary btn-start" onClick={start} disabled={!!splitError}>
           Begin the Campaign
         </button>
 
         <footer className="setup-footer muted">
-          Armies start at 30 points (Recon) and can grow to 100 (Grand Melee). Battles are played with the MK4
-          rules on the battlefield the hex provides.
+          {oblivion
+            ? 'Each scenario of the tree sets its own army size, from 20 points in the prologue to 100 an Agenda in the finale. Battles are played with the MK4 rules.'
+            : 'Armies start at 30 points (Recon) and can grow to 100 (Grand Melee). Battles are played with the MK4 rules on the battlefield the hex provides.'}
         </footer>
       </div>
     </div>

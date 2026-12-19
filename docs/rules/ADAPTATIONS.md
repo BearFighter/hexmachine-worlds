@@ -48,6 +48,13 @@ mapping of Hexton tiles onto the 1990 procedure, or a blank waiting for Damon's 
   costs 10 points (the interim loss for a lost battle); dragons that would fly off the map turn back; a
   rebellious fortress's army falls back to its capital. Razing (p32) and Recovery (p46, D6 each Winter,
   allegiance by p46 rules 3-5) are built as printed; rebuilding with crowns (p46) is not.
+- **2026-12-19: 2 to 4 players is an Oblivion campaign.** "Let's make it so 2-4 player is explicitly hardcore
+  focused on making oblivion campaigns as good as possible", with "1 tile per mission potential": every
+  scenario of the tree has its own tile. By card the same day: the tree sets each player's objective and
+  the armies still march to it across the map, and can be met on the way ("Both"); Mighty Empires'
+  revenue, war chests, events and seasons keep running, and the scenarios set the army sizes as printed
+  ("Keep it alongside"). How it is built is under "Oblivion on the map" below. This replaces the ruling
+  below for 2 to 4 players.
 - **2026-12-19: legendary site battles.** "Branching narrative path for 2 players, more and it's random":
   with two players the Oblivion scenario tree; with more, a random Oblivion scenario. Fewer legendary sites
   than sets is fine when there is no room with matching edges.
@@ -135,6 +142,69 @@ mapping of Hexton tiles onto the 1990 procedure, or a blank waiting for Damon's 
 - **Seasons on the map.** Spring green and blossom, summer-dried grass and ripe crops, autumn woods and
   stubble, winter snow and bare trees, following the calendar below.
 
+## Oblivion on the map (2 to 4 players)
+
+Built 2026-12-19 from Damon's rulings above and the book (docs/rules/oblivion-campaign.md). The code is
+src/campaign/oblivion.ts; the test is scripts/dev/oblivion-test.ts and whole campaigns are played by
+scripts/dev/oblivion-sim.ts.
+
+**From the book, as printed**
+- Agendas and their split: 2 players one of each, 3 at least one of each, 4 two of each; kept for the
+  campaign; any Faction (p87-88). Chosen on the setup screen.
+- Players of the same Agenda never face each other (p88): an ally's army bars the hex it stands on.
+- Tier 1: Doomed Patrol, Rising Tensions, Border War, in order, against the same opponent; with three
+  players the one alone on their Agenda plays the three twice, once against each opponent (p88).
+- Tiers 2 to 4: each player's Active Scenario, by Agenda in tier 2 and by Victory or Defeat as Protagonist
+  after that, played once a tier; the tier moves on when every player has played (p88, tree p91).
+- Antagonist Bonus [n]: Omen draws for winning as Antagonist (p90). The app counts the draws; the cards
+  are not in it (Damon: "Omen cards are not assumed").
+- Tier 5: Gateway to Oblivion with every player in it; the Agenda that wins it wins the campaign (p89).
+  The battle orders list who has a Journey benefit (p110).
+- Army sizes and the composition rules of each scenario (p94-111), and Creeping Madness (p93).
+
+**From Damon**
+- One tile for every scenario: the map is 16 tiles and a capital each (18, 19 or 20 tiles).
+- The scenario a player has to play next is their objective. Its tile stands under a shaft of light with
+  their name on it, and the bar along the top of the table shows the tier and everyone's objective.
+- Revenue, events, seasons, weather and the armies' points run as before. A scenario is fought at its
+  printed size, not at the armies' points.
+
+**Claude's readings, for Damon to confirm or change** (each is the nearest thing the rules already said,
+not a new rule; none has a number of Claude's in it)
+- *When a scenario is fought.* When the player who has to play it and an army of the other Agenda are in
+  battle on its tile, whoever marched in. This is the existing rule that a battle is joined when an army
+  enters an enemy army's hex, and P1's rule that a battle on a site is fought as its scenario.
+- *Met on the way.* A battle between Agendas anywhere else, or on a tile whose scenario neither has to
+  play, is an ordinary battle: Terrain Table, the armies' own points.
+- *After a scenario* the map changes as after any battle: the winner holds the tile, the loser falls back,
+  the interim +5/-10 points.
+- *Choosing an opponent for tier 1* ("each player chooses an opponent", p88): with four players, the
+  opponent is whoever you first fight Doomed Patrol against; the other two are then paired.
+- *Choosing an Antagonist* in tiers 2 to 4: the book does not say how (noted in oblivion-campaign.md 1.5.10).
+  Here it is whichever opponent meets the Protagonist on the tile.
+- *The finale* is joined when two armies of different Agendas meet at the Portal; the book has all
+  players fight it at once, and the orders say so.
+- *Length.* An Oblivion campaign has no count of rounds: it ends with the finale.
+- *Which scenario is on which tile.* For equal footing: the three prologue tiles and the Portal as near
+  the same march from every capital as the land allows; each Guardian scenario and the Corruptor scenario
+  at the same place on the tree (A War for Peace and Fueling the Fire, and so on) the same march from
+  their own side's capitals and from the other side's. The most equal of six maps is kept. The Portal
+  tile (AL01) is the finale, as P1 already had it; Burial at Sea, a raid on a fishing village, goes on a
+  coastal tile where that costs no fairness. No other scenario is matched to its tile's terrain.
+- *No other legendary sites* are placed on an Oblivion map; the Portal is the only one.
+
+**What the simulation shows** (10 campaigns each; everyone a scenario needs marches straight to its tile)
+
+| Players | Tiles | Scenarios played | Rounds to finish | Battles on the way |
+|---|---|---|---|---|
+| 2 | 18 | 10 | 26 | 0 |
+| 3 | 19 | 16 | 45 | 0.4 |
+| 4 | 20 | 19 | 51 | 4.4 |
+
+Every campaign finished. A scenario takes about two and a half rounds of marching, so a campaign runs
+four to eight years on the calendar, with a Winter every six rounds. The 3- and 4-player figures are for
+one scenario at a time; a table that plays its pairings side by side needs fewer rounds.
+
 ## The calendar (from the rulebook, Damon asked 2026-12-19)
 
 Damon asked whether Mighty Empires plays one season per turn. It does not: p16 makes each campaign turn one
@@ -178,8 +248,9 @@ of the four packs and 6 capital tiles) per three players, rounded up:
    scenarios attach to Mighty Empires battles?
 2. **Iron Kingdoms lore on the map.** Decided: no fixed map (below). Still open: should realms,
    settlements or regions carry Iron Kingdoms names, and does a faction's homeland terrain matter?
-3. **Oblivion player count.** Oblivion is written for 2-4 players (Guardians against Corruptors, two per side
-   at four). How does it run with 5-20 players?
+3. **Oblivion player count.** Decided for 2-4 players: an Oblivion campaign on the map ("Oblivion on the
+   map" above). Still open: how, or whether, Oblivion runs with 5-20 players, where a legendary site still
+   gives a random Oblivion scenario.
 4. **Hexton extras.** Claude's proposals are in PROPOSALS.md.
 
 ## The war table (presentation; decided by Damon, 2026-12-19)

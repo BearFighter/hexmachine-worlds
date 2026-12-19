@@ -12,6 +12,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import type { Campaign, Heraldry, Hex } from '../campaign/types'
 import { calendarOf, frontsAt, seasonalAnomaly, seasonWeights, weatherMap } from '../campaign/weather'
 import { asset } from '../campaign/assets'
+import { objectiveOf, SCENARIO } from '../campaign/oblivion'
 import { TILES } from './catalog'
 import { DIRECTIONS, fromWorld, key, toWorld } from './hexgrid'
 import { createTableMaterial } from './tableMaterial'
@@ -1067,8 +1068,10 @@ void main() {
       }
     }
     // Legendary sites (PROPOSALS.md P1): a shaft of galvanic light over the tile, seen from across the table.
+    // ...and over the tile of every scenario an Oblivion player has to play next
+    const objectives = new Set(c.players.map((p) => objectiveOf(c, p.id)?.hexId))
     for (const h of c.hexes) {
-      if (!TILES[h.tile]?.legendary) continue
+      if (!TILES[h.tile]?.legendary && !objectives.has(h.id)) continue
       const w = toWorld(h)
       const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.2, 2.4, 20, 1, true).translate(0, 1.2, 0), this.shaft)
       shaft.position.set(w.x, this.highestNear(w.x, w.z, 0.3).y - 0.1, w.z)
@@ -1174,7 +1177,7 @@ void main() {
     }
     for (const h of c.hexes) {
       const tile = TILES[h.tile]
-      if (!tile?.legendary) continue
+      if (!tile?.legendary || c.oblivion) continue
       const el = document.createElement('div')
       el.className = 'site-label'
       el.textContent = tile.name
@@ -1183,6 +1186,35 @@ void main() {
       label.position.set(w.x, 0.9, w.z)
       label.userData.band = 'near'
       this.labels.add(label)
+    }
+    // An Oblivion campaign: every scenario's tile carries its name. The ones to be played next are shown
+    // from any distance, with who has to play them; the rest only close in.
+    if (c.oblivion) {
+      const due = new Map<string, string[]>()
+      for (const p of c.players) {
+        const o = objectiveOf(c, p.id)
+        if (o) due.set(o.hexId, [...(due.get(o.hexId) ?? []), p.name])
+      }
+      for (const [id, hexId] of Object.entries(c.oblivion.sites)) {
+        const h = c.hexes.find((x) => x.id === hexId)
+        if (!h) continue
+        const el = document.createElement('div')
+        el.className = `site-label${due.has(hexId) ? ' objective' : ''}`
+        const name = document.createElement('b')
+        name.textContent = SCENARIO[id].name
+        el.append(name)
+        if (due.has(hexId)) {
+          const who = document.createElement('span')
+          who.textContent = due.get(hexId)!.join(' · ')
+          el.append(who)
+        }
+        const label = new CSS2DObject(el)
+        const w = toWorld(h)
+        label.position.set(w.x, due.has(hexId) ? 1.5 : 0.9, w.z)
+        // the Portal, where the campaign ends, is named from afar too
+        label.userData.band = due.has(hexId) ? 'all' : id === 'gateway' ? 'far' : 'near'
+        this.labels.add(label)
+      }
     }
   }
 
@@ -1282,7 +1314,7 @@ void main() {
     this.updateLod()
     this.composer.render(dt)
     const farView = this.camera.position.distanceTo(this.controls.target) / this.fitDistance
-    for (const l of this.labels.children) l.visible = this.options.labels && (l.userData.band === 'far' ? farView > 0.3 : farView < 0.62)
+    for (const l of this.labels.children) l.visible = l.userData.band === 'all' || (this.options.labels && (l.userData.band === 'far' ? farView > 0.3 : farView < 0.62))
     this.labelRenderer.render(this.scene, this.camera)
     this.raf = requestAnimationFrame(this.loop)
   }

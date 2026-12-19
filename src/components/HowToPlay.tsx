@@ -23,10 +23,41 @@ export default function HowToPlay({ onClose }: Props) {
                 and coastlines run on from tile to tile.
               </li>
               <li>
-                <strong>Oblivion</strong> is the campaign frame. It sets the length, the 30-to-100
-                point arc, and later the Agendas and Omen cards.
+                <strong>Oblivion</strong> is the story. With 2 to 4 players the campaign is Stygian
+                Prophecies: Guardians against Corruptors, up its scenario tree to Gateway to Oblivion.
               </li>
             </ul>
+          </section>
+
+          <section className="battle-section">
+            <h3>An Oblivion campaign (2 to 4 players)</h3>
+            <ol className="how-list">
+              <li>
+                Each player takes an Agenda, Guardian or Corruptor, and keeps it for the campaign (Oblivion
+                p87). Players of the same Agenda are on one side and never fight each other.
+              </li>
+              <li>
+                Every one of the tree's sixteen scenarios has its own tile on the map. The bar along the
+                top shows the tier and the scenario each player has to play next; its tile stands under a
+                shaft of light with their name on it.
+              </li>
+              <li>
+                March your army to that tile. The scenario is fought when you and an army of the other
+                Agenda meet there, at the army size the scenario prints. If armies of different Agendas
+                meet anywhere else, it is an ordinary battle on the march.
+              </li>
+              <li>
+                Tier 1 is the prologue: Doomed Patrol, Rising Tensions and Border War, in order, against
+                the same opponent. In tiers 2 to 4 you play your own scenario once as Protagonist; winning
+                or losing it sets your scenario in the next tier. When everyone has played, the next tier
+                opens for all.
+              </li>
+              <li>
+                Tier 5 is Gateway to Oblivion at the Portal, with every player in it. The Agenda that
+                wins it wins the campaign.
+              </li>
+              <li>Revenue, events, the seasons and the weather run alongside, as below.</li>
+            </ol>
           </section>
 
           <section className="battle-section">
@@ -128,8 +159,9 @@ export default function HowToPlay({ onClose }: Props) {
           <section className="battle-section">
             <h3>Winning</h3>
             <p>
-              After the final round, the player holding the most hexes wins. Ties go to army points,
-              then battles won. Battles are fought on the tabletop; the app keeps the campaign.
+              An Oblivion campaign is won by the Agenda that wins Gateway to Oblivion. In open war (five
+              players or more), after the final round the player holding the most hexes wins; ties go to
+              army points, then battles won. Battles are fought on the tabletop; the app keeps the campaign.
             </p>
           </section>
 

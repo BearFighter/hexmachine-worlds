@@ -2014,6 +2014,28 @@ button.tape:hover {
   opacity: 0.92;
 }
 
+.site-label.objective {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 3px 10px 4px;
+  font-size: 12px;
+  color: #fff3d6;
+  background: rgba(20, 14, 8, 0.86);
+  border-color: rgba(240, 190, 96, 0.85);
+  text-shadow: 0 0 6px rgba(240, 190, 96, 0.6);
+  box-shadow: 0 0 14px rgba(240, 170, 60, 0.35);
+}
+.site-label b {
+  font-weight: 600;
+}
+.site-label.objective span {
+  font: 400 10px var(--label);
+  letter-spacing: 0.1em;
+  color: #e6cfa0;
+  text-shadow: none;
+}
+
 .site-label {
   padding: 1px 8px 2px;
   font: 600 11px var(--label);
@@ -2324,5 +2346,122 @@ button.tape:hover {
   }
   .print-fx {
     font: 400 9pt 'Special Elite', monospace;
+  }
+}
+
+/* ------------------------------------------------------------------ Oblivion: the scenario tree along the top */
+.tree-bar {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  max-width: calc(100% - 40px);
+  pointer-events: none;
+}
+.tree-bar > * {
+  pointer-events: auto;
+}
+.tree-tier {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 4px 22px;
+  font-size: 14px;
+  line-height: 1.1;
+  white-space: nowrap;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.6);
+}
+.tree-tier small {
+  font-size: 9px;
+  letter-spacing: 0.24em;
+  opacity: 0.75;
+}
+.tree-chip {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  padding: 5px 12px 5px 8px;
+  color: var(--text, #e9dcc0);
+  text-align: left;
+  cursor: pointer;
+  background: linear-gradient(180deg, rgba(16, 12, 9, 0.9), rgba(30, 23, 17, 0.9));
+  border: 1px solid #000;
+  border-radius: 5px;
+  box-shadow: 0 0 0 1px #8e6a2b, 0 3px 10px rgba(0, 0, 0, 0.6);
+}
+.tree-chip:hover:not(:disabled) {
+  filter: brightness(1.2);
+}
+.tree-chip.guardian {
+  border-top: 2px solid #9fc4e8;
+}
+.tree-chip.corruptor {
+  border-top: 2px solid #c8553d;
+}
+.tree-chip.done {
+  cursor: default;
+  opacity: 0.6;
+}
+.tree-chip span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  white-space: nowrap;
+}
+.tree-chip b {
+  font: 600 13px var(--label);
+  letter-spacing: 0.06em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tree-chip i {
+  font: 400 9.5px var(--label);
+  font-style: normal;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-dim, #a8987a);
+}
+.tree-next {
+  padding-left: 9px;
+  border-left: 1px solid rgba(142, 106, 43, 0.6);
+}
+.tree-next b {
+  color: #ffe2a6;
+}
+.table.display .tree-chip {
+  cursor: default;
+}
+.readout p.readout-site {
+  color: #ffe2a6;
+}
+.setup-player-row.with-agenda {
+  grid-template-columns: 44px 1fr 1fr 130px;
+}
+.setup-error {
+  margin: 6px 0 0;
+  color: #8a1c10;
+  font-weight: 600;
+}
+.setup-length {
+  margin: 0;
+}
+.victory-winner span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 12px;
+}
+@media (max-width: 900px) {
+  .tree-who {
+    display: none !important;
+  }
+  .setup-player-row.with-agenda {
+    grid-template-columns: 40px 1fr;
   }
 }

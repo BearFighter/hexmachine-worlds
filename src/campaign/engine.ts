@@ -1,5 +1,21 @@
 import type { Army, BattleRecord, Campaign, Heraldry, Hex, LogEntry, LogKind, Player, SetupConfig } from './types'
-import { generateMap, hexDistance, landNeighbors, legendaryOf, pickSettlementTile, setsForPlayers } from './map'
+import { generateMap, hexDistance, landNeighbors, legendaryOf, pickSettlementTile, placePortal, portalSites, setsForPlayers } from './map'
+import {
+  AGENDAS,
+  agendaSplitError,
+  defaultAgenda,
+  marchDistances,
+  missionAt,
+  OBLIVION_MAX_PLAYERS,
+  oblivionLand,
+  placeSites,
+  recordMission,
+  sameSide,
+  SCENARIO,
+  startOblivion,
+  type Agenda,
+} from './oblivion'
+import { mulberry32 } from './rng'
 import { encounterForPoints, OBLIVION_SCENARIOS, PACKS, SETTLEMENTS, TILE_TYPE_CHART } from './data'
 import {
   autumnStory,
@@ -122,12 +138,31 @@ export function createCampaign(config: SetupConfig, perPlayer?: number): Campaig
   const count = config.players.length
   const sets = setsForPlayers(count)
   let seed = config.seed ?? Math.floor(Math.random() * 0x7fffffff)
-  let { hexes, sea } = generateMap(seed, sets, count, perPlayer)
-  // Every player needs a capital tile (p12 rule 14); with too few, lay the map again.
-  for (let tries = 0; hexes.filter((h) => h.capitalSite).length < count && tries < 20; tries++) {
+  // 2 to 4 players: an Oblivion campaign (Damon, 2026-12-19), on a map of one tile for every scenario of
+  // its tree and a capital each. More players: the open war over territory.
+  const oblivion = count <= OBLIVION_MAX_PLAYERS
+  let agendas: Agenda[] = config.players.map((p, i) => p.agenda ?? defaultAgenda(i))
+  if (agendaSplitError(agendas)) agendas = config.players.map((_, i) => defaultAgenda(i))
+  const size = oblivion ? oblivionLand(count) / count : perPlayer
+  let { hexes, sea } = generateMap(seed, sets, count, size, !oblivion)
+  let layout = oblivion ? layOutOblivion(hexes, sea, agendas, seed) : null
+  // Every player needs a capital tile (p12 rule 14), and an Oblivion campaign needs somewhere for the
+  // Portal to stand; without them, lay the map again. For Oblivion the most equal of OBLIVION_MAPS maps
+  // is kept (equal marches for both sides, see placeSites).
+  for (
+    let tries = 0, good = layout ? 1 : 0;
+    (hexes.filter((h) => h.capitalSite).length < count || (oblivion && (!layout || (good < OBLIVION_MAPS && layout.cost > 0)))) && tries < 40;
+    tries++
+  ) {
     seed = (seed + 1) % 0x7fffffff
-    ;({ hexes, sea } = generateMap(seed, sets, count, perPlayer))
+    const again = generateMap(seed, sets, count, size, !oblivion)
+    const next = oblivion ? layOutOblivion(again.hexes, again.sea, agendas, seed) : null
+    if (next) good++
+    if (oblivion && layout && (!next || next.cost >= layout.cost)) continue
+    ;({ hexes, sea } = again)
+    layout = next
   }
+  if (layout) placePortal(hexes.find((h) => h.id === layout!.sites.gateway)!)
   const players: Player[] = config.players.map((p, i) => ({
     id: `p${i + 1}`,
     name: p.name.trim() || `Player ${i + 1}`,
@@ -175,10 +210,74 @@ export function createCampaign(config: SetupConfig, perPlayer?: number): Campaig
   campaign.capitalOrder = players.map((_, i) => i)
   campaign.activePlayerIndex = 0
   addLog(campaign, 'system', 'Capitals are assigned evenly round the map.')
+  if (layout) {
+    campaign.oblivion = startOblivion(Object.fromEntries(players.map((p, i) => [p.id, agendas[i]])), layout.sites)
+    const side = (a: Agenda) => players.filter((_, i) => agendas[i] === a).map((p) => p.name).join(' and ')
+    addLog(
+      campaign,
+      'system',
+      `An Oblivion campaign, Stygian Prophecies (p92). Guardians: ${side('guardian')}. Corruptors: ${side('corruptor')}. Each of its sixteen scenarios has its own tile on the map.`,
+      {
+        story: {
+          headline: 'Stygian Prophecies',
+          story: 'Patrols have gone missing on the border and the dead are not where they were left. Something is coming, and not every banner means to stop it.',
+          effect: `Guardians: ${side('guardian')}. Corruptors: ${side('corruptor')}. Tier 1 opens: Doomed Patrol, then Rising Tensions, then Border War.`,
+          source: 'Oblivion p88: Agendas, and Tier 1',
+        },
+      },
+    )
+  }
   let founded = campaign
   for (let i = 0; i < count && founded.phase === 'capitals'; i++)
-    founded = chooseCapital(founded, sites[(first + i) % sites.length])
+    founded = chooseCapital(founded, layout ? layout.capitals[i] : sites[(first + i) % sites.length])
   return founded
+}
+
+/** How many maps an Oblivion campaign is chosen from: the one with the most equal marches is kept. */
+const OBLIVION_MAPS = 6
+
+/**
+ * Set an Oblivion campaign out on a laid map: who has which capital, where the Portal stands and which
+ * scenario is fought on which tile, for the most equal marches (campaign/oblivion.ts placeSites).
+ * Null when the Portal has nowhere to stand.
+ */
+function layOutOblivion(
+  hexes: Hex[],
+  sea: Campaign['sea'],
+  agendas: Agenda[],
+  seed: number,
+): { capitals: string[]; sites: Record<string, string>; cost: number } | null {
+  const capitals = hexes.filter((h) => h.capitalSite)
+  if (capitals.length < agendas.length) return null
+  const rand = mulberry32((seed ^ 0x5eed0b1) >>> 0)
+  const from = capitals.map((c) => marchDistances(hexes, c.id))
+  if (from[0].size < hexes.length) return null // land in two pieces: no march between them
+  // the Portal: where it fits, not beside a capital, and as near the same march from every capital as can be
+  const spread = (h: Hex) => {
+    const d = from.map((m) => m.get(h.id)!)
+    return (Math.max(...d) - Math.min(...d)) * 100 + d.reduce((a, b) => a + b, 0)
+  }
+  const portal = portalSites(hexes, sea)
+    .filter((h) => from.every((m) => m.get(h.id)! >= 2))
+    .sort((a, b) => spread(a) - spread(b))[0]
+  if (!portal) return null
+  // every way of giving the capitals to the two sides
+  const guardians = agendas.filter((a) => a === 'guardian').length
+  let best: { pattern: Agenda[]; sites: Record<string, string>; cost: number } | null = null
+  for (let mask = 0; mask < 1 << capitals.length; mask++) {
+    const pattern: Agenda[] = capitals.map((_, i) => (mask & (1 << i) ? 'guardian' : 'corruptor'))
+    if (pattern.filter((a) => a === 'guardian').length !== guardians) continue
+    const placed = placeSites(hexes, capitals.map((c, i) => ({ hexId: c.id, agenda: pattern[i] })), portal.id, seed)
+    if (!best || placed.cost < best.cost) best = { pattern, ...placed }
+  }
+  if (!best) return null
+  // which player of a side gets which of its capitals is drawn at random
+  const pool: Record<Agenda, string[]> = { guardian: [], corruptor: [] }
+  capitals
+    .map((c, i) => ({ c, i, k: rand() }))
+    .sort((a, b) => a.k - b.k)
+    .forEach(({ c, i }) => pool[best!.pattern[i]].push(c.id))
+  return { capitals: agendas.map((a) => pool[a].pop()!), sites: best.sites, cost: best.cost }
 }
 
 /**
@@ -262,25 +361,36 @@ function moveArmy(c: Campaign, destId: string): Campaign {
   const activeArmy = findArmy(next, active.id)
   const destHex = findHex(next, destId)!
   const enemyArmy = next.armies.find((a) => a.playerId !== active.id && a.hexId === destId)
+  // Oblivion p88: two players with the same Agenda can never face each other
+  if (enemyArmy && sameSide(next, active.id, enemyArmy.playerId)) return c
 
   if (enemyArmy) {
+    const mission = missionAt(next, destId, active.id, enemyArmy.playerId)
+    const tree = mission ? SCENARIO[mission.scenario] : null
     next.pendingBattle = {
       hexId: destId,
       attackerId: active.id,
       defenderId: enemyArmy.playerId,
       turnIndex: next.turnIndex,
       round: next.round,
-      name: battleName(next, destHex),
+      // a scenario of the tree goes into the record under its own name
+      name: tree ? tree.name : battleName(next, destHex),
       weather: weatherOnHex(next, destId),
-      scenario:
-        legendaryOf(destHex) && next.players.length > 2
+      scenario: tree
+        ? `${tree.name} (${tree.page})`
+        : legendaryOf(destHex) && !next.oblivion && next.players.length > 2
           ? OBLIVION_SCENARIOS[Math.floor(Math.random() * OBLIVION_SCENARIOS.length)]
           : undefined,
+      mission: mission ?? undefined,
     }
     const sky = next.pendingBattle.weather!
     const defender = next.players.find((p) => p.id === enemyArmy.playerId)!
-    const level = encounterForPoints(Math.min(activeArmy.points, enemyArmy.points))
+    // a scenario of the tree sets its own army size (Oblivion p89); any other battle is called by the armies
+    const level = tree
+      ? { name: `Oblivion tier ${tree.tier}`, points: tree.points }
+      : encounterForPoints(Math.min(activeArmy.points, enemyArmy.points))
     const story = battleCalledStory(next, active, defender, destHex, sky.kind, level.name, level.points, next.nextLogId)
+    if (tree) story.headline = `${tree.name}: ${story.headline}`
     addLog(next, 'battle', story.effect, {
       hexId: destId,
       players: [active.id, defender.id],
@@ -293,6 +403,7 @@ function moveArmy(c: Campaign, destId: string): Campaign {
         level: level.name,
         points: level.points,
         scenario: next.pendingBattle.scenario,
+        mission: next.pendingBattle.mission,
       },
     })
     return next
@@ -368,7 +479,8 @@ function resolveBattle(c: Campaign, side: 'attacker' | 'defender', notes: Battle
   const loserLoss = loserBefore - loserArmy.points
   const weather = pb.weather?.kind ?? 'clear'
   const name = notes.name?.trim() || pb.name || battleName(next, hex)
-  const level = encounterForPoints(Math.min(winnerBefore, loserBefore))
+  const tree = pb.mission ? SCENARIO[pb.mission.scenario] : null
+  const level = tree ? { name: `Oblivion tier ${tree.tier}`, points: tree.points } : encounterForPoints(Math.min(winnerBefore, loserBefore))
   const story = battleWonStory(
     next,
     winner,
@@ -388,6 +500,7 @@ function resolveBattle(c: Campaign, side: 'attacker' | 'defender', notes: Battle
     level: level.name,
     points: level.points,
     scenario: pb.scenario,
+    mission: pb.mission,
     attackerCaster: notes.attackerCaster?.trim() || undefined,
     defenderCaster: notes.defenderCaster?.trim() || undefined,
     notes: notes.notes?.trim() || undefined,
@@ -399,6 +512,43 @@ function resolveBattle(c: Campaign, side: 'attacker' | 'defender', notes: Battle
     battle,
     from: heldBefore !== winnerId ? heldBefore : undefined,
   })
+  if (pb.mission && next.oblivion) {
+    const tierBefore = next.oblivion.tier
+    const lines = recordMission(next, pb.mission, winnerId, [pb.attackerId, pb.defenderId])
+    const o = next.oblivion
+    addLog(next, 'system', lines[0], { hexId: pb.hexId, players: [winnerId, loserId] })
+    if (lines[1]?.includes('Antagonist')) addLog(next, 'system', lines[1], { players: [pb.mission.antagonistId!] })
+    if (o.winner) {
+      next.status = 'finished'
+      const side = next.players.filter((p) => o.players[p.id].agenda === o.winner).map((p) => p.name).join(' and ')
+      addLog(next, 'system', `The ${AGENDAS[o.winner].plural} win the campaign.`, {
+        hexId: pb.hexId,
+        story: {
+          headline: `The ${AGENDAS[o.winner].plural} Have It`,
+          story:
+            o.winner === 'guardian'
+              ? 'The ritual is broken and the gate is shut. What came through is being hunted down.'
+              : 'The ritual is done and the gate stands open. Nobody on the field will say what they saw come through.',
+          effect: `${side} win${side.includes(' and ') ? '' : 's'} Gateway to Oblivion, and with it the campaign.`,
+          source: 'Oblivion p89: the Agenda that wins the last tier wins the campaign',
+        },
+      })
+      snapshot(next)
+    } else if (o.tier !== tierBefore) {
+      const opening = lines.slice(lines.findIndex((l) => l.startsWith('Tier ')))
+      addLog(next, 'system', opening.join(' '), {
+        story: {
+          headline: o.tier === 5 ? 'All Roads Lead to the Portal' : `Tier ${o.tier} Opens`,
+          story:
+            o.tier === 5
+              ? 'Every army that can still march is marching on the same place.'
+              : 'The last chapter is closed. What was won and lost in it decides where each army is sent next.',
+          effect: opening.join(' '),
+          source: o.tier === 5 ? 'Oblivion p89: The Final Battle' : 'Oblivion p88: The Middle Tiers',
+        },
+      })
+    }
+  }
   return next
 }
 
@@ -468,7 +618,8 @@ function endTurn(c: Campaign): Campaign {
   next.turnIndex += 1
   if (nextIndex === next.firstPlayerIndex) {
     next.round += 1
-    if (next.round > next.rounds) {
+    // an Oblivion campaign ends with its finale, not with a count of rounds (p88)
+    if (!next.oblivion && next.round > next.rounds) {
       next.status = 'finished'
       addLog(next, 'system', `The campaign is over after ${next.rounds} rounds.`, { story: campaignOverStory(next.rounds) })
       snapshot(next)

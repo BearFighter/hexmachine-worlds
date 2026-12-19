@@ -48,7 +48,13 @@ const LAND_HEXES_PER_SET = 59
  * `players` given: the contained map with evenly spaced capitals, one per player (Damon, 2026-12-19).
  * Without it: the plain Mighty Empires laying with 6 capital tiles a set.
  */
-export function generateMap(seed: number, sets = 1, players?: number, perPlayer = LAND_HEXES_PER_PLAYER): GeneratedMap {
+export function generateMap(
+  seed: number,
+  sets = 1,
+  players?: number,
+  perPlayer = LAND_HEXES_PER_PLAYER,
+  legendaries = true,
+): GeneratedMap {
   const laid = players
     ? layMap(seed, {
         ...DEFAULT_MAPGEN,
@@ -78,7 +84,7 @@ export function generateMap(seed: number, sets = 1, players?: number, perPlayer 
     }
   })
   const sea = laid.sea.map((s) => ({ q: s.q, r: s.r, tile: s.tile, rot: s.rot }))
-  placeLegendaries(hexes, sea, sets, seed)
+  if (legendaries) placeLegendaries(hexes, sea, sets, seed)
   return { hexes, sea }
 }
 
@@ -126,6 +132,34 @@ function placeLegendaries(hexes: Hex[], sea: SeaCell[], sets: number, seed: numb
   }
 }
 
+/** Can a legendary tile stand here? They have land on all six sides, so every neighbour must meet it with land. */
+function legendaryFits(h: Hex, cells: Map<string, { tile: string; rot: number }>): boolean {
+  const base = TILES[h.tile]
+  if (h.capitalSite || h.settlement === 'capital' || base.special || base.pack === 'coastal') return false
+  return [0, 1, 2, 3, 4, 5].every((d) => {
+    const n = neighbor(h, d)
+    const cell = cells.get(key(n.q, n.r))
+    return !cell || edgesFit('Plain', edgeAt(TILES[cell.tile], cell.rot, opposite(d)))
+  })
+}
+
+/** The Portal (AL01), the site of Oblivion's finale, Gateway to Oblivion (p110; PROPOSALS.md P1). */
+export const PORTAL_TILE = 'AL01'
+
+/** The hexes where the Portal tile can stand. */
+export function portalSites(hexes: Hex[], sea: SeaCell[]): Hex[] {
+  const cells = new Map<string, { tile: string; rot: number }>([
+    ...hexes.map((h) => [h.id, h] as const),
+    ...sea.map((s) => [key(s.q, s.r), s] as const),
+  ])
+  return hexes.filter((h) => legendaryFits(h, cells))
+}
+
+export function placePortal(hex: Hex): void {
+  hex.tile = PORTAL_TILE
+  hex.showTile = PORTAL_TILE
+}
+
 /** The legendary site on a hex, if any (PROPOSALS.md P1). */
 export function legendaryOf(hex: Hex): string | null {
   const t = TILES[hex.tile]
@@ -149,7 +183,8 @@ const SETTLEMENT_TILE_KIND: Partial<Record<Settlement, SettlementKind>> = {
 export function pickSettlementTile(hex: Hex, settlement: Settlement, salt: number): { tile: string; rot: number } {
   const kind = SETTLEMENT_TILE_KIND[settlement]
   const base = TILES[hex.tile]
-  if (!kind || !base) return { tile: hex.tile, rot: hex.rot }
+  // a legendary site keeps its own tile whatever stands on it
+  if (!kind || !base || base.legendary) return { tile: hex.tile, rot: hex.rot }
   const want = [0, 1, 2, 3, 4, 5].map((d) => edgeClass(edgeAt(base, hex.rot, d)))
   const options: Array<{ tile: string; rot: number }> = []
   for (const t of Object.values(TILES)) {

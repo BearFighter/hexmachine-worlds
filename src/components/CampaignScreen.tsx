@@ -6,6 +6,8 @@ import { calendarOf, weatherMap } from '../campaign/weather'
 import { battlefieldText, PACKS, SETTLEMENTS, WEATHER_NAMES } from '../campaign/data'
 import { placeKind } from '../campaign/gazette'
 import { hexDistance, legendaryOf } from '../campaign/map'
+import { AGENDAS, agendaOf, missionAt, objectiveOf, sameSide, SCENARIO, siteOf } from '../campaign/oblivion'
+import OblivionBar from './OblivionBar'
 import { hasSeenHelp, markHelpSeen } from '../campaign/storage'
 import { TILES } from '../world/catalog'
 import type { WorldRenderer } from '../world/renderer'
@@ -181,10 +183,12 @@ export default function CampaignScreen({ campaign, dispatch, display }: Props) {
   const reachable = useMemo(() => {
     const set = new Set<string>()
     if (canMove && armyHex) {
-      for (const hex of campaign.hexes) if (hexDistance(armyHex, hex) === 1) set.add(hex.id)
+      // Oblivion p88: players of the same Agenda never face each other, so an ally's army bars the way
+      const allies = new Set(campaign.armies.filter((a) => a.playerId !== activePlayer.id && sameSide(campaign, a.playerId, activePlayer.id)).map((a) => a.hexId))
+      for (const hex of campaign.hexes) if (hexDistance(armyHex, hex) === 1 && !allies.has(hex.id)) set.add(hex.id)
     }
     return set
-  }, [campaign, canMove, armyHex])
+  }, [campaign, canMove, armyHex, activePlayer.id])
   const capitalSites = useMemo(() => new Set(campaign.hexes.filter((h) => h.capitalSite).map((h) => h.id)), [campaign])
   const stories = useMemo(() => gazetteEntries(campaign), [campaign])
 
@@ -248,6 +252,12 @@ export default function CampaignScreen({ campaign, dispatch, display }: Props) {
     }
     caption = `${activePlayer.name} to move`
     hint = 'Pick a lit hex beside your army to march, or press the furnace twice to hold.'
+    if (campaign.oblivion) {
+      const next = objectiveOf(campaign, activePlayer.id)
+      hint = next
+        ? `${next.scenario.name} (Oblivion ${next.scenario.page}) is yours to play: march to its tile, under the light. It is fought when you and an army of the other Agenda meet there.`
+        : 'Your scenario for this tier is played. March to an opponent\'s scenario to fight it as Antagonist, or hold.'
+    }
   } else {
     lines = ['End', 'turn']
     caption = `${activePlayer.name}'s turn`
@@ -302,6 +312,7 @@ export default function CampaignScreen({ campaign, dispatch, display }: Props) {
         }}
       />
       <div className="table-lip" />
+      {replay === null && <OblivionBar campaign={campaign} onShow={show} />}
       {replay !== null && frames[replay] && (
         <div className="chronicle iron">
           <span className="plate brassm engrave">{frames[replay].date}</span>
@@ -334,7 +345,7 @@ export default function CampaignScreen({ campaign, dispatch, display }: Props) {
           </button>
           <h3>Table setup</h3>
           <p>
-            {PACKS[selectedHex.pack].description} {battlefieldText(selectedHex)}
+            {PACKS[selectedHex.pack].description} {battlefieldText(selectedHex, undefined, !!campaign.oblivion)}
           </p>
           <p className="fx">Hexton tile: {TILES[selectedHex.showTile]?.name ?? selectedHex.showTile}</p>
         </div>
@@ -371,7 +382,10 @@ export default function CampaignScreen({ campaign, dispatch, display }: Props) {
         <div className="rail-row">
           <SeasonDial calendar={calendar} />
           <div className="dateblock">
-            <span className="date-plate brassm engrave" title={`${calendar.label} · round ${Math.min(campaign.round, campaign.rounds)} of ${campaign.rounds}`}>
+            <span
+              className="date-plate brassm engrave"
+              title={campaign.oblivion ? `${calendar.label} · round ${campaign.round}` : `${calendar.label} · round ${Math.min(campaign.round, campaign.rounds)} of ${campaign.rounds}`}
+            >
               {dateText}
               <small>Year {calendar.year}</small>
             </span>
@@ -504,7 +518,10 @@ function Readout({ campaign, hex, active, hint, canMarch, canFound, onMarch, onF
       <div className="readout well idle">
         {campaign.winter ? <span className="readout-frost">❄</span> : <Shield heraldry={active.heraldry} size={34} />}
         <div>
-          <h2>{campaign.winter ? (campaign.winter === 'autumn' ? 'The Autumn Equinox' : 'The Winter') : active.name}</h2>
+          <h2>
+            {campaign.winter ? (campaign.winter === 'autumn' ? 'The Autumn Equinox' : 'The Winter') : active.name}
+            {!campaign.winter && agendaOf(campaign, active.id) && <small>{AGENDAS[agendaOf(campaign, active.id)!].label}</small>}
+          </h2>
           <p>{hint}</p>
         </div>
       </div>
@@ -520,9 +537,12 @@ function Readout({ campaign, hex, active, hint, canMarch, canFound, onMarch, onF
   const title = site ?? (settled ? SETTLEMENTS[hex.settlement].label : PACKS[hex.pack].label)
   const revenue = settled && !hex.razed ? SETTLEMENTS[hex.settlement].revenue : 0
 
+  const scenario = siteOf(campaign, hex.id)
+  const mission = army && armyOwner && armyOwner.id !== active.id ? missionAt(campaign, hex.id, active.id, armyOwner.id) : null
   let order = ''
   if (canMarch) {
-    if (army && armyOwner && armyOwner.id !== active.id) order = `March — battle with ${armyOwner.name}${weather ? ` (${weather.toLowerCase()})` : ''}`
+    if (mission && armyOwner) order = `March — fight ${SCENARIO[mission.scenario].name} against ${armyOwner.name}`
+    else if (army && armyOwner && armyOwner.id !== active.id) order = `March — battle with ${armyOwner.name}${weather ? ` (${weather.toLowerCase()})` : ''}`
     else if (hex.owner !== active.id) order = `March — take the ${placeKind(hex)}`
     else order = 'March — regroup here'
   }
@@ -560,6 +580,12 @@ function Readout({ campaign, hex, active, hint, canMarch, canFound, onMarch, onF
             </>
           )}
         </p>
+        {scenario && (
+          <p className="readout-site">
+            Oblivion: <b>{scenario.name}</b> ({scenario.page}) is fought here
+            {scenario.agenda ? ` · ${AGENDAS[scenario.agenda].label} tier ${scenario.tier}` : scenario.tier === 1 ? ' · tier 1, the prologue' : ' · the finale'} · {scenario.points} points
+          </p>
+        )}
         {(hex.razed || hex.noRevenue) && (
           <p className="warn">{hex.razed ? 'Razed: pays nothing until it is rebuilt in a Winter.' : 'Pays nothing until the Winter.'}</p>
         )}

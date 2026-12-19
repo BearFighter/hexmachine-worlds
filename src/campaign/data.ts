@@ -76,10 +76,11 @@ export const OBLIVION_SCENARIOS = [
   'The End is Nigh (p107)', 'Clouded Visions (p108)', 'The Last Ride (p109)', 'Gateway to Oblivion (pp110-111)',
 ]
 
-export function battlefieldText(hex: Hex, scenario?: string): string {
+/** `plain`: an Oblivion campaign, where the tree's scenarios have their own tiles and this is not one of them. */
+export function battlefieldText(hex: Hex, scenario?: string, plain = false): string {
   const site = TILES[hex.tile]
   // PROPOSALS.md P1; Damon: "branching narrative path for 2 players, more and it's random"
-  if (site?.legendary)
+  if (site?.legendary && !plain)
     return scenario
       ? `${site.name}, a legendary site: fight the Oblivion scenario ${scenario}, rolled at random.`
       : `${site.name}, a legendary site: fight the next scenario on Oblivion's scenario tree (p88).`

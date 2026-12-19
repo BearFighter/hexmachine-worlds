@@ -816,6 +816,13 @@ void main() {
       this.frameBox.expandByPoint(new THREE.Vector3(w.x - 1, 0, w.z - 1))
       this.frameBox.expandByPoint(new THREE.Vector3(w.x + 1, 0.8, w.z + 1))
     }
+    // ...and its shore: the coast tiles round the board are part of the picture, the open ocean is not
+    for (const t of c.sea) {
+      if (t.tile === 'AO01') continue
+      const w = toWorld(t)
+      this.frameBox.expandByPoint(new THREE.Vector3(w.x - 1, 0, w.z - 1))
+      this.frameBox.expandByPoint(new THREE.Vector3(w.x + 1, 0.8, w.z + 1))
+    }
     this.fitCamera()
   }
 

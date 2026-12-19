@@ -382,8 +382,42 @@ export function layIsland(seed: number, area: number, copies: number): { board: 
     if (!shapes.length) return null
     const boardCells = shapes[Math.floor(rand() * shapes.length)]
     const onBoard = new Set(boardCells.map((c) => key(c.q, c.r)))
-    const cells = [...boardCells, ...shoreOf(boardCells)]
+    // The shore: one ring of cells round the board, then headlands grown out from it here and there, so
+    // the coastline is not the board's own outline a tile further out (Damon, 2026-12-19: "make the coast
+    // a bit more irregular, it looks a lot like a chicken nugget"). All of it is scenery. Fewer headlands
+    // are tried on later attempts, so a layout is always found.
+    const shore = shoreOf(boardCells)
+    const cells = [...boardCells, ...shore]
     const inside = new Set(cells.map((c) => key(c.q, c.r)))
+    const seaRun = (c: Axial, set: Set<string>) => {
+      // the sides of a cell that face the sea must be next to each other, four at most: the only coast tiles there are
+      const out = [0, 1, 2, 3, 4, 5].map((d) => !set.has(key(neighbor(c, d).q, neighbor(c, d).r)))
+      const n = out.filter(Boolean).length
+      const starts = out.filter((o, d) => o && !out[(d + 5) % 6]).length
+      return n === 0 || (n <= 4 && starts === 1)
+    }
+    const sound = (set: Set<string>, list: Axial[]) => list.every((c) => seaRun(c, set))
+    const headlands = Math.max(0, Math.round(shore.length * (0.4 - attempt * 0.02)))
+    for (let grown = 0, tries = 0; grown < headlands && tries < headlands * 12; tries++) {
+      // grown from the ring itself, so the shore is never more than two tiles deep and cannot be taken
+      // for more of the board
+      const from = shore[Math.floor(rand() * shore.length)]
+      const n = neighbor(from, Math.floor(rand() * 6))
+      const nk = key(n.q, n.r)
+      if (inside.has(nk)) continue
+      inside.add(nk)
+      const near = [n, ...[0, 1, 2, 3, 4, 5].map((d) => neighbor(n, d)).filter((c) => inside.has(key(c.q, c.r)) && !onBoard.has(key(c.q, c.r)))]
+      // no pond shut inside the land either: every sea cell beside the new one still touches more sea
+      const ponds = [0, 1, 2, 3, 4, 5]
+        .map((d) => neighbor(n, d))
+        .some((c) => !inside.has(key(c.q, c.r)) && [0, 1, 2, 3, 4, 5].every((d) => inside.has(key(neighbor(c, d).q, neighbor(c, d).r))))
+      if (!sound(inside, near) || ponds) {
+        inside.delete(nk)
+        continue
+      }
+      cells.push(n)
+      grown++
+    }
     // in one piece
     const seen = new Set([key(cells[0].q, cells[0].r)])
     const queue = [cells[0]]

@@ -89,7 +89,7 @@ export function createTerrainMaterial(family: number, waterMm: number): THREE.Me
     uSeason: season,
   }
   mat.userData.uniforms = uniforms
-  mat.customProgramCacheKey = () => 'hexton-terrain-v25'
+  mat.customProgramCacheKey = () => 'hexton-terrain-v26'
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms, { uClimate: climate, uPolitical: political })
     shader.vertexShader = shader.vertexShader
@@ -190,6 +190,16 @@ float hx_edgeDist(vec2 p) {
 }`,
       )
       .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+{
+  // seams: the ground is lit as level ground over the last of a tile, so two rims that tilt differently
+  // do not meet in a line of light and shade
+  float hxLevel = smoothstep(0.70, 0.86, hx_edgeDist(vLocal.xz)) * (1.0 - smoothstep(0.35, 1.1, vProt)) * smoothstep(-0.6, 0.3, vLocal.y * 32.5);
+  normal = normalize(mix(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), hxLevel * 0.8));
+}`,
+      )
+      .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
 {
@@ -236,6 +246,8 @@ float hx_edgeDist(vec2 p) {
   c = mix(c, mix(meadow, steppe, hot) * (0.85 + 0.3 * n1), summer * (1.0 - moist * 0.6) * (1.0 - cold) * 0.35);
   c = mix(c, c * vec3(1.02, 0.9, 0.74), autumnS * 0.55);
   c = mix(c, vec3(0.470, 0.430, 0.350) * (0.85 + 0.3 * n1), winter * (1.0 - hot * 0.5) * 0.55);
+  // the open ground of this place, the same on every tile: what tiles are blended to at their rims
+  vec3 openGround = c;
 
   // earth, worn paths in hollows, rock on slopes
   vec3 dirt = mix(vec3(0.420, 0.330, 0.220), vec3(0.560, 0.360, 0.220), hot) * (0.85 + 0.3 * n2);
@@ -406,7 +418,15 @@ float hx_edgeDist(vec2 p) {
   // Only below the ground plane: a hill or mountain that runs to the tile's edge keeps its own rock and
   // grass there, so the tile does not show as a hexagonal block standing on its neighbours.
   float side = smoothstep(0.80, 0.86, edge) * (1.0 - smoothstep(0.25, 0.45, abs(n.y))) * (1.0 - smoothstep(-0.6, 0.4, hmm));
-  c = mix(c, vec3(0.200, 0.160, 0.120) * (0.8 + 0.3 * n2), side);
+  // Seams between tiles (Damon, 2026-12-19: "blend the seams between the inland tiles"). Over the last of
+  // a tile its ground runs into the open ground of the place, which is the same on both sides of the
+  // join, so a marsh, a mountain's foot or a town's yard no longer stops dead at the hex. Things that
+  // stand up (trees, houses, walls), snow and water keep their own colour.
+  float dryRim = mix(1.0, smoothstep(uWaterMm + 0.3, uWaterMm + 1.0, hmm), wet);
+  float rim = smoothstep(0.66, 0.85, edge) * (1.0 - max(lump, wood)) * (1.0 - fortStruct) * dryRim * (1.0 - snow) * (1.0 - side);
+  c = mix(c, openGround, rim * 0.9);
+  // where one tile's rim sits lower than its neighbour's the cut shows as a low bank: turf, not a dark wall
+  c = mix(c, mix(vec3(0.200, 0.160, 0.120), openGround * 0.8, 0.75) * (0.8 + 0.3 * n2), side);
   // The seam between tiles: each tile's occlusion was baked alone, so it darkens toward its own rim and
   // two tiles meet in a dark crease. Let the baked shade and relief fade out over the last of the tile.
   float seam = smoothstep(0.74, 0.86, edge) * (1.0 - side);

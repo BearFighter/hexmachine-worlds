@@ -139,6 +139,11 @@ mapping of Hexton tiles onto the 1990 procedure, or a blank waiting for Damon's 
   The ring is painted exactly as the board is: a paler scenery tone followed the hex edges and showed the
   board as a hexagon cut out of its own shore. Realm lines and washes are drawn on dry ground only, since
   on a river or sea bed they showed through the water as hard hexagons.
+  **An irregular shore** (Damon, 2026-12-19: "make the coast a bit more irregular, it looks a lot like a
+  chicken nugget now but the playable space is great"): the board is unchanged; headlands are grown out
+  from the ring, about 40% as many cells as the ring has, never more than two tiles from the board so the
+  shore is not taken for more of it. A shore cell's sea sides must be next to each other and four at most
+  (the coast tiles there are), and no pond is shut inside the land. The camera frames board and shore.
   The open laying (no `area`) is unchanged and still has the gaps described below.
   **Tiles left out** (Damon, 2026-12-19): AC03, AC04, AC06, AC07, AC15, AC16 and AV33 are never laid,
   because one of their coast ends matches no other tile within the 1 mm profile rule
@@ -306,8 +311,14 @@ These are rulings on how the campaign is shown, not on its rules.
   relief of each tile fade out toward its rim, so two tiles no longer meet in a dark crease; the earth-
   coloured cut side of a tile is drawn only below the ground, so a hill that runs to its tile's edge keeps
   its own rock and grass; the hairline between tiles inside a realm is half as strong. The ground colour
-  already ran across tiles. What a tile is made of (a forest beside a meadow, a mountain's foot) still
-  ends at the hex, because each tile is its own model.
+  already ran across tiles.
+  Second pass (Damon, 2026-12-19: "blend the seams between the inland tiles"): over the last of a tile
+  its ground runs into the open ground of the place, which is the same on both sides of a join, so a
+  marsh's peat, a mountain's foot or a town's yard no longer stops at the hex; the ground there is lit as
+  level ground, so two rims that tilt differently do not meet in a line of light and shade; and where one
+  rim sits lower than the next the cut is turf, not a dark wall. Trees, buildings, snow and water keep
+  their own colour to the edge: standing water in a marsh tile still ends at the hex, because the water
+  is the tile's own model.
 - **The Campaign Gazette is a ticker printer**: it shows the latest headline, and is pressed to pull out
   the full page.
 - **No player-facing information on the table**: army lists, war chests and purchases belong to a separate

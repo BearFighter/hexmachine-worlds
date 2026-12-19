@@ -2,7 +2,8 @@
 // npx tsx scripts/dev/oblivion-test.ts
 import { campaignReducer, createCampaign, findArmy } from '../../src/campaign/engine'
 import { defaultHeraldry } from '../../src/campaign/data'
-import { agendaSplitError, missionAt, objectiveOf, SCENARIO, SCENARIOS } from '../../src/campaign/oblivion'
+import { agendaSplitError, allSites, missionAt, objectiveOf, oblivionLand, SCENARIO, zoneCount } from '../../src/campaign/oblivion'
+import { hexDistance } from '../../src/campaign/map'
 import type { Campaign } from '../../src/campaign/types'
 
 let failed = 0
@@ -26,9 +27,22 @@ const make = (n: number, seed: number) =>
 for (const n of [2, 3, 4]) {
   const c = make(n, 500 + n)
   const o = c.oblivion!
-  const sites = Object.values(o.sites)
-  check(c.hexes.length === SCENARIOS.length + n, `${n} players: ${SCENARIOS.length + n} land tiles`)
-  check(sites.length === 16 && new Set(sites).size === 16, `${n} players: sixteen scenarios on sixteen different tiles`)
+  const sites = allSites(c).map((x) => x.hexId)
+  const want = 13 + 3 * zoneCount(n)
+  check(c.hexes.length === oblivionLand(n), `${n} players: ${oblivionLand(n)} land tiles`)
+  check(sites.length === want && new Set(sites).size === want, `${n} players: ${want} scenario tiles, all different`)
+  check(o.zones.length === zoneCount(n), `${n} players: ${zoneCount(n)} neutral zone${zoneCount(n) > 1 ? 's' : ''}`)
+  check(o.zones.every((z) => z.hexes.every((h) => c.hexes.find((x) => x.id === h)!.owner === null)), `${n} players: the neutral zones are held by nobody`)
+  check(c.hexes.find((h) => h.id === o.sites.gateway)!.owner === null, `${n} players: the Portal is held by nobody`)
+  const own = (a: string) => c.players.filter((p) => o.players[p.id].agenda === a).map((p) => p.id)
+  check(
+    allSites(c).every((x) => !x.scenario.agenda || own(x.scenario.agenda).includes(c.hexes.find((h) => h.id === x.hexId)!.owner ?? '')),
+    `${n} players: each side holds the tiles of its own scenarios`,
+  )
+  check(
+    c.players.every((p) => hexDistance(c.hexes.find((h) => h.id === findArmy(c, p.id).hexId)!, c.hexes.find((h) => h.id === objectiveOf(c, p.id)!.hexId)!) === 1),
+    `${n} players: every army starts beside its Doomed Patrol tile`,
+  )
   check(!sites.some((s) => c.players.some((p) => p.capitalHexId === s)), `${n} players: no scenario on a capital`)
   check(c.hexes.find((h) => h.id === o.sites.gateway)!.tile === 'AL01', `${n} players: Gateway to Oblivion is at the Portal`)
   check(c.players.every((p) => objectiveOf(c, p.id)?.scenario.id === 'doomed-patrol'), `${n} players: everyone starts at Doomed Patrol`)
@@ -40,7 +54,7 @@ for (const n of [2, 3, 4]) {
   const [g, k] = c.players.map((p) => p.id)
   const fight = (scenario: string, protagonist: string | null, protagonistWins: boolean) => {
     const o = c.oblivion!
-    const site = o.sites[scenario]
+    const site = o.sites[scenario] ?? o.zones[0].hexes[['doomed-patrol', 'rising-tensions', 'border-war'].indexOf(scenario)]
     const next = c.hexes.find((h) => h.id !== site && Math.max(Math.abs(h.q - c.hexes.find((x) => x.id === site)!.q), Math.abs(h.r - c.hexes.find((x) => x.id === site)!.r), Math.abs(h.q + h.r - c.hexes.find((x) => x.id === site)!.q - c.hexes.find((x) => x.id === site)!.r)) === 1)!
     const attacker = c.players[c.activePlayerIndex].id
     const defender = attacker === g ? k : g
@@ -75,6 +89,17 @@ for (const n of [2, 3, 4]) {
   fight('gateway', null, true)
   check(c.status === 'finished' && !!c.oblivion!.winner, 'the Agenda that wins the finale wins the campaign (p89)')
   check(c.log.filter((e) => e.battle?.winnerId && e.battle.mission).length === 10, 'two players play ten scenarios')
+}
+
+// the first scenario can be fought in the first round
+{
+  let c: Campaign = make(4, 31)
+  for (let i = 0; i < 4 && !c.pendingBattle; i++) {
+    const me = c.players[c.activePlayerIndex]
+    c = campaignReducer(c, { type: 'MOVE', hexId: objectiveOf(c, me.id)!.hexId })!
+    if (!c.pendingBattle) c = campaignReducer(c, { type: 'END_TURN' })!
+  }
+  check(c.round === 1 && c.pendingBattle?.mission?.scenario === 'doomed-patrol', 'four players: Doomed Patrol is joined in round 1')
 }
 
 // five players or more: no Oblivion campaign, the open war as before

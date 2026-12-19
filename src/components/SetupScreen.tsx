@@ -159,8 +159,8 @@ export default function SetupScreen({ onStart }: Props) {
           {oblivion ? (
             <p className="muted setup-sets">
               Oblivion, 2 to 4 players: Guardians try to repel the infernal invasion, Corruptors aid it (p87). Any
-              player may field any Faction. Map: {oblivionLand(players.length)} tiles, a capital each and one for every
-              scenario of the tree.
+              player may field any Faction. Map: {oblivionLand(players.length)} tiles. Each side holds the tiles of its own
+              scenarios; the prologue is fought on the neutral ground between opponents.
             </p>
           ) : (
             <p className="muted setup-sets">

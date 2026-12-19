@@ -3,7 +3,7 @@
 // The players march the way a group at a table would: everyone the scenario needs goes to its tile.
 import { campaignReducer, createCampaign, findArmy } from '../../src/campaign/engine'
 import { defaultHeraldry } from '../../src/campaign/data'
-import { marchDistances, missionAt, objectiveOf, sameSide, SCENARIOS } from '../../src/campaign/oblivion'
+import { marchDistances, missionAt, objectiveOf, oblivionLand, sameSide } from '../../src/campaign/oblivion'
 import type { Campaign } from '../../src/campaign/types'
 
 const runs = Number(process.argv[2] ?? 20)
@@ -76,6 +76,6 @@ for (const players of only) {
     gWins.push(c.oblivion!.winner === 'guardian' ? 1 : 0)
   }
   console.log(
-    `players ${players}: land ${SCENARIOS.length + players} | rounds to finish ${mean(rounds).toFixed(1)} (most ${Math.max(...rounds)}) | scenarios played ${mean(missions).toFixed(1)} | battles on the way ${mean(onTheWay).toFixed(1)} | rounds per tier ${tierRounds.map((t) => mean(t).toFixed(1)).join(' / ')} | finale march differs by ${mean(cost).toFixed(2)} | guardians win ${(mean(gWins) * 100).toFixed(0)}% | not finished ${stuck} | set-up ${mean(ms).toFixed(0)} ms (most ${Math.max(...ms)})`,
+    `players ${players}: land ${oblivionLand(players)} | rounds to finish ${mean(rounds).toFixed(1)} (most ${Math.max(...rounds)}) | scenarios played ${mean(missions).toFixed(1)} | battles on the way ${mean(onTheWay).toFixed(1)} | rounds per tier ${tierRounds.map((t) => mean(t).toFixed(1)).join(' / ')} | finale march differs by ${mean(cost).toFixed(2)} | guardians win ${(mean(gWins) * 100).toFixed(0)}% | not finished ${stuck} | set-up ${mean(ms).toFixed(0)} ms (most ${Math.max(...ms)})`,
   )
 }

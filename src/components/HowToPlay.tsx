@@ -37,9 +37,14 @@ export default function HowToPlay({ onClose }: Props) {
                 p87). Players of the same Agenda are on one side and never fight each other.
               </li>
               <li>
-                Every one of the tree's sixteen scenarios has its own tile on the map. The bar along the
-                top shows the tier and the scenario each player has to play next; its tile stands under a
-                shaft of light with their name on it.
+                Every scenario of the tree has its own tile. Each side starts holding the tiles of its own
+                scenarios, round its capitals. Between each pair of opening opponents lies neutral ground
+                with their three prologue tiles, and the Portal is neutral too. Armies start at the
+                frontier, so Doomed Patrol can be fought in the first round.
+              </li>
+              <li>
+                The bar along the top shows the tier and the scenario each player has to play next; its
+                tile stands under a shaft of light with their name on it.
               </li>
               <li>
                 March your army to that tile. The scenario is fought when you and an army of the other
@@ -48,7 +53,7 @@ export default function HowToPlay({ onClose }: Props) {
               </li>
               <li>
                 Tier 1 is the prologue: Doomed Patrol, Rising Tensions and Border War, in order, against
-                the same opponent. In tiers 2 to 4 you play your own scenario once as Protagonist; winning
+                the opponent across your neutral ground. In tiers 2 to 4 you play your own scenario once as Protagonist; winning
                 or losing it sets your scenario in the next tier. When everyone has played, the next tier
                 opens for all.
               </li>

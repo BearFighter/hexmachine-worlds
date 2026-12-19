@@ -194,7 +194,16 @@ export function pickSettlementTile(hex: Hex, settlement: Settlement, salt: numbe
     const samePack = t.pack === base.pack || (t.pack === null && base.pack !== 'highland' && base.special !== 'swamp')
     if (!samePack) continue
     for (let rot = 0; rot < 6; rot++) {
-      if ([0, 1, 2, 3, 4, 5].every((d) => edgeClass(edgeAt(t, rot, d)) === want[d])) options.push({ tile: t.code, rot })
+      if (![0, 1, 2, 3, 4, 5].every((d) => edgeClass(edgeAt(t, rot, d)) === want[d])) continue
+      // ...and its coastline must leave the tile where the old one did (cliff for cliff, beach for beach),
+      // or the settlement breaks the coast it stands on
+      const sameCoast = [0, 1, 2, 3, 4, 5].every((d) => {
+        if (want[d] !== 'a' && want[d] !== 'b') return true
+        const old = base.coastProfile?.[(((d - hex.rot) % 6) + 6) % 6]
+        const now = t.coastProfile?.[(((d - rot) % 6) + 6) % 6]
+        return !!old && !!now && old.every((h, k) => Math.abs(h - now[k]) <= 0.3)
+      })
+      if (sameCoast) options.push({ tile: t.code, rot })
     }
   }
   if (!options.length) return { tile: hex.tile, rot: hex.rot }

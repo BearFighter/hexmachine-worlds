@@ -89,7 +89,7 @@ export function createTerrainMaterial(family: number, waterMm: number): THREE.Me
     uSeason: season,
   }
   mat.userData.uniforms = uniforms
-  mat.customProgramCacheKey = () => 'hexton-terrain-v22'
+  mat.customProgramCacheKey = () => 'hexton-terrain-v25'
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms, { uClimate: climate, uPolitical: political })
     shader.vertexShader = shader.vertexShader
@@ -403,8 +403,15 @@ float hx_edgeDist(vec2 p) {
   if (vState.w > 1.5) c *= mix(0.55, 0.85, n1);
 
   // the cut sides of the tile slab: earth, like the edge of a diorama base
-  float side = smoothstep(0.80, 0.86, edge) * (1.0 - smoothstep(0.25, 0.45, abs(n.y)));
+  // Only below the ground plane: a hill or mountain that runs to the tile's edge keeps its own rock and
+  // grass there, so the tile does not show as a hexagonal block standing on its neighbours.
+  float side = smoothstep(0.80, 0.86, edge) * (1.0 - smoothstep(0.25, 0.45, abs(n.y))) * (1.0 - smoothstep(-0.6, 0.4, hmm));
   c = mix(c, vec3(0.200, 0.160, 0.120) * (0.8 + 0.3 * n2), side);
+  // The seam between tiles: each tile's occlusion was baked alone, so it darkens toward its own rim and
+  // two tiles meet in a dark crease. Let the baked shade and relief fade out over the last of the tile.
+  float seam = smoothstep(0.74, 0.86, edge) * (1.0 - side);
+  ao = mix(ao, 1.0, seam * 0.85);
+  conv *= 1.0 - seam;
 
 
   // baked occlusion and convexity: dark crevices, drybrushed highlights
@@ -418,15 +425,16 @@ float hx_edgeDist(vec2 p) {
 
   // a shade grimmer overall: less saturated, a little darker (3.4)
   c = mix(vec3(dot(c, vec3(0.30, 0.59, 0.11))), c, 0.88) * 0.94;
-  // land beyond the campaign map (the coast that closes it round) is scenery: paler and hazed, so the
-  // hexes that can be fought over read as the board
-  if (vState.x < -0.5) c = mix(vec3(dot(c, vec3(0.30, 0.59, 0.11))) * vec3(0.92, 1.0, 1.08), c, 0.40) * 0.80;
+  // The coast that closes the map round is scenery, and is painted exactly as the board is: any change of
+  // tone there follows the hex edges and shows the board as a hexagon cut out of its own shore.
 
   // palette above is authored in sRGB; lighting works in linear
   c = pow(clamp(c, 0.0, 1.0), vec3(2.2));
 
   // ownership and selection bands along the hex border (top surfaces only)
-  float top = smoothstep(0.2, 0.5, n.y);
+  // ...and dry ground only: a line or a wash drawn on the sea bed shows through the water as a hard
+  // hexagon in the sea
+  float top = smoothstep(0.2, 0.5, n.y) * mix(1.0, smoothstep(uWaterMm - 0.1, uWaterMm + 0.5, hmm), step(0.01, uWaterMm));
   float band = smoothstep(0.775, 0.80, edge) * (1.0 - smoothstep(0.85, 0.862, edge)) * top;
   float inner = smoothstep(0.62, 0.80, edge) * (1.0 - smoothstep(0.85, 0.862, edge)) * top;
   if (vState.x > 0.0) {
@@ -448,7 +456,7 @@ float hx_edgeDist(vec2 p) {
     float held = top * vState.x;
     c = mix(c, vOwner, held * uPolitical * 0.10);          // far out: the realm as a coloured territory
     c = mix(c, vOwner, held * wash * wash * 0.26);
-    c = mix(c, vOwner, held * hair * 0.22);
+    c = mix(c, vOwner, held * hair * 0.10);
     c = mix(c, vOwner, held * outer * 0.94);
   }
   // where the army may march, and the capital tiles on offer: ringed in gold, since the illusion's own

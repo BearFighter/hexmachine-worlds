@@ -113,19 +113,33 @@ mapping of Hexton tiles onto the 1990 procedure, or a blank waiting for Damon's 
     groups). Three things were wrong on small maps and are changed, all inside the laying rules:
     - *Country.* A small map was 52-75% highland with almost no coast, because laying starts in the
       highlands and stopped there. p8 rule 4 leaves the choice of pack to the players, so the pack furthest
-      behind its share of the whole set is chosen. A small map now has the set's own mix (about 13%
-      highland, 25% lowland, 50% river valley, 12% coastal).
+      behind its share of the whole set is chosen. A small map now has the set's own mix of inland tiles
+      (measured: about 22% highland, 38% lowland, 40% river valley; the coast is all scenery, below).
     - *Equal footing.* Of up to 80 capital layouts the one kept has no two capitals touching, then every
       player the same distance from the nearest rival, then the most equal land beside each capital. Rival
       distance is now equal on all maps for 2, 4 and 8 players and on about 82% for 5 and 6. Land beside
       a capital still runs from about 3 hexes at the coast to 6 inland on an 8-player map.
-    - *Scenery.* The closing coast is a rim one or two tiles deep, not arms of extra land.
+    - *Scenery.* The closing coast is a ring one tile deep, not arms of extra land.
 - **A continent in its sea** (Damon, 2026-12-19: no void spaces, no fog of war, and open water must not
-  butt against raw hex edges: "we specifically made a rule for coastline tiles"). After the map is laid it
-  is closed round with coast and river-mouth tiles by the laying rules themselves (land to land, coast to
+  butt against raw hex edges: "we specifically made a rule for coastline tiles"). The map is
+  closed round with coast and river-mouth tiles by the laying rules themselves (land to land, coast to
   coast with matching cliff and beach profiles, rivers out through a mouth), then AO01 Ocean 01 where every
   edge is sea, then plain water out to the edge of the table. The closing tiles are not campaign hexes.
-  The closing tiles are drawn paler so the hexes that can be fought over read as the board.
+  **The contained map** (Damon, 2026-12-19: "there are still edges of coastline that aren't matching up
+  properly and visible hard hex edges", then "coast tiles should be built around the playable map area,
+  not as a part of it"): the board is inland tiles only, no sea and no coastline, in a compact convex
+  shape; round it goes one closed ring of coast tiles as scenery. Board and ring are found together by a
+  search (`layIsland` in `src/world/mapgen.ts`), because closing an already laid shape from outside cannot
+  always be done with the tiles there are. Every join obeys the laying rules; the order of laying is not
+  the book's (which lays outward from the centre). The ring takes as many of each coast tile as it needs,
+  being scenery; the board takes the set's copies. Plain coast is tried before river mouths, so the
+  board's rivers come from its own share of river tiles. Measured with `scripts/dev/coast-audit.ts` on
+  finished maps (settlement tiles included) for 2, 3, 4 and 8 players: 0 mismatched coast joins and 0 raw
+  edges facing open water, where the earlier laying left 9 to 14 raw edges on every map.
+  The ring is painted exactly as the board is: a paler scenery tone followed the hex edges and showed the
+  board as a hexagon cut out of its own shore. Realm lines and washes are drawn on dry ground only, since
+  on a river or sea bed they showed through the water as hard hexagons.
+  The open laying (no `area`) is unchanged and still has the gaps described below.
   **Tiles left out** (Damon, 2026-12-19): AC03, AC04, AC06, AC07, AC15, AC16 and AV33 are never laid,
   because one of their coast ends matches no other tile within the 1 mm profile rule
   (`unmatchedCoastTiles` in `src/world/mapgen.ts` works the list out from the profiles).
@@ -163,7 +177,19 @@ scripts/dev/oblivion-sim.ts.
 - Army sizes and the composition rules of each scenario (p94-111), and Creeping Madness (p93).
 
 **From Damon**
-- One tile for every scenario: the map is 16 tiles and a capital each (18, 19 or 20 tiles).
+- One tile for every scenario.
+- *The opening* (2026-12-19): "instead of starting with both players far apart, it should operate similar
+  to how planetside 2 starts matches. all factions have territory leading up to neutral territory that
+  separates them. for a 4 player campaign you would need 2 neutral zones to accommodate 2 starting fights
+  and the beginning of the push and pull aspect of territory claiming. This also reduces the amount of
+  marching and allows the campaign to start on turn 1." As built:
+  - Each side holds the tiles of its own scenarios from the start: the six Guardian scenarios are
+    Guardian land and the six Corruptor scenarios Corruptor land, shared equally between the players of a
+    side, round their capitals.
+  - Between each pair of prologue opponents lies a neutral zone of three tiles: their own Doomed Patrol,
+    Rising Tensions and Border War. One zone with two players, two with three or four. The Portal is
+    neutral.
+  - The map is 18 tiles for two players, 22 for three, 23 for four.
 - The scenario a player has to play next is their objective. Its tile stands under a shaft of light with
   their name on it, and the bar along the top of the table shows the tier and everyone's objective.
 - Revenue, events, seasons, weather and the armies' points run as before. A scenario is fought at its
@@ -178,32 +204,43 @@ not a new rule; none has a number of Claude's in it)
   play, is an ordinary battle: Terrain Table, the armies' own points.
 - *After a scenario* the map changes as after any battle: the winner holds the tile, the loser falls back,
   the interim +5/-10 points.
-- *Choosing an opponent for tier 1* ("each player chooses an opponent", p88): with four players, the
-  opponent is whoever you first fight Doomed Patrol against; the other two are then paired.
+- *Choosing an opponent for tier 1* ("each player chooses an opponent", p88): the opponent is the player
+  across your neutral zone, set when the map is laid out.
+- *Where the armies start:* on their own land beside their Doomed Patrol tile, not in the capital, so the
+  first scenario can be joined in round 1 ("allows the campaign to start on turn 1").
+- *What stands on the starting land:* each tile is rolled on the Tile Type chart, as a founding realm
+  rolls for its tiles (p13 rules 7-9). Luck of the roll can give one realm more revenue than another.
+- *An ally's land* is marched through and not taken, and a battle won on it leaves it the ally's (p88:
+  players of an Agenda "are on the same team").
+- *Capitals can be taken* like any other tile. (Planetside's warpgates cannot; nothing was said, so
+  nothing was changed.)
 - *Choosing an Antagonist* in tiers 2 to 4: the book does not say how (noted in oblivion-campaign.md 1.5.10).
   Here it is whichever opponent meets the Protagonist on the tile.
 - *The finale* is joined when two armies of different Agendas meet at the Portal; the book has all
   players fight it at once, and the orders say so.
 - *Length.* An Oblivion campaign has no count of rounds: it ends with the finale.
-- *Which scenario is on which tile.* For equal footing: the three prologue tiles and the Portal as near
-  the same march from every capital as the land allows; each Guardian scenario and the Corruptor scenario
-  at the same place on the tree (A War for Peace and Fueling the Fire, and so on) the same march from
-  their own side's capitals and from the other side's. The most equal of six maps is kept. The Portal
+- *Which scenario is on which tile.* For equal footing: a zone's tiles and the Portal as near the same
+  march from the capitals they lie between as the land allows; within a side's land, each Guardian
+  scenario and the Corruptor scenario at the same place on the tree (A War for Peace and Fueling the
+  Fire, and so on) the same march from their own side's capitals and from the other side's. Every realm
+  is in one piece with its capital. The most equal of six maps is kept. The Portal
   tile (AL01) is the finale, as P1 already had it; Burial at Sea, a raid on a fishing village, goes on a
-  coastal tile where that costs no fairness. No other scenario is matched to its tile's terrain.
+  tile at the rim of the board, beside the shore, where that costs no fairness. No other scenario is matched to its tile's terrain.
 - *No other legendary sites* are placed on an Oblivion map; the Portal is the only one.
 
-**What the simulation shows** (10 campaigns each; everyone a scenario needs marches straight to its tile)
+**What the simulation shows** (on the inland board with its coast ring; 10 campaigns each; everyone a scenario needs marches straight to its tile)
 
-| Players | Tiles | Scenarios played | Rounds to finish | Battles on the way |
-|---|---|---|---|---|
-| 2 | 18 | 10 | 26 | 0 |
-| 3 | 19 | 16 | 45 | 0.4 |
-| 4 | 20 | 19 | 51 | 4.4 |
+| Players | Tiles | Scenarios played | Rounds to finish | Rounds in tier 1 | Battles on the way |
+|---|---|---|---|---|---|
+| 2 | 18 | 10 | 28 | 5 | 0 |
+| 3 | 22 | 16 | 49 | 14 | 0.3 |
+| 4 | 23 | 19 | 50 | 12 | 1.9 |
 
-Every campaign finished. A scenario takes about two and a half rounds of marching, so a campaign runs
-four to eight years on the calendar, with a Winter every six rounds. The 3- and 4-player figures are for
-one scenario at a time; a table that plays its pairings side by side needs fewer rounds.
+Every campaign finished, and Doomed Patrol is joined in round 1. The opening is quicker than it was (the
+prologue took 7 rounds with two players when both started in their capitals), but the whole campaign is
+no shorter: after tier 1 each scenario is still a march of about three rounds, because an army moves one
+tile a round and both armies have to reach the tile. The 3- and 4-player figures are for one scenario at
+a time; a table that plays its pairings side by side needs fewer rounds.
 
 ## The calendar (from the rulebook, Damon asked 2026-12-19)
 
@@ -265,6 +302,12 @@ These are rulings on how the campaign is shown, not on its rules.
   literal paper map.
 - **Borders**: a realm's outer frontier is a thick line of its colour; edges inside the realm are much
   thinner, so its tiles blend together.
+- **Tile edges** (Damon, 2026-12-19: "better visually blend the edges of the hexes"): the baked shade and
+  relief of each tile fade out toward its rim, so two tiles no longer meet in a dark crease; the earth-
+  coloured cut side of a tile is drawn only below the ground, so a hill that runs to its tile's edge keeps
+  its own rock and grass; the hairline between tiles inside a realm is half as strong. The ground colour
+  already ran across tiles. What a tile is made of (a forest beside a meadow, a mountain's foot) still
+  ends at the hex, because each tile is its own model.
 - **The Campaign Gazette is a ticker printer**: it shows the latest headline, and is pressed to pull out
   the full page.
 - **No player-facing information on the table**: army lists, war chests and purchases belong to a separate

@@ -163,6 +163,21 @@ export function layMap(seed: number, options: MapgenOptions = DEFAULT_MAPGEN): L
   const packs = buildPacks(options.packCopies)
   for (const p of Object.keys(packs) as LandPack[]) shuffle(packs[p], rand)
 
+  // The contained map is laid whole, board and coast together (layIsland).
+  if (options.area) {
+    const island = layIsland(seed, options.area, options.packCopies)
+    if (island) {
+      const land = [...island.board.values()]
+      const whole = new Map(island.board)
+      for (const t of island.coast) whole.set(key(t.q, t.r), t)
+      return {
+        land,
+        sea: [...island.coast, ...fillSea(whole, rand)],
+        capitalSites: options.evenCapitals ? evenCapitalSites(land, options.capitalTiles, rand) : pickCapitalSites(land, options.capitalTiles, rand),
+      }
+    }
+  }
+
   const placed = new Map<string, PlacedTile>()
   const def = (p: PlacedTile) => TILES[p.tile]
 
@@ -285,6 +300,201 @@ export function layMap(seed: number, options: MapgenOptions = DEFAULT_MAPGEN): L
       ? evenCapitalSites(land, options.capitalTiles, rand)
       : pickCapitalSites(land, options.capitalTiles, rand),
   }
+}
+
+/**
+ * The shapes an island of `area` hexes may take: convex hexagons of the grid (every cell between a least
+ * and greatest q, r and q+r), in which no cell has more than three sides to the sea. That keeps the
+ * board compact (Damon: "Random tiles, compact shape"), keeps every hex of it mostly land, and needs
+ * only six headland tiles however large it is. The most compact dozen for the area are kept.
+ */
+/** The cells beside a shape and not in it: where its coast is laid. */
+function shoreOf(cells: Axial[]): Axial[] {
+  const inside = new Set(cells.map((c) => key(c.q, c.r)))
+  const shore = new Map<string, Axial>()
+  for (const c of cells)
+    for (let d = 0; d < 6; d++) {
+      const n = neighbor(c, d)
+      if (!inside.has(key(n.q, n.r))) shore.set(key(n.q, n.r), n)
+    }
+  return [...shore.values()]
+}
+
+const shapeCache = new Map<number, Axial[][]>()
+function islandShapes(area: number): Axial[][] {
+  const known = shapeCache.get(area)
+  if (known) return known
+  const span = Math.ceil(Math.sqrt(area / 3)) + 2
+  const found: { cells: Axial[]; rim: number }[] = []
+  const seen = new Set<string>()
+  for (let q0 = -span; q0 <= 0; q0++)
+    for (let q1 = 0; q1 <= span; q1++)
+      for (let r0 = -span; r0 <= 0; r0++)
+        for (let r1 = 0; r1 <= span; r1++)
+          for (let s0 = -span; s0 <= 0; s0++)
+            for (let s1 = 0; s1 <= span; s1++) {
+              const cells: Axial[] = []
+              for (let q = q0; q <= q1 && cells.length <= area; q++)
+                for (let r = Math.max(r0, s0 - q); r <= Math.min(r1, s1 - q); r++) cells.push({ q, r })
+              if (cells.length !== area) continue
+              const sig = cells.map((c) => key(c.q, c.r)).join(';')
+              if (seen.has(sig)) continue
+              seen.add(sig)
+              const inside = new Set(cells.map((c) => key(c.q, c.r)))
+              const out = cells.map((c) => [0, 1, 2, 3, 4, 5].filter((d) => !inside.has(key(neighbor(c, d).q, neighbor(c, d).r))).length)
+              // no arm one hex wide, and no shore cell beyond it left with more than three sides to the sea
+              if (out.some((n) => n > 3)) continue
+              const all = new Set([...inside, ...shoreOf(cells).map((c) => key(c.q, c.r))])
+              if (shoreOf(cells).some((c) => [0, 1, 2, 3, 4, 5].filter((d) => !all.has(key(neighbor(c, d).q, neighbor(c, d).r))).length > 3)) continue
+              found.push({ cells, rim: out.reduce((a, b) => a + b, 0) })
+            }
+  // the same shape shifted on the grid is found more than once; the shortest coastlines are the most compact
+  const shapes = found.sort((a, b) => a.rim - b.rim).slice(0, 12).map((f) => f.cells)
+  shapeCache.set(area, shapes)
+  return shapes
+}
+
+/**
+ * A contained map laid whole: a compact board of `area` inland hexes, and round it one closed ring of
+ * coast tiles that are scenery, not campaign hexes. Damon, 2026-12-19: "coast tiles should be built
+ * around the playable map area, not as a part of it". Board and ring are found together, so every join
+ * obeys the laying rules (edgesFit, coastFits): the coastline runs on from tile to tile all the way
+ * round, rivers reach the sea through river-mouth tiles, and every edge beyond the ring is open sea.
+ * Closing an already laid shape from outside cannot always be done with the tiles there are.
+ *
+ * The board takes tiles with no sea or coast edge, `copies` of each; the ring is scenery and takes as
+ * many of each coast tile as it needs. The tiles and the rules they join by are Mighty Empires'; the
+ * order of laying is not (the book lays outward from the centre and takes the coast as it comes).
+ * Returns null when no layout is found for this seed.
+ */
+export function layIsland(seed: number, area: number, copies: number): { board: Map<string, PlacedTile>; coast: PlacedTile[] } | null {
+  const rand = mulberry32(seed ^ 0x15a1d)
+  const tiles = Object.values(TILES).filter((t) => t.pack && t.pack !== 'sea' && t.built && !unmatchedCoastTiles().has(t.code))
+  // one book tile for all the swamp variants, one for all the forks (buildPacks)
+  const slotOf = (t: TileDef) => (t.special === 'swamp' ? 'swamp' : t.special === 'fork' ? 'fork' : t.code)
+  // each pack's share of the tiles the board can take (one slot for all swamps, one for all forks)
+  const share = new Map<string, number>()
+  for (const slot of new Set(tiles.filter((t) => !t.edges.some((e) => SEAWARD.has(edgeClass(e)))).map((t) => `${t.pack}|${slotOf(t)}`)))
+    share.set(slot.split('|')[0], (share.get(slot.split('|')[0]) ?? 0) + 1)
+  for (let attempt = 0; attempt < 200; attempt++) {
+    // a compact shape with no spurs (islandShapes), a different one each attempt
+    const shapes = islandShapes(area)
+    if (!shapes.length) return null
+    const boardCells = shapes[Math.floor(rand() * shapes.length)]
+    const onBoard = new Set(boardCells.map((c) => key(c.q, c.r)))
+    const cells = [...boardCells, ...shoreOf(boardCells)]
+    const inside = new Set(cells.map((c) => key(c.q, c.r)))
+    // in one piece
+    const seen = new Set([key(cells[0].q, cells[0].r)])
+    const queue = [cells[0]]
+    while (queue.length) {
+      const c = queue.pop()!
+      for (let d = 0; d < 6; d++) {
+        const n = neighbor(c, d)
+        const k = key(n.q, n.r)
+        if (inside.has(k) && !seen.has(k)) {
+          seen.add(k)
+          queue.push(n)
+        }
+      }
+    }
+    if (seen.size !== cells.length) continue
+    type Option = { t: TileDef; rot: number }
+    const domain = new Map<string, Option[]>()
+    for (const c of cells) {
+      const out = [0, 1, 2, 3, 4, 5].filter((d) => !inside.has(key(neighbor(c, d).q, neighbor(c, d).r)))
+      const opts: Option[] = []
+      for (const t of tiles)
+        for (let rot = 0; rot < 6; rot++) {
+          if (onBoard.has(key(c.q, c.r))) {
+            // the board is inland: no sea, no coastline
+            if (t.edges.some((e) => SEAWARD.has(edgeClass(e)))) break
+          } else {
+            // the ring: open sea on every outward edge and nowhere else
+            if (![0, 1, 2, 3, 4, 5].every((d) => (edgeAt(t, rot, d) === 'Sea') === out.includes(d))) continue
+          }
+          opts.push({ t, rot })
+        }
+      shuffle(opts, rand)
+      // on the ring, plain coast is tried before a river mouth: each mouth sends a river into the board,
+      // and the board's rivers are to come from its own share of river tiles
+      const mouth = (o: Option) => (o.t.edges.includes('River') ? 1 : 0)
+      if (!onBoard.has(key(c.q, c.r))) opts.sort((x, y) => mouth(x) - mouth(y))
+      domain.set(key(c.q, c.r), opts)
+    }
+    const placed = new Map<string, PlacedTile>()
+    const used = new Map<string, number>()
+    const laid = new Map<string, number>()
+    const joins = (a: Option, c: Axial, d: number, b: Option) =>
+      edgesFit(edgeAt(a.t, a.rot, d), edgeAt(b.t, b.rot, opposite(d))) &&
+      coastFits(a.t, a.rot, d, { ...neighbor(c, d), tile: b.t.code, rot: b.rot })
+    let nodes = 0
+    const solve = (): boolean => {
+      if (placed.size === cells.length) return true
+      if (++nodes > 6000) return false
+      // the cell with the fewest tiles left
+      let pick: Axial | null = null
+      let least = Infinity
+      for (const c of cells) {
+        const k = key(c.q, c.r)
+        if (placed.has(k)) continue
+        const n = domain.get(k)!.length
+        if (n < least) {
+          least = n
+          pick = c
+        }
+      }
+      if (!pick || least === 0) return false
+      const k = key(pick.q, pick.r)
+      // On the board the pack furthest behind its share of the set is tried first, so a small map has
+      // the same mix of country as the whole set (p8 rule 4 leaves the choice of pack to the players).
+      let here = domain.get(k)!
+      if (onBoard.has(k)) {
+        // (a river laid has to be carried on by more river tiles, so river valley is held a little
+        // under its share here)
+        const behind = (o: Option) => (laid.get(o.t.pack!) ?? 0) / (share.get(o.t.pack!)! * (o.t.pack === 'riverValley' ? 0.6 : 1))
+        here = here.map((o, i) => ({ o, i, b: behind(o) })).sort((x, y) => x.b - y.b || x.i - y.i).map((x) => x.o)
+      }
+      for (const o of here) {
+        const slot = slotOf(o.t)
+        // the ring is scenery, not tiles drawn from the set
+        const counted = onBoard.has(k)
+        if (counted && (used.get(slot) ?? 0) >= copies) continue
+        // narrow the neighbours to what still joins this tile
+        const saved: [string, Option[]][] = []
+        let dead = false
+        for (let d = 0; d < 6 && !dead; d++) {
+          const n = neighbor(pick, d)
+          const nk = key(n.q, n.r)
+          if (!inside.has(nk) || placed.has(nk)) continue
+          const before = domain.get(nk)!
+          const after = before.filter((b) => joins(o, pick!, d, b))
+          saved.push([nk, before])
+          domain.set(nk, after)
+          if (!after.length) dead = true
+        }
+        if (!dead) {
+          placed.set(k, { q: pick.q, r: pick.r, tile: o.t.code, rot: o.rot })
+          if (counted) used.set(slot, (used.get(slot) ?? 0) + 1)
+          if (counted) laid.set(o.t.pack!, (laid.get(o.t.pack!) ?? 0) + 1)
+          if (solve()) return true
+          placed.delete(k)
+          if (counted) used.set(slot, used.get(slot)! - 1)
+          if (counted) laid.set(o.t.pack!, laid.get(o.t.pack!)! - 1)
+        }
+        for (const [nk, before] of saved) domain.set(nk, before)
+        if (nodes > 6000) return false
+      }
+      return false
+    }
+    if (solve()) {
+      const board = new Map<string, PlacedTile>()
+      const coast: PlacedTile[] = []
+      for (const [k, t] of placed) onBoard.has(k) ? board.set(k, t) : coast.push(t)
+      return { board, coast }
+    }
+  }
+  return null
 }
 
 /**

@@ -4,18 +4,16 @@ import {
   AGENDAS,
   agendaSplitError,
   defaultAgenda,
-  marchDistances,
+  layOutOblivion,
   missionAt,
   OBLIVION_MAX_PLAYERS,
   oblivionLand,
-  placeSites,
   recordMission,
   sameSide,
   SCENARIO,
   startOblivion,
   type Agenda,
 } from './oblivion'
-import { mulberry32 } from './rng'
 import { encounterForPoints, OBLIVION_SCENARIOS, PACKS, SETTLEMENTS, TILE_TYPE_CHART } from './data'
 import {
   autumnStory,
@@ -145,7 +143,16 @@ export function createCampaign(config: SetupConfig, perPlayer?: number): Campaig
   if (agendaSplitError(agendas)) agendas = config.players.map((_, i) => defaultAgenda(i))
   const size = oblivion ? oblivionLand(count) / count : perPlayer
   let { hexes, sea } = generateMap(seed, sets, count, size, !oblivion)
-  let layout = oblivion ? layOutOblivion(hexes, sea, agendas, seed) : null
+  const setOut = (m: { hexes: Hex[]; sea: Campaign['sea'] }, s: number) =>
+    layOutOblivion(
+      m.hexes,
+      m.hexes.filter((h) => h.capitalSite).map((h) => h.id),
+      // the Portal stands only where its tile fits
+      new Set(portalSites(m.hexes, m.sea).map((h) => h.id)),
+      agendas,
+      s,
+    )
+  let layout = oblivion ? setOut({ hexes, sea }, seed) : null
   // Every player needs a capital tile (p12 rule 14), and an Oblivion campaign needs somewhere for the
   // Portal to stand; without them, lay the map again. For Oblivion the most equal of OBLIVION_MAPS maps
   // is kept (equal marches for both sides, see placeSites).
@@ -156,7 +163,7 @@ export function createCampaign(config: SetupConfig, perPlayer?: number): Campaig
   ) {
     seed = (seed + 1) % 0x7fffffff
     const again = generateMap(seed, sets, count, size, !oblivion)
-    const next = oblivion ? layOutOblivion(again.hexes, again.sea, agendas, seed) : null
+    const next = oblivion ? setOut(again, seed) : null
     if (next) good++
     if (oblivion && layout && (!next || next.cost >= layout.cost)) continue
     ;({ hexes, sea } = again)
@@ -211,12 +218,16 @@ export function createCampaign(config: SetupConfig, perPlayer?: number): Campaig
   campaign.activePlayerIndex = 0
   addLog(campaign, 'system', 'Capitals are assigned evenly round the map.')
   if (layout) {
-    campaign.oblivion = startOblivion(Object.fromEntries(players.map((p, i) => [p.id, agendas[i]])), layout.sites)
+    campaign.oblivion = startOblivion(
+      Object.fromEntries(players.map((p, i) => [p.id, agendas[i]])),
+      layout.sites,
+      layout.zones.map((z) => ({ players: [players[z.players[0]].id, players[z.players[1]].id], hexes: z.hexes })),
+    )
     const side = (a: Agenda) => players.filter((_, i) => agendas[i] === a).map((p) => p.name).join(' and ')
     addLog(
       campaign,
       'system',
-      `An Oblivion campaign, Stygian Prophecies (p92). Guardians: ${side('guardian')}. Corruptors: ${side('corruptor')}. Each of its sixteen scenarios has its own tile on the map.`,
+      `An Oblivion campaign, Stygian Prophecies (p92). Guardians: ${side('guardian')}. Corruptors: ${side('corruptor')}. Each side holds the tiles of its own scenarios; the prologue is fought on the neutral ground between them.`,
       {
         story: {
           headline: 'Stygian Prophecies',
@@ -230,55 +241,27 @@ export function createCampaign(config: SetupConfig, perPlayer?: number): Campaig
   let founded = campaign
   for (let i = 0; i < count && founded.phase === 'capitals'; i++)
     founded = chooseCapital(founded, layout ? layout.capitals[i] : sites[(first + i) % sites.length])
+  if (layout) {
+    // Damon, 2026-12-19: each realm starts holding the land up to the neutral ground. What stands on each
+    // tile is rolled on the Tile Type chart, as a founding realm rolls for its tiles (p13 rules 7-9).
+    for (const [hexId, p] of Object.entries(layout.territory)) {
+      const hex = findHex(founded, hexId)!
+      hex.owner = founded.players[p].id
+      discover(hex)
+    }
+    // ...and each army stands at its frontier, beside the tile where Doomed Patrol is fought
+    founded.players.forEach((p, i) => {
+      findArmy(founded, p.id).hexId = layout!.armies[i]
+    })
+    addLog(founded, 'system', 'Each realm holds the land of its own scenarios, and its army stands at the frontier, beside the neutral ground.')
+    founded.timeline = []
+    snapshot(founded)
+  }
   return founded
 }
 
 /** How many maps an Oblivion campaign is chosen from: the one with the most equal marches is kept. */
 const OBLIVION_MAPS = 6
-
-/**
- * Set an Oblivion campaign out on a laid map: who has which capital, where the Portal stands and which
- * scenario is fought on which tile, for the most equal marches (campaign/oblivion.ts placeSites).
- * Null when the Portal has nowhere to stand.
- */
-function layOutOblivion(
-  hexes: Hex[],
-  sea: Campaign['sea'],
-  agendas: Agenda[],
-  seed: number,
-): { capitals: string[]; sites: Record<string, string>; cost: number } | null {
-  const capitals = hexes.filter((h) => h.capitalSite)
-  if (capitals.length < agendas.length) return null
-  const rand = mulberry32((seed ^ 0x5eed0b1) >>> 0)
-  const from = capitals.map((c) => marchDistances(hexes, c.id))
-  if (from[0].size < hexes.length) return null // land in two pieces: no march between them
-  // the Portal: where it fits, not beside a capital, and as near the same march from every capital as can be
-  const spread = (h: Hex) => {
-    const d = from.map((m) => m.get(h.id)!)
-    return (Math.max(...d) - Math.min(...d)) * 100 + d.reduce((a, b) => a + b, 0)
-  }
-  const portal = portalSites(hexes, sea)
-    .filter((h) => from.every((m) => m.get(h.id)! >= 2))
-    .sort((a, b) => spread(a) - spread(b))[0]
-  if (!portal) return null
-  // every way of giving the capitals to the two sides
-  const guardians = agendas.filter((a) => a === 'guardian').length
-  let best: { pattern: Agenda[]; sites: Record<string, string>; cost: number } | null = null
-  for (let mask = 0; mask < 1 << capitals.length; mask++) {
-    const pattern: Agenda[] = capitals.map((_, i) => (mask & (1 << i) ? 'guardian' : 'corruptor'))
-    if (pattern.filter((a) => a === 'guardian').length !== guardians) continue
-    const placed = placeSites(hexes, capitals.map((c, i) => ({ hexId: c.id, agenda: pattern[i] })), portal.id, seed)
-    if (!best || placed.cost < best.cost) best = { pattern, ...placed }
-  }
-  if (!best) return null
-  // which player of a side gets which of its capitals is drawn at random
-  const pool: Record<Agenda, string[]> = { guardian: [], corruptor: [] }
-  capitals
-    .map((c, i) => ({ c, i, k: rand() }))
-    .sort((a, b) => a.k - b.k)
-    .forEach(({ c, i }) => pool[best!.pattern[i]].push(c.id))
-  return { capitals: agendas.map((a) => pool[a].pop()!), sites: best.sites, cost: best.cost }
-}
 
 /**
  * What lies in a tile nobody has held yet, settled the first time it is taken: 2D6 on the Tile Type
@@ -411,7 +394,9 @@ function moveArmy(c: Campaign, destId: string): Campaign {
 
   activeArmy.hexId = destId
   activeArmy.movedThisTurn = true
-  if (destHex.owner !== active.id) {
+  // an ally's land is marched through, not taken (Oblivion p88: players of an Agenda are one team)
+  const allied = !!destHex.owner && destHex.owner !== active.id && sameSide(next, destHex.owner, active.id)
+  if (destHex.owner !== active.id && !allied) {
     const previous = destHex.owner ? (next.players.find((p) => p.id === destHex.owner) ?? null) : null
     const found = discover(destHex)
     const story = conquestStory(next, active, destHex, previous, next.nextLogId)
@@ -468,7 +453,8 @@ function resolveBattle(c: Campaign, side: 'attacker' | 'defender', notes: Battle
   if (retreatId) loserArmy.hexId = retreatId
 
   const heldBefore = hex.owner
-  hex.owner = winnerId
+  // a battle won on an ally's land leaves it the ally's
+  if (!(hex.owner && hex.owner !== winnerId && sameSide(next, hex.owner, winnerId))) hex.owner = winnerId
   discover(hex)
 
   winner.battlesWon += 1

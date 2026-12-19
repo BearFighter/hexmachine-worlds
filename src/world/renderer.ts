@@ -12,7 +12,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import type { Campaign, Heraldry, Hex } from '../campaign/types'
 import { calendarOf, frontsAt, seasonalAnomaly, seasonWeights, weatherMap } from '../campaign/weather'
 import { asset } from '../campaign/assets'
-import { objectiveOf, SCENARIO } from '../campaign/oblivion'
+import { allSites, objectiveOf } from '../campaign/oblivion'
 import { TILES } from './catalog'
 import { DIRECTIONS, fromWorld, key, toWorld } from './hexgrid'
 import { createTableMaterial } from './tableMaterial'
@@ -1195,13 +1195,13 @@ void main() {
         const o = objectiveOf(c, p.id)
         if (o) due.set(o.hexId, [...(due.get(o.hexId) ?? []), p.name])
       }
-      for (const [id, hexId] of Object.entries(c.oblivion.sites)) {
+      for (const { scenario, hexId } of allSites(c)) {
         const h = c.hexes.find((x) => x.id === hexId)
         if (!h) continue
         const el = document.createElement('div')
         el.className = `site-label${due.has(hexId) ? ' objective' : ''}`
         const name = document.createElement('b')
-        name.textContent = SCENARIO[id].name
+        name.textContent = scenario.name
         el.append(name)
         if (due.has(hexId)) {
           const who = document.createElement('span')
@@ -1212,7 +1212,7 @@ void main() {
         const w = toWorld(h)
         label.position.set(w.x, due.has(hexId) ? 1.5 : 0.9, w.z)
         // the Portal, where the campaign ends, is named from afar too
-        label.userData.band = due.has(hexId) ? 'all' : id === 'gateway' ? 'far' : 'near'
+        label.userData.band = due.has(hexId) ? 'all' : scenario.id === 'gateway' ? 'far' : 'near'
         this.labels.add(label)
       }
     }

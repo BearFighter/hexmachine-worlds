@@ -82,9 +82,22 @@ const MIRRORS: [string, string][] = [
 
 /** Oblivion is written for 2 to 4 players (p87). */
 export const OBLIVION_MAX_PLAYERS = 4
-/** One tile for every scenario of the tree (Damon), and a capital each. */
+/** Pairs of prologue opponents, and so neutral zones: one with two players, two with three or four. */
+export function zoneCount(players: number): number {
+  return players === 2 ? 1 : 2
+}
+/**
+ * The land of an Oblivion map (Damon): a capital each, a tile for every scenario of tiers 2 to 5, and a
+ * neutral zone of the three prologue tiles between each pair of prologue opponents.
+ */
 export function oblivionLand(players: number): number {
-  return SCENARIOS.length + players
+  return players + (SCENARIOS.length - PROLOGUE.length) + PROLOGUE.length * zoneCount(players)
+}
+
+/** A neutral zone: the two players who open the campaign across it, and its tiles in the order they are fought. */
+export interface Zone {
+  players: [string, string]
+  hexes: string[]
 }
 
 export interface OblivionPlayer {
@@ -103,8 +116,10 @@ export interface OblivionPlayer {
 
 export interface OblivionState {
   tier: 1 | 2 | 3 | 4 | 5
-  /** Scenario id to the hex it is fought on. */
+  /** Scenario id to the hex it is fought on, for tiers 2 to 5. */
   sites: Record<string, string>
+  /** Tier 1: the neutral zones, each with its own Doomed Patrol, Rising Tensions and Border War tile. */
+  zones: Zone[]
   players: Record<string, OblivionPlayer>
   winner?: Agenda
 }
@@ -141,35 +156,21 @@ export function sameSide(c: Campaign, a: string, b: string): boolean {
   return !!o && o.players[a]?.agenda === o.players[b]?.agenda
 }
 
-function opponents(c: Campaign, playerId: string): string[] {
-  return c.players.filter((p) => !sameSide(c, p.id, playerId)).map((p) => p.id)
-}
-
 /**
  * Tier 1 (p88): each player plays the three prologue scenarios in order against one opponent of the
  * other Agenda; with three players the one alone on their Agenda plays them twice, once against each.
- * "Each player chooses an opponent": here the choice is made by whom they first meet at Doomed Patrol.
+ * "Each player chooses an opponent": here the opponent is the player across the neutral zone.
  */
-function prologueFoes(c: Campaign, playerId: string): string[] {
-  const o = c.oblivion!
-  const foes = opponents(c, playerId)
-  const mine = o.players[playerId]
-  // alone on the Agenda: plays every opponent
-  if (c.players.filter((p) => sameSide(c, p.id, playerId)).length === 1) return foes
-  const chosen = Object.keys(mine.prologue)
-  if (chosen.length) return chosen
-  // not yet paired: anyone of the other Agenda who is free, or who plays everyone
-  return foes.filter((f) => {
-    const alone = c.players.filter((p) => sameSide(c, p.id, f)).length === 1
-    return alone || Object.keys(o.players[f].prologue).length === 0
-  })
+function zonesOf(c: Campaign, playerId: string): Zone[] {
+  return c.oblivion!.zones.filter((z) => z.players.includes(playerId))
+}
+
+function zoneStep(c: Campaign, z: Zone): number {
+  return c.oblivion!.players[z.players[0]].prologue[z.players[1]] ?? 0
 }
 
 function prologueDone(c: Campaign, playerId: string): boolean {
-  const mine = c.oblivion!.players[playerId]
-  const alone = c.players.filter((p) => sameSide(c, p.id, playerId)).length === 1
-  const need = alone ? opponents(c, playerId) : Object.keys(mine.prologue)
-  return need.length > 0 && need.every((f) => (mine.prologue[f] ?? 0) >= PROLOGUE.length)
+  return zonesOf(c, playerId).every((z) => zoneStep(c, z) >= PROLOGUE.length)
 }
 
 /** Has this player played what this tier asks of them? */
@@ -187,10 +188,13 @@ export function objectiveOf(c: Campaign, playerId: string): { scenario: Scenario
   if (!o || o.winner) return null
   let id: string | null = null
   if (o.tier === 1) {
-    if (prologueDone(c, playerId)) return null
-    const mine = o.players[playerId]
-    const progress = prologueFoes(c, playerId).map((f) => mine.prologue[f] ?? 0)
-    id = PROLOGUE[Math.min(...progress, PROLOGUE.length - 1)]
+    // the zone furthest behind first
+    const open = zonesOf(c, playerId)
+      .filter((z) => zoneStep(c, z) < PROLOGUE.length)
+      .sort((x, y) => zoneStep(c, x) - zoneStep(c, y))[0]
+    if (!open) return null
+    const step = zoneStep(c, open)
+    return { scenario: SCENARIO[PROLOGUE[step]], hexId: open.hexes[step] }
   } else if (o.tier === 5) id = FINALE
   else if (!o.players[playerId].played) id = o.players[playerId].active
   return id ? { scenario: SCENARIO[id], hexId: o.sites[id] } : null
@@ -201,7 +205,19 @@ export function siteOf(c: Campaign, hexId: string): Scenario | null {
   const o = c.oblivion
   if (!o) return null
   const id = Object.keys(o.sites).find((s) => o.sites[s] === hexId)
-  return id ? SCENARIO[id] : null
+  if (id) return SCENARIO[id]
+  for (const z of o.zones) if (z.hexes.includes(hexId)) return SCENARIO[PROLOGUE[z.hexes.indexOf(hexId)]]
+  return null
+}
+
+/** Every scenario tile on the map. */
+export function allSites(c: Campaign): { scenario: Scenario; hexId: string }[] {
+  const o = c.oblivion
+  if (!o) return []
+  return [
+    ...o.zones.flatMap((z) => z.hexes.map((hexId, i) => ({ scenario: SCENARIO[PROLOGUE[i]], hexId }))),
+    ...Object.entries(o.sites).map(([id, hexId]) => ({ scenario: SCENARIO[id], hexId })),
+  ]
 }
 
 /**
@@ -213,9 +229,10 @@ export function missionAt(c: Campaign, hexId: string, a: string, b: string): Mis
   const o = c.oblivion
   if (!o || o.winner || sameSide(c, a, b)) return null
   if (o.tier === 1) {
-    if (!prologueFoes(c, a).includes(b) || !prologueFoes(c, b).includes(a)) return null
-    const step = o.players[a].prologue[b] ?? 0
-    if (step >= PROLOGUE.length || o.sites[PROLOGUE[step]] !== hexId) return null
+    const zone = o.zones.find((z) => z.players.includes(a) && z.players.includes(b))
+    if (!zone) return null
+    const step = zoneStep(c, zone)
+    if (step >= PROLOGUE.length || zone.hexes[step] !== hexId) return null
     return { scenario: PROLOGUE[step] }
   }
   if (o.tier === 5) return o.sites[FINALE] === hexId ? { scenario: FINALE } : null
@@ -280,10 +297,11 @@ function nextTier(c: Campaign): string[] {
   return out
 }
 
-export function startOblivion(agendas: Record<string, Agenda>, sites: Record<string, string>): OblivionState {
+export function startOblivion(agendas: Record<string, Agenda>, sites: Record<string, string>, zones: Zone[]): OblivionState {
   return {
     tier: 1,
     sites,
+    zones,
     players: Object.fromEntries(
       Object.entries(agendas).map(([id, agenda]) => [id, { agenda, prologue: {}, active: null, played: false, omenDraws: 0 }]),
     ),
@@ -309,67 +327,187 @@ export function marchDistances(hexes: Hex[], fromId: string): Map<string, number
   return dist
 }
 
+/** How an Oblivion campaign is set out on a laid map. Players are numbered as on the setup screen. */
+export interface OblivionLayout {
+  /** Each player's capital. */
+  capitals: string[]
+  /** Scenario id to hex, tiers 2 to 5. */
+  sites: Record<string, string>
+  zones: { players: [number, number]; hexes: string[] }[]
+  /** Hex id to the player who holds it at the start. */
+  territory: Record<string, number>
+  /** Where each army starts: on its own land beside the Doomed Patrol tile. */
+  armies: string[]
+  /** How unequal the layout is (0 is perfectly equal marches for both sides). */
+  cost: number
+}
+
+function permutations<T>(items: T[]): T[][] {
+  if (items.length <= 1) return [items]
+  return items.flatMap((x, i) => permutations([...items.slice(0, i), ...items.slice(i + 1)]).map((rest) => [x, ...rest]))
+}
+
+/** The ways of pairing prologue opponents (p88): one opponent each, or every opponent for a player alone on their Agenda. */
+function pairings(agendas: Agenda[]): [number, number][][] {
+  const g = agendas.map((a, i) => (a === 'guardian' ? i : -1)).filter((i) => i >= 0)
+  const k = agendas.map((a, i) => (a === 'corruptor' ? i : -1)).filter((i) => i >= 0)
+  if (g.length === 1) return [k.map((c) => [g[0], c] as [number, number])]
+  if (k.length === 1) return [g.map((x) => [x, k[0]] as [number, number])]
+  return [
+    [[g[0], k[0]], [g[1], k[1]]],
+    [[g[0], k[1]], [g[1], k[0]]],
+  ]
+}
+
 /**
- * Which scenario is fought on which tile. Damon: the map is "a tactical wargame fighting over territory
- * starting on equal footing", so the sites are set out for equal marches:
- *  - the three prologue sites and the finale as near the same march from every capital as the land allows;
- *  - each Guardian scenario and the Corruptor scenario at the same place on the tree (A War for Peace and
- *    Fueling the Fire, and so on) the same march from their own side's capitals, and the same march from
- *    the other side's, who must come to it as Antagonist.
- * `finale` is fixed first by the caller (the Portal tile needs land all round it).
- * Returns the sites and how unequal the best layout found is (0 is perfectly equal).
+ * Set an Oblivion campaign out on a laid map (Damon, 2026-12-19: like the opening of a Planetside 2
+ * continent, "all factions have territory leading up to neutral territory that separates them", so the
+ * first battles can be fought on turn 1 and territory is pushed back and forth from there).
+ *  - Each side holds the tiles of its own scenarios: the six Guardian scenarios are Guardian land, the six
+ *    Corruptor scenarios Corruptor land, shared out between the players of a side, round their capitals.
+ *  - Between each pair of prologue opponents lies a neutral zone: their Doomed Patrol, Rising Tensions
+ *    and Border War tiles, as near the same march from both capitals as the land allows.
+ *  - The Portal is neutral, as near the same march from every capital as the land allows.
+ * Within a side's land the scenarios are placed for equal footing: each Guardian scenario and the
+ * Corruptor scenario at the same place on the tree the same march from their own capitals and from the
+ * other side's. Null when the land cannot be set out this way.
  */
-export function placeSites(
-  hexes: Hex[],
-  capitals: { hexId: string; agenda: Agenda }[],
-  finaleHexId: string,
-  seed: number,
-): { sites: Record<string, string>; cost: number } {
+export function layOutOblivion(hexes: Hex[], capitalSites: string[], portalOk: Set<string>, agendas: Agenda[], seed: number): OblivionLayout | null {
+  const n = agendas.length
+  if (capitalSites.length < n) return null
   const rand = mulberry32((seed ^ 0x0b11f10) >>> 0)
-  const dist = new Map(capitals.map((c) => [c.hexId, marchDistances(hexes, c.hexId)]))
-  const mean = (hexId: string, agenda: Agenda) => {
-    const from = capitals.filter((c) => c.agenda === agenda)
-    return from.reduce((sum, c) => sum + (dist.get(c.hexId)!.get(hexId) ?? 99), 0) / from.length
-  }
-  const spread = (hexId: string) => {
-    const d = capitals.map((c) => dist.get(c.hexId)!.get(hexId) ?? 99)
-    return Math.max(...d) - Math.min(...d)
-  }
-  const taken = new Set([...capitals.map((c) => c.hexId), finaleHexId])
-  const free = hexes.filter((h) => !taken.has(h.id)).map((h) => h.id)
-  const ids = SCENARIOS.filter((s) => s.id !== FINALE).map((s) => s.id)
-  const coastal = new Set(hexes.filter((h) => h.pack === 'coastal').map((h) => h.id))
-  const cost = (at: Record<string, string>) => {
-    let total = 0
-    for (const p of PROLOGUE) total += spread(at[p]) * 2
-    for (const [g, k] of MIRRORS)
-      total += Math.abs(mean(at[g], 'guardian') - mean(at[k], 'corruptor')) + Math.abs(mean(at[g], 'corruptor') - mean(at[k], 'guardian'))
-    // Burial at Sea is a raid on a fishing village (p102): on the coast where that costs no fairness
-    if (!coastal.has(at['burial-at-sea'])) total += 0.25
-    return total
-  }
-  let best: Record<string, string> | null = null
-  let bestCost = Infinity
-  for (let start = 0; start < 4; start++) {
-    const order = free.map((id) => ({ id, k: rand() })).sort((a, b) => a.k - b.k).map((x) => x.id)
-    // every free tile has a slot; the first fifteen slots are the scenarios
-    const slots = [...order]
-    const at = () => Object.fromEntries(ids.map((id, i) => [id, slots[i]]))
-    let now = cost(at())
-    for (let step = 0; step < 1200 && now > 0; step++) {
-      const i = Math.floor(rand() * ids.length)
-      const j = Math.floor(rand() * slots.length)
-      if (i === j) continue
-      ;[slots[i], slots[j]] = [slots[j], slots[i]]
-      const next = cost(at())
-      if (next <= now) now = next
-      else [slots[i], slots[j]] = [slots[j], slots[i]]
+  const byId = new Map(hexes.map((h) => [h.id, h]))
+  const beside = (a: string, b: string) => neighbors(byId.get(a)!).some((x) => key(x.q, x.r) === b)
+  const from = new Map(capitalSites.map((id) => [id, marchDistances(hexes, id)]))
+  if ([...from.values()].some((m) => m.size < hexes.length)) return null // land in pieces
+  const free = hexes.filter((h) => !capitalSites.slice(0, n).includes(h.id)).map((h) => h.id)
+  const sideSize = (a: Agenda) => agendas.filter((x) => x === a).length
+  // on the coast: a hex at the rim of the board, with the shore beside it (the board itself is inland)
+  const cellsAt = new Set(hexes.map((h) => `${h.q},${h.r}`))
+  const around = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]]
+  const coastal = new Set(hexes.filter((h) => around.some(([dq, dr]) => !cellsAt.has(`${h.q + dq},${h.r + dr}`))).map((h) => h.id))
+  let best: OblivionLayout | null = null
+
+  for (const capitals of permutations(capitalSites.slice(0, n))) {
+    const d = (p: number, h: string) => from.get(capitals[p])!.get(h)!
+    for (const pairs of pairings(agendas)) {
+      // one slot for every free tile: land of a player, a tile of a zone, or the Portal
+      type Slot = { land: number } | { zone: number } | { portal: true }
+      const slots: Slot[] = []
+      agendas.forEach((a, p) => {
+        for (let i = 0; i < 6 / sideSize(a); i++) slots.push({ land: p })
+      })
+      pairs.forEach((_, z) => {
+        for (let i = 0; i < PROLOGUE.length; i++) slots.push({ zone: z })
+      })
+      slots.push({ portal: true })
+      if (slots.length !== free.length) return null
+      const fit = (h: string, s: Slot): number => {
+        if ('land' in s) return d(s.land, h)
+        if ('zone' in s) {
+          const [a, b] = pairs[s.zone]
+          return Math.abs(d(a, h) - d(b, h)) * 3 + (d(a, h) + d(b, h)) * 0.5
+        }
+        const all = agendas.map((_, p) => d(p, h))
+        return (portalOk.has(h) ? 0 : 1000) + (Math.max(...all) - Math.min(...all)) * 3 + all.reduce((x, y) => x + y, 0) / n * 0.5
+      }
+      let at: string[] | null = null
+      let atCost = Infinity
+      for (let start = 0; start < 3; start++) {
+        const order = free.map((id) => ({ id, k: rand() })).sort((x, y) => x.k - y.k).map((x) => x.id)
+        for (let improved = true; improved; ) {
+          improved = false
+          for (let i = 0; i < order.length; i++)
+            for (let j = i + 1; j < order.length; j++) {
+              const now = fit(order[i], slots[i]) + fit(order[j], slots[j])
+              const swapped = fit(order[j], slots[i]) + fit(order[i], slots[j])
+              if (swapped < now - 1e-9) {
+                ;[order[i], order[j]] = [order[j], order[i]]
+                improved = true
+              }
+            }
+        }
+        const total = order.reduce((sum, h, i) => sum + fit(h, slots[i]), 0)
+        if (total < atCost) {
+          atCost = total
+          at = order
+        }
+      }
+      if (!at || atCost >= 1000) continue
+      const land: string[][] = agendas.map(() => [])
+      const zoneTiles: string[][] = pairs.map(() => [])
+      let portal = ''
+      at.forEach((h, i) => {
+        const s = slots[i]
+        if ('land' in s) land[s.land].push(h)
+        else if ('zone' in s) zoneTiles[s.zone].push(h)
+        else portal = h
+      })
+      // each realm in one piece with its capital
+      const whole = land.every((tiles, p) => {
+        const mine = hexes.filter((h) => h.id === capitals[p] || tiles.includes(h.id))
+        return marchDistances(mine, capitals[p]).size === mine.length
+      })
+      if (!whole) continue
+      // Doomed Patrol on a zone tile that touches both realms, so both armies can reach it on turn 1
+      const realm = (p: number) => [capitals[p], ...land[p]]
+      const zones: OblivionLayout['zones'] = []
+      const armies: string[] = agendas.map(() => '')
+      let ok = true
+      pairs.forEach(([a, b], z) => {
+        const first = zoneTiles[z].find((t) => realm(a).some((h) => beside(h, t)) && realm(b).some((h) => beside(h, t)))
+        if (!first) {
+          ok = false
+          return
+        }
+        const rest = zoneTiles[z].filter((t) => t !== first).sort((x, y) => Number(beside(y, first)) - Number(beside(x, first)))
+        zones.push({ players: [a, b], hexes: [first, ...rest] })
+        for (const p of [a, b]) if (!armies[p]) armies[p] = [...land[p], capitals[p]].find((h) => beside(h, first))!
+      })
+      if (!ok) continue
+      // the scenarios within each side's land, for equal marches
+      const sideLand = (a: Agenda) => agendas.flatMap((x, p) => (x === a ? land[p] : []))
+      const mean = (h: string, a: Agenda) => {
+        const ps = agendas.map((x, p) => (x === a ? p : -1)).filter((p) => p >= 0)
+        return ps.reduce((sum, p) => sum + d(p, h), 0) / ps.length
+      }
+      const gs = sideLand('guardian')
+      const ks = sideLand('corruptor')
+      const unequal = () => {
+        let total = 0
+        MIRRORS.forEach((_, i) => {
+          total += Math.abs(mean(gs[i], 'guardian') - mean(ks[i], 'corruptor')) + Math.abs(mean(gs[i], 'corruptor') - mean(ks[i], 'guardian'))
+        })
+        // Burial at Sea is a raid on a fishing village (p102): on the coast where that costs no fairness
+        if (!coastal.has(ks[2])) total += 0.25
+        return total
+      }
+      let now = unequal()
+      for (let step = 0; step < 600 && now > 0; step++) {
+        const side = rand() < 0.5 ? gs : ks
+        const i = Math.floor(rand() * 6)
+        const j = Math.floor(rand() * 6)
+        if (i === j) continue
+        ;[side[i], side[j]] = [side[j], side[i]]
+        const next = unequal()
+        if (next <= now) now = next
+        else [side[i], side[j]] = [side[j], side[i]]
+      }
+      const everyone = agendas.map((_, p) => d(p, portal))
+      const cost =
+        now +
+        (Math.max(...everyone) - Math.min(...everyone)) * 2 +
+        zones.reduce((sum, z) => sum + z.hexes.reduce((s2, h) => s2 + Math.abs(d(z.players[0], h) - d(z.players[1], h)), 0), 0)
+      if (best && cost >= best.cost) continue
+      const sites: Record<string, string> = { [FINALE]: portal }
+      MIRRORS.forEach(([g, k], i) => {
+        sites[g] = gs[i]
+        sites[k] = ks[i]
+      })
+      const territory: Record<string, number> = {}
+      land.forEach((tiles, p) => tiles.forEach((h) => (territory[h] = p)))
+      best = { capitals, sites, zones, territory, armies, cost }
     }
-    if (now < bestCost) {
-      bestCost = now
-      best = at()
-    }
-    if (bestCost === 0) break
   }
-  return { sites: { ...best!, [FINALE]: finaleHexId }, cost: bestCost + spread(finaleHexId) * 2 }
+  return best
 }

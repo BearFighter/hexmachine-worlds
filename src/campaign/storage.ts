@@ -1,13 +1,13 @@
 import type { Campaign } from './types'
 
-const KEY = 'immoren-campaign-v2'
+const KEY = 'hexmachine-campaign-v3'
 
 export function loadCampaign(): Campaign | null {
   try {
     const raw = localStorage.getItem(KEY)
     if (!raw) return null
     const parsed = JSON.parse(raw) as Campaign
-    if (!parsed || parsed.version !== 2 || !Array.isArray(parsed.hexes)) return null
+    if (!parsed || parsed.version !== 3 || !Array.isArray(parsed.hexes)) return null
     return parsed
   } catch {
     return null

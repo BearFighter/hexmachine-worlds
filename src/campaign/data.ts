@@ -1,63 +1,74 @@
-import type { TerrainType } from './types'
+import type { Hex, Settlement } from './types'
 
-export interface TerrainDef {
-  type: TerrainType
+type LandPack = Hex['pack']
+
+export interface PackDef {
   label: string
-  /** Paper-map wash color for this terrain. */
-  color: string
-  /** War Chest income per round while controlled. */
-  income: number
+  /** Mighty Empires p4-5 description of the pack. */
   description: string
-  /** Suggested MK4 battlefield setup for a battle fought on this hex. */
-  battlefield: string
+  /** Mighty Empires p52 Terrain Table column used to set up a tabletop battle on this tile. */
+  terrainTableColumn: string
 }
 
-export const TERRAIN: Record<TerrainType, TerrainDef> = {
-  field: {
-    type: 'field',
-    label: 'Field',
-    color: '#c9b784',
-    income: 1,
-    description: 'Open farmland.',
-    battlefield:
-      'Open farmland: mostly open terrain. Scatter Tall Grass, one patch of Rough Terrain and a Shallow Water feature.',
+/** Mighty Empires tile packs (p4-5). */
+export const PACKS: Record<LandPack, PackDef> = {
+  lowland: {
+    label: 'Lowland',
+    description: 'Open plains, forests and low hills.',
+    terrainTableColumn: 'Lowland',
   },
-  forest: {
-    type: 'forest',
-    label: 'Forest',
-    color: '#93a478',
-    income: 1,
-    description: 'Dense woodland.',
-    battlefield:
-      'Dense woodland: several Forests cover the battlefield. Forests grant concealment and can block line of sight.',
+  highland: {
+    label: 'Highland',
+    description: 'Hills and mountains, with areas of plain or forest.',
+    terrainTableColumn: 'Highland',
   },
-  hillside: {
-    type: 'hillside',
-    label: 'Hillside',
-    color: '#bfa67f',
-    income: 1,
-    description: 'Broken high ground.',
-    battlefield:
-      'Broken high ground: place two or three Hills. Watch elevation for line of sight and charges.',
+  riverValley: {
+    label: 'River Valley',
+    description: 'A stretch of river running from one edge to another.',
+    terrainTableColumn: 'River',
   },
-  town: {
-    type: 'town',
-    label: 'Town',
-    color: '#c9ac85',
-    income: 2,
-    description: 'A bustling settlement.',
-    battlefield:
-      'Built-up ground: several Buildings plus Rubble and Obstacles such as walls and fences.',
+  coastal: {
+    label: 'Coastal',
+    description: 'A stretch of coast.',
+    terrainTableColumn: 'Coastal',
   },
-  keep: {
-    type: 'keep',
-    label: 'Keep',
-    color: '#a3a7a3',
-    income: 2,
-    description: 'A fortified stronghold.',
-    battlefield:
-      'Fortified stronghold: a large Building or fortification as the centerpiece, with Obstructions and Trenches around it. The defender holds the keep.',
+}
+
+export interface SettlementDef {
+  label: string
+  /** Revenue value in crowns (Mighty Empires p42). */
+  revenue: number
+  description: string
+}
+
+/** Tile Type chart results (p13) and their revenue values (p42). */
+export const SETTLEMENTS: Record<Settlement, SettlementDef> = {
+  none: { label: 'Unclaimed', revenue: 0, description: 'Unexplored by any realm.' },
+  barren: { label: 'Barren', revenue: 0, description: 'Windswept, infertile, sparsely inhabited if at all (p13).' },
+  village: {
+    label: 'Village',
+    revenue: 1,
+    description: 'Fertile, productive land: villages, farms and small market towns (p13).',
   },
+  fortress: {
+    label: 'Fortress',
+    revenue: 1,
+    description: 'A great castle built to defend the realm, with villages and farms around it (p13).',
+  },
+  city: { label: 'City', revenue: 2, description: 'A city with outlying villages and communities (p13).' },
+  capital: { label: 'Capital City', revenue: 4, description: 'The very heart of the realm (p13).' },
+}
+
+/** 2D6 Tile Type chart (p13): index = roll - 2. */
+export const TILE_TYPE_CHART: Record<LandPack, Array<Exclude<Settlement, 'none' | 'capital'>>> = {
+  lowland: ['barren', 'barren', 'barren', 'barren', 'village', 'village', 'village', 'fortress', 'fortress', 'city', 'city'],
+  highland: ['barren', 'barren', 'barren', 'barren', 'barren', 'barren', 'village', 'village', 'fortress', 'fortress', 'city'],
+  riverValley: ['barren', 'barren', 'barren', 'village', 'village', 'village', 'village', 'fortress', 'city', 'city', 'city'],
+  coastal: ['barren', 'barren', 'barren', 'barren', 'barren', 'village', 'village', 'village', 'fortress', 'city', 'city'],
+}
+
+export function battlefieldText(hex: Hex): string {
+  return `Roll the battlefield on the Mighty Empires Terrain Table (p52), ${PACKS[hex.pack].terrainTableColumn} column.`
 }
 
 // Ink colors, warm enough to sit on parchment.

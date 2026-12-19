@@ -1,0 +1,40 @@
+# Where the app departs from the rulebooks, and what is still undecided
+
+The rules come from the files in this folder (see README.md). This file lists every place the app had to
+make a choice the books do not cover, because Hexton Hills tiles replace the 1990 Mighty Empires tiles,
+and every rule question that is still open. Nothing here is a new game mechanic: each item is either a
+mapping of Hexton tiles onto the 1990 procedure, or a blank waiting for Damon's ruling.
+
+## Adaptations (made so the map can be built at all)
+
+| # | Rulebook says | Hexton reality | What the app does |
+|---|---|---|---|
+| A1 | Each 1990 tile has six printed edge terrains (p6). | Hexton tiles have no printed edges. | Edges are **measured from each tile mesh** (`tools/tile_pipeline/edge_profile.py`, `classify_edges.py`): river channels (bed < 0.55 mm at the middle of an edge), sea and coast (water < 1.15 mm along the edge) are read from the sculpt; land edges take the tile family's terrain (mountains = Mountain, hills = Hill, woodland = Forest, else Plain), because every Hexton tile meets its neighbours at ground level. Checked by eye on top-down sheets. |
+| A2 | Rivers rise in highland tiles with river sources (p5, p7). | No Hexton mountain tile has a river. | Single-exit river tiles (springs/ponds: AV01, AV09, AV39-AV42) may also be laid against a Mountain or Hill edge as a river's source. They are also the lake tiles (p10 rule 6). |
+| A3 | 6 capital tiles are mixed into the packs (p7). | Hexton has no capital tiles. | After the map is laid, 6 land tiles are marked as capital tiles, at least two tiles apart (p12 rule 12). Players then choose in dice order (p13). |
+| A4 | One forked tile, one swamp tile, one lake tile (p10-11). | Hexton has 4 three-way river tiles, 16 marsh tiles, 6 single-exit tiles. | The forked tile and the swamp tile are one draw each; when drawn, any variant that fits is used. Single-exit tiles are each a tile. |
+| A5 | Sea has no tiles ("Sea - None", p6). | Ocean tiles exist (AO01-AO09). | Ocean tiles are drawn beyond sea-facing coast edges for looks only; they are not campaign hexes. |
+| A6 | Settlements are models placed on the tile (p13). | Hexton models settlements as whole tiles. | A village / fortress / city tile is shown instead of the terrain tile only when its rivers, coast and sea edges line up exactly and it comes from the same pack; otherwise the terrain tile stays and a flag marks the settlement. Presentation only: the hex keeps its pack for every rule. |
+| A7 | Mountain peaks point to a corner, oriented "up" (p7-8). | Hexton tiles are fully 3D, no print orientation. | Not applied. |
+| A8 | Roads are not in Mighty Empires. | Hexton road tiles (AR01-AR28), mines (AQ), camps (AI), legendaries (AL) exist. | Not laid. Legendaries could match the White Dwarf wilderness locations (AL05 Wizard's Tower); waiting for a ruling. |
+
+## Open questions for Damon
+
+1. **Pack sizes.** The 1990 box has 112 tiles in four packs; the split per pack is not printed in the rulebook or
+   anywhere found online. The app uses each distinct Hexton tile once per pack (Highland 11, Lowland 20,
+   River Valley ~43, Coastal ~21), which lays a 50-70 tile continent. `MapgenOptions.packCopies` doubles it.
+   What size should a map be?
+2. **How the three systems fit together.** Mighty Empires is a season/winter campaign with banners, baggage,
+   scouting, sieges and revenue in crowns; Oblivion is a scenario tree with Agendas and Omen cards; MK4
+   fights the battles at 30-100 point encounter levels. The app still runs opencode's interim loop (one army
+   per player, march one hex, +5/-10 points, reinforce 5 pts for 5, upkeep 1 per 25 points), which is **not
+   from any of the books**. Which Mighty Empires phases should the app run, and how do Oblivion tiers and
+   scenarios attach to Mighty Empires battles?
+3. **Revenue timing.** Mighty Empires gathers revenue once per winter (p42); the interim loop pays it every
+   round. Which?
+4. **Omen cards.** The 20 Omen card texts are not in the Oblivion book (they came as a physical deck).
+   If you have the deck, the app needs the card texts.
+5. **Iron Kingdoms lore on the map.** The map is laid randomly by the Mighty Empires procedure. How should
+   western Immoren appear on it: names for realms and settlements, factions' homeland terrain, or a fixed
+   map of the real kingdoms? (Reference: docs/lore/western-immoren-geography.md.)
+6. **Hexton extras.** Should road tiles, mines, camps and legendary tiles appear, and under which rule?

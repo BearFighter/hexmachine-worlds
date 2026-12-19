@@ -881,3 +881,26 @@ h3 {
     font-size: 2rem;
   }
 }
+
+.hex-world {
+  position: relative;
+}
+.hex-world-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: 'Oswald', sans-serif;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #e9dfc8;
+  background: radial-gradient(circle, rgba(30, 28, 25, 0.55), rgba(30, 28, 25, 0.85));
+  pointer-events: none;
+}
+.battle-title-cap {
+  text-transform: capitalize;
+}
+.hex-tile-code span:last-child {
+  font-variant: small-caps;
+  opacity: 0.75;
+}

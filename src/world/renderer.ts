@@ -1,0 +1,591 @@
+import * as THREE from 'three'
+import { MapControls } from 'three/examples/jsm/controls/MapControls.js'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
+import { Sky } from 'three/examples/jsm/objects/Sky.js'
+import type { Campaign, Hex } from '../campaign/types'
+import { PLAYER_COLORS } from '../campaign/data'
+import { asset } from '../campaign/assets'
+import { TILES } from './catalog'
+import { fromWorld, key, toWorld } from './hexgrid'
+import { createTerrainMaterial, FAMILY, MM } from './terrainMaterial'
+import { createWaterMaterial, hexSheet } from './waterMaterial'
+
+/** Water levels in print mm (see waterMaterial.ts). */
+const RIVER_WATER_MM = 0.62
+const SEA_WATER_MM = 1.15
+const INDEPENDENT = '#d9822b' // Mighty Empires independent flags are orange (p13)
+
+export interface WorldView {
+  campaign: Campaign
+  selectedHexId: string | null
+  reachable: ReadonlySet<string>
+  /** Hexes to pulse gold (capital tiles while capitals are being chosen). */
+  highlight: ReadonlySet<string>
+}
+
+interface Instance {
+  q: number
+  r: number
+  rot: number
+  hexId: string | null
+}
+
+function familyOf(code: string, hex: Hex | null): number {
+  const t = TILES[code]
+  if (!t) return FAMILY.land
+  if (t.settlement.includes('fortress') && hex && (hex.settlement === 'fortress')) return FAMILY.fortress
+  if (code.startsWith('AF')) return FAMILY.fortress
+  if (code.startsWith('EM') || code.startsWith('AS')) return FAMILY.settlement
+  if (t.pack === 'highland') return FAMILY.highland
+  if (t.special === 'swamp') return FAMILY.marsh
+  if (t.pack === 'coastal' || t.pack === 'sea' || t.special === 'riverEnd') return FAMILY.coast
+  if (code.startsWith('AW')) return FAMILY.forest
+  return FAMILY.land
+}
+
+function waterMm(code: string): number {
+  const t = TILES[code]
+  return t && (t.pack === 'sea' || t.pack === 'coastal' || t.special === 'riverEnd') ? SEA_WATER_MM : RIVER_WATER_MM
+}
+
+export class WorldRenderer {
+  readonly renderer: THREE.WebGLRenderer
+  readonly scene = new THREE.Scene()
+  readonly camera = new THREE.PerspectiveCamera(32, 1, 0.05, 400)
+  readonly controls: MapControls
+  private readonly loader = new GLTFLoader()
+  private readonly geometries = new Map<string, { geo: THREE.BufferGeometry; hi: boolean }>()
+  private readonly terrain = new THREE.Group()
+  private readonly markers = new THREE.Group()
+  private readonly materials = new Map<string, THREE.MeshStandardMaterial>()
+  private readonly water = createWaterMaterial()
+  private readonly instanced = new Map<string, { mesh: THREE.InstancedMesh; items: Instance[] }>()
+  private readonly sun = new THREE.DirectionalLight(0xffe2b8, 2.4)
+  private builtFor = ''
+  private view: WorldView | null = null
+  private disposed = false
+  private clock = new THREE.Clock()
+  private raf = 0
+  private framed = false
+  onReady: (() => void) | null = null
+
+  constructor(private readonly container: HTMLElement) {
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping
+    this.renderer.toneMappingExposure = 0.95
+    this.renderer.shadowMap.enabled = true
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    container.appendChild(this.renderer.domElement)
+    this.loader.setMeshoptDecoder(MeshoptDecoder)
+
+    this.controls = new MapControls(this.camera, this.renderer.domElement)
+    this.controls.enableDamping = true
+    this.controls.dampingFactor = 0.08
+    this.controls.screenSpacePanning = false
+    this.controls.minDistance = 1.6
+    this.controls.maxDistance = 60
+    this.controls.maxPolarAngle = Math.PI * 0.43
+    this.controls.minPolarAngle = 0.12
+
+    this.setupAtmosphere()
+    this.scene.add(this.terrain, this.markers)
+    this.loop()
+  }
+
+  private setupAtmosphere(): void {
+    const sky = new Sky()
+    sky.scale.setScalar(300)
+    const u = sky.material.uniforms
+    u.turbidity.value = 6
+    u.rayleigh.value = 1.4
+    u.mieCoefficient.value = 0.006
+    u.mieDirectionalG.value = 0.82
+    const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(58), THREE.MathUtils.degToRad(215))
+    u.sunPosition.value.copy(sunDir)
+    this.scene.add(sky)
+
+    // Image-based light and reflections from the same sky.
+    const pmrem = new THREE.PMREMGenerator(this.renderer)
+    const envScene = new THREE.Scene()
+    const envSky = new Sky()
+    envSky.scale.setScalar(100)
+    Object.assign(envSky.material.uniforms, THREE.UniformsUtils.clone(sky.material.uniforms))
+    envSky.material.uniforms.sunPosition.value.copy(sunDir)
+    envScene.add(envSky)
+    this.scene.environment = pmrem.fromScene(envScene).texture
+    this.scene.environmentIntensity = 0.35
+    pmrem.dispose()
+
+    this.scene.fog = new THREE.FogExp2(0xb9c3c6, 0.012)
+    this.scene.add(new THREE.HemisphereLight(0xcfdcea, 0x4a3d2c, 0.3))
+    this.sun.position.copy(sunDir).multiplyScalar(40)
+    this.sun.castShadow = true
+    this.sun.shadow.mapSize.set(4096, 4096)
+    this.sun.shadow.bias = -0.0004
+    this.sun.shadow.normalBias = 0.02
+    this.scene.add(this.sun, this.sun.target)
+
+    // The table the map lies on: unexplored land beyond the edge of the tiles (p13 rule 5).
+    const table = new THREE.Mesh(
+      new THREE.CircleGeometry(200, 64).rotateX(-Math.PI / 2),
+      new THREE.MeshStandardMaterial({ color: 0x2c2a26, roughness: 1 }),
+    )
+    table.position.y = -0.002
+    table.receiveShadow = true
+    this.scene.add(table)
+  }
+
+  resize(): void {
+    const w = this.container.clientWidth
+    const h = this.container.clientHeight
+    if (!w || !h) return
+    this.renderer.setSize(w, h, false)
+    this.camera.aspect = w / h
+    this.camera.updateProjectionMatrix()
+  }
+
+  /** The hex under a pointer position (client coordinates), or null. */
+  pick(clientX: number, clientY: number): string | null {
+    const rect = this.renderer.domElement.getBoundingClientRect()
+    const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1)
+    const ray = new THREE.Raycaster()
+    ray.setFromCamera(ndc, this.camera)
+    const meshes = [...this.instanced.values()].map((v) => v.mesh)
+    const hit = ray.intersectObjects(meshes, false)[0]
+    let point = hit?.point
+    if (!point) {
+      point = new THREE.Vector3()
+      if (!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.05), point)) return null
+    }
+    const a = fromWorld(point.x, point.z)
+    const id = key(a.q, a.r)
+    return this.view?.campaign.hexes.some((h) => h.id === id) ? id : null
+  }
+
+  setView(view: WorldView): void {
+    this.view = view
+    const sig = `${view.campaign.id}|${view.campaign.hexes.map((h) => h.showTile + h.showRot).join('')}`
+    if (sig !== this.builtFor) {
+      this.builtFor = sig
+      void this.buildTerrain(view.campaign)
+    } else {
+      this.updateStates()
+    }
+    this.buildMarkers()
+  }
+
+  private async loadTile(code: string, level: 'lo' | 'hi'): Promise<THREE.BufferGeometry | null> {
+    try {
+      const gltf = await this.loader.loadAsync(asset(`tiles/${level}/${code}.glb`))
+      let geo: THREE.BufferGeometry | null = null
+      gltf.scene.updateMatrixWorld(true)
+      gltf.scene.traverse((o) => {
+        const mesh = o as THREE.Mesh
+        if (!mesh.isMesh || o.name.endsWith('_col')) return
+        // gltfpack quantizes positions to integers and moves the scale onto the node
+        // (KHR_mesh_quantization); bake the node transform back into float positions.
+        const g = mesh.geometry
+        const src = g.getAttribute('position')
+        const out = new Float32Array(src.count * 3)
+        const v = new THREE.Vector3()
+        for (let i = 0; i < src.count; i++) {
+          v.fromBufferAttribute(src, i).applyMatrix4(mesh.matrixWorld)
+          out[i * 3] = v.x
+          out[i * 3 + 1] = v.y
+          out[i * 3 + 2] = v.z
+        }
+        g.setAttribute('position', new THREE.BufferAttribute(out, 3))
+        g.setAttribute('aProt', new THREE.BufferAttribute(protrusion(out), 1))
+        g.computeBoundingBox()
+        g.computeBoundingSphere()
+        geo = g
+      })
+      return geo
+    } catch {
+      return null
+    }
+  }
+
+  private async buildTerrain(c: Campaign): Promise<void> {
+    const sig = this.builtFor
+    const groups = new Map<string, Instance[]>()
+    const add = (code: string, item: Instance) => {
+      if (!groups.has(code)) groups.set(code, [])
+      groups.get(code)!.push(item)
+    }
+    for (const h of c.hexes) add(h.showTile, { q: h.q, r: h.r, rot: h.showRot, hexId: h.id })
+    for (const s of c.sea) add(s.tile, { q: s.q, r: s.r, rot: s.rot, hexId: null })
+
+    const codes = [...groups.keys()]
+    await Promise.all(
+      codes.map(async (code) => {
+        if (this.geometries.has(code)) return
+        const geo = await this.loadTile(code, 'lo')
+        if (geo) this.geometries.set(code, { geo, hi: false })
+      }),
+    )
+    if (this.disposed || sig !== this.builtFor) return
+
+    for (const { mesh } of this.instanced.values()) this.terrain.remove(mesh)
+    this.instanced.clear()
+    const dummy = new THREE.Object3D()
+    for (const [code, items] of groups) {
+      const g = this.geometries.get(code)
+      if (!g) continue
+      const fam = familyOf(code, null)
+      const wm = waterMm(code)
+      const mk = `${fam}|${wm}`
+      if (!this.materials.has(mk)) this.materials.set(mk, createTerrainMaterial(fam, wm))
+      const mesh = new THREE.InstancedMesh(g.geo, this.materials.get(mk)!, items.length)
+      mesh.castShadow = true
+      mesh.receiveShadow = true
+      mesh.frustumCulled = false
+      items.forEach((it, i) => {
+        const w = toWorld(it)
+        dummy.position.set(w.x, 0, w.z)
+        dummy.rotation.set(0, (Math.PI / 3) * it.rot, 0)
+        dummy.updateMatrix()
+        mesh.setMatrixAt(i, dummy.matrix)
+      })
+      mesh.geometry.setAttribute('aOwner', new THREE.InstancedBufferAttribute(new Float32Array(items.length * 3), 3))
+      mesh.geometry.setAttribute('aState', new THREE.InstancedBufferAttribute(new Float32Array(items.length * 4), 4))
+      mesh.instanceMatrix.needsUpdate = true
+      mesh.computeBoundingSphere()
+      this.terrain.add(mesh)
+      this.instanced.set(code, { mesh, items })
+    }
+
+    // Water sheets: river/marsh level on inland hexes, sea level on coasts and open sea.
+    this.terrain.children.filter((o) => o.userData.water).forEach((o) => this.terrain.remove(o))
+    const cells = [
+      ...c.hexes.map((h) => ({ ...toWorld(h), y: waterMm(h.showTile) * MM })),
+      ...c.sea.map((s) => ({ ...toWorld(s), y: SEA_WATER_MM * MM })),
+    ]
+    const water = new THREE.Mesh(hexSheet(cells, 0.999), this.water)
+    water.userData.water = true
+    water.receiveShadow = true
+    this.terrain.add(water)
+
+    this.fitShadow(c)
+    if (!this.framed) this.frame(c)
+    this.updateStates()
+    this.buildMarkers()
+    this.onReady?.()
+    void this.upgradeToHi(codes, sig)
+  }
+
+  /** Swap each tile to its full-detail mesh as it arrives. */
+  private async upgradeToHi(codes: string[], sig: string): Promise<void> {
+    for (const code of codes) {
+      if (this.disposed || sig !== this.builtFor) return
+      const cur = this.geometries.get(code)
+      if (cur?.hi) continue
+      const geo = await this.loadTile(code, 'hi')
+      if (!geo || this.disposed) continue
+      this.geometries.set(code, { geo, hi: true })
+      const inst = this.instanced.get(code)
+      if (!inst) continue
+      const old = inst.mesh.geometry
+      geo.setAttribute('aOwner', old.getAttribute('aOwner'))
+      geo.setAttribute('aState', old.getAttribute('aState'))
+      inst.mesh.geometry = geo
+      old.dispose()
+    }
+  }
+
+  private bounds(c: Campaign): THREE.Box3 {
+    const box = new THREE.Box3()
+    for (const h of [...c.hexes, ...c.sea]) {
+      const w = toWorld(h)
+      box.expandByPoint(new THREE.Vector3(w.x - 1, 0, w.z - 1))
+      box.expandByPoint(new THREE.Vector3(w.x + 1, 1, w.z + 1))
+    }
+    return box
+  }
+
+  private fitShadow(c: Campaign): void {
+    const box = this.bounds(c)
+    const centre = box.getCenter(new THREE.Vector3())
+    const size = box.getSize(new THREE.Vector3())
+    const r = Math.max(size.x, size.z) * 0.6
+    const cam = this.sun.shadow.camera
+    cam.left = -r
+    cam.right = r
+    cam.top = r
+    cam.bottom = -r
+    cam.near = 1
+    cam.far = 120
+    cam.updateProjectionMatrix()
+    this.sun.target.position.copy(centre)
+    this.sun.position.copy(centre).add(this.sun.position.clone().sub(this.sun.target.position).normalize().multiplyScalar(50))
+  }
+
+  private frame(c: Campaign): void {
+    this.framed = true
+    const land = new THREE.Box3()
+    for (const h of c.hexes) {
+      const w = toWorld(h)
+      land.expandByPoint(new THREE.Vector3(w.x, 0, w.z))
+    }
+    const centre = land.getCenter(new THREE.Vector3())
+    const size = land.getSize(new THREE.Vector3())
+    const dist = Math.max(size.x / this.camera.aspect, size.z) * 1.25 + 4
+    this.controls.target.copy(centre)
+    this.camera.position.set(centre.x, dist * 0.82, centre.z + dist * 0.62)
+    this.controls.maxDistance = Math.max(30, dist * 1.8)
+    this.controls.update()
+  }
+
+  private updateStates(): void {
+    const v = this.view
+    if (!v) return
+    const byId = new Map(v.campaign.hexes.map((h) => [h.id, h]))
+    const color = new THREE.Color()
+    for (const { mesh, items } of this.instanced.values()) {
+      const owner = mesh.geometry.getAttribute('aOwner') as THREE.InstancedBufferAttribute
+      const state = mesh.geometry.getAttribute('aState') as THREE.InstancedBufferAttribute
+      items.forEach((it, i) => {
+        const hex = it.hexId ? byId.get(it.hexId) : undefined
+        let has = 0
+        if (hex?.owner) {
+          const idx = v.campaign.players.findIndex((p) => p.id === hex.owner)
+          // the ink colours are made for parchment; lift them so the border reads on painted terrain
+          color.set(PLAYER_COLORS[idx % PLAYER_COLORS.length]).offsetHSL(0, 0.25, 0.18).convertSRGBToLinear()
+          has = 1
+        } else if (hex && hex.settlement === 'city' && !hex.owner) {
+          color.set(INDEPENDENT).convertSRGBToLinear()
+          has = 0.7
+        }
+        owner.setXYZ(i, color.r, color.g, color.b)
+        state.setXYZW(
+          i,
+          has,
+          hex && hex.id === v.selectedHexId ? 1 : 0,
+          hex && (v.reachable.has(hex.id) || v.highlight.has(hex.id)) ? 1 : 0,
+          0,
+        )
+      })
+      owner.needsUpdate = true
+      state.needsUpdate = true
+    }
+  }
+
+  /** Ground height under a world point, from the tiles. */
+  private groundAt(x: number, z: number): number {
+    const ray = new THREE.Raycaster(new THREE.Vector3(x, 5, z), new THREE.Vector3(0, -1, 0), 0, 10)
+    const hit = ray.intersectObjects([...this.instanced.values()].map((v) => v.mesh), false)[0]
+    return hit ? hit.point.y : 0.06
+  }
+
+  private buildMarkers(): void {
+    const v = this.view
+    if (!v) return
+    for (const child of [...this.markers.children]) {
+      child.traverse((o) => {
+        const m = o as THREE.Mesh | THREE.Sprite
+        if ('material' in m && m.material) {
+          const mats = Array.isArray(m.material) ? m.material : [m.material]
+          mats.forEach((mat) => {
+            ;(mat as THREE.SpriteMaterial).map?.dispose()
+            mat.dispose()
+          })
+        }
+        if ((m as THREE.Mesh).geometry) (m as THREE.Mesh).geometry.dispose()
+      })
+      this.markers.remove(child)
+    }
+    if (!this.instanced.size) return
+    const c = v.campaign
+    const colorOf = (owner: string | null) => {
+      if (!owner) return INDEPENDENT
+      const idx = c.players.findIndex((p) => p.id === owner)
+      return PLAYER_COLORS[idx % PLAYER_COLORS.length]
+    }
+    // Settlement flags (p4: coloured flags show who controls a settlement).
+    for (const h of c.hexes) {
+      const s = h.settlement
+      if (s !== 'village' && s !== 'fortress' && s !== 'city' && s !== 'capital') continue
+      const w = toWorld(h)
+      const x = w.x + 0.42
+      const z = w.z - 0.18
+      const flag = makeFlag(colorOf(h.owner), s === 'capital' ? 0.62 : s === 'city' ? 0.5 : 0.38, s)
+      flag.position.set(x, this.groundAt(x, z), z)
+      this.markers.add(flag)
+    }
+    // Army banners with their point totals.
+    for (const army of c.armies) {
+      const h = c.hexes.find((x) => x.id === army.hexId)
+      if (!h) continue
+      const w = toWorld(h)
+      const x = w.x - 0.35
+      const z = w.z + 0.3
+      const banner = makeArmy(colorOf(army.playerId), army.points)
+      banner.position.set(x, this.groundAt(x, z), z)
+      this.markers.add(banner)
+    }
+  }
+
+  private loop = () => {
+    if (this.disposed) return
+    const t = this.clock.getElapsedTime()
+    for (const m of this.materials.values()) m.userData.uniforms.uTime.value = t
+    this.water.userData.uniforms.uTime.value = t
+    this.controls.update()
+    this.renderer.render(this.scene, this.camera)
+    this.raf = requestAnimationFrame(this.loop)
+  }
+
+  dispose(): void {
+    this.disposed = true
+    cancelAnimationFrame(this.raf)
+    this.controls.dispose()
+    for (const g of this.geometries.values()) g.geo.dispose()
+    for (const m of this.materials.values()) m.dispose()
+    this.water.dispose()
+    this.renderer.dispose()
+    this.renderer.domElement.remove()
+  }
+}
+
+const SETTLEMENT_GLYPH: Record<string, string> = { village: '⌂', fortress: '♜', city: '♛', capital: '♚' }
+
+function labelTexture(text: string, ring: string, font: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas')
+  canvas.width = 128
+  canvas.height = 128
+  const ctx = canvas.getContext('2d')!
+  ctx.beginPath()
+  ctx.arc(64, 64, 52, 0, Math.PI * 2)
+  ctx.fillStyle = 'rgba(28, 23, 17, 0.92)'
+  ctx.fill()
+  ctx.lineWidth = 9
+  ctx.strokeStyle = ring
+  ctx.stroke()
+  ctx.fillStyle = '#f4ead2'
+  ctx.font = `bold ${font}px Georgia, serif`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(text, 64, 68)
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  return tex
+}
+
+function pole(height: number): THREE.Mesh {
+  const m = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.008, 0.01, height, 6).translate(0, height / 2, 0),
+    new THREE.MeshStandardMaterial({ color: 0x2b2118, roughness: 0.7, metalness: 0.2 }),
+  )
+  m.castShadow = true
+  return m
+}
+
+function pennant(color: string, w: number, h: number): THREE.Mesh {
+  const shape = new THREE.Shape()
+  shape.moveTo(0, 0)
+  shape.lineTo(w, h * 0.22)
+  shape.lineTo(w * 0.72, h * 0.5)
+  shape.lineTo(w, h * 0.78)
+  shape.lineTo(0, h)
+  const m = new THREE.Mesh(
+    new THREE.ShapeGeometry(shape),
+    new THREE.MeshStandardMaterial({ color, roughness: 0.75, side: THREE.DoubleSide }),
+  )
+  m.castShadow = true
+  return m
+}
+
+function makeFlag(color: string, height: number, settlement: string): THREE.Group {
+  const g = new THREE.Group()
+  g.add(pole(height))
+  const p = pennant(color, height * 0.42, height * 0.3)
+  p.position.set(0.008, height * 0.66, 0)
+  g.add(p)
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTexture(SETTLEMENT_GLYPH[settlement], color, 66), depthTest: true }))
+  sprite.scale.set(0.2, 0.2, 1)
+  sprite.position.y = height + 0.12
+  g.add(sprite)
+  return g
+}
+
+function makeArmy(color: string, points: number): THREE.Group {
+  const g = new THREE.Group()
+  g.add(pole(0.95))
+  const p = pennant(color, 0.42, 0.34)
+  p.position.set(0.01, 0.55, 0)
+  g.add(p)
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTexture(String(points), color, 56) }))
+  sprite.scale.set(0.34, 0.34, 1)
+  sprite.position.y = 1.12
+  g.add(sprite)
+  return g
+}
+
+/**
+ * Height of each vertex above the tile's "ground" in print mm: the heightmap after a morphological
+ * opening (erode then dilate) with a ~3 mm window, which keeps hills and mountains but removes anything
+ * narrower: trees, boulders, houses. Used by the terrain material to paint canopy, walls and roofs.
+ */
+function protrusion(pos: Float32Array): Float32Array {
+  const cell = 0.5 * MM
+  const n = Math.ceil(2.1 / cell)
+  const half = n / 2
+  const grid = new Float32Array(n * n).fill(-1)
+  const idx = (x: number, z: number) => {
+    const i = Math.min(n - 1, Math.max(0, Math.floor(x / cell + half)))
+    const j = Math.min(n - 1, Math.max(0, Math.floor(z / cell + half)))
+    return j * n + i
+  }
+  const count = pos.length / 3
+  for (let v = 0; v < count; v++) {
+    const k = idx(pos[v * 3], pos[v * 3 + 2])
+    if (pos[v * 3 + 1] > grid[k]) grid[k] = pos[v * 3 + 1]
+  }
+  // fill empty cells from neighbours so the filters see a continuous surface
+  for (let pass = 0; pass < 4; pass++) {
+    for (let j = 0; j < n; j++)
+      for (let i = 0; i < n; i++) {
+        const k = j * n + i
+        if (grid[k] >= 0) continue
+        let best = -1
+        if (i > 0) best = Math.max(best, grid[k - 1])
+        if (i < n - 1) best = Math.max(best, grid[k + 1])
+        if (j > 0) best = Math.max(best, grid[k - n])
+        if (j < n - 1) best = Math.max(best, grid[k + n])
+        if (best >= 0) grid[k] = best
+      }
+  }
+  const r = 3 // cells each side: a 3.5 mm window
+  const filter = (src: Float32Array, pick: (a: number, b: number) => number) => {
+    const tmp = new Float32Array(src.length)
+    const dst = new Float32Array(src.length)
+    for (let j = 0; j < n; j++)
+      for (let i = 0; i < n; i++) {
+        let m = src[j * n + i]
+        for (let d = -r; d <= r; d++) {
+          const ii = i + d
+          if (ii >= 0 && ii < n && src[j * n + ii] >= 0) m = pick(m, src[j * n + ii])
+        }
+        tmp[j * n + i] = m
+      }
+    for (let j = 0; j < n; j++)
+      for (let i = 0; i < n; i++) {
+        let m = tmp[j * n + i]
+        for (let d = -r; d <= r; d++) {
+          const jj = j + d
+          if (jj >= 0 && jj < n && tmp[jj * n + i] >= 0) m = pick(m, tmp[jj * n + i])
+        }
+        dst[j * n + i] = m
+      }
+    return dst
+  }
+  const opened = filter(filter(grid, Math.min), Math.max)
+  const out = new Float32Array(count)
+  for (let v = 0; v < count; v++) {
+    out[v] = (pos[v * 3 + 1] - opened[idx(pos[v * 3], pos[v * 3 + 2])]) / MM
+  }
+  return out
+}

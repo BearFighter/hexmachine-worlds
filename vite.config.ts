@@ -13,8 +13,8 @@ export default defineConfig({
         name: 'HexMachine: Worlds',
         short_name: 'HexMachine',
         description: 'Warmachine MK4 hex campaign tracker',
-        theme_color: '#ece5d4',
-        background_color: '#1e1c19',
+        theme_color: '#1b1a18',
+        background_color: '#1b1a18',
         display: 'standalone',
         start_url: '.',
         scope: '.',
@@ -26,6 +26,22 @@ export default defineConfig({
             sizes: '512x512',
             type: 'image/png',
             purpose: 'maskable',
+          },
+        ],
+      },
+      workbox: {
+        // The terrain tiles are large: cache each one the first time it is shown, so the map works
+        // offline afterwards, instead of downloading every tile at install.
+        globIgnores: ['**/tiles/**'],
+        maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.pathname.includes('/tiles/') && url.pathname.endsWith('.glb'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'hexton-tiles',
+              expiration: { maxEntries: 400 },
+            },
           },
         ],
       },

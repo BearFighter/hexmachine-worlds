@@ -1,0 +1,2691 @@
+{
+ "version": 1,
+ "edgeOrder": "edge i faces 30+60i degrees, counter-clockwise, x right, -z up",
+ "tiles": {
+  "AA01": {
+   "code": "AA01",
+   "name": "Farmland 01",
+   "pack": null,
+   "special": null,
+   "settlement": [
+    "village"
+   ],
+   "edges": [
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 22.38,
+   "built": true
+  },
+  "AA02": {
+   "code": "AA02",
+   "name": "Farmland 02",
+   "pack": null,
+   "special": null,
+   "settlement": [
+    "village"
+   ],
+   "edges": [
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 7.2,
+   "built": true
+  },
+  "AA03": {
+   "code": "AA03",
+   "name": "Farmland 03",
+   "pack": null,
+   "special": null,
+   "settlement": [
+    "village"
+   ],
+   "edges": [
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 5.42,
+   "built": true
+  },
+  "AA04": {
+   "code": "AA04",
+   "name": "Farmland 04",
+   "pack": null,
+   "special": null,
+   "settlement": [
+    "village"
+   ],
+   "edges": [
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 5.14,
+   "built": true
+  },
+  "AA05": {
+   "code": "AA05",
+   "name": "Farmland 05",
+   "pack": null,
+   "special": null,
+   "settlement": [
+    "village"
+   ],
+   "edges": [
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 5.21,
+   "built": true
+  },
+  "AB01": {
+   "code": "AB01",
+   "name": "River crossing 01",
+   "pack": "riverValley",
+   "special": null,
+   "settlement": [
+    "village"
+   ],
+   "edges": [
+    "Plain",
+    "Plain",
+    "River",
+    "Plain",
+    "Plain",
+    "River"
+   ],
+   "heightMaxMm": 7.67,
+   "built": true
+  },
+  "AB02": {
+   "code": "AB02",
+   "name": "River crossing 02",
+   "pack": "riverValley",
+   "special": null,
+   "settlement": [
+    "village"
+   ],
+   "edges": [
+    "Plain",
+    "Plain",
+    "River",
+    "Plain",
+    "Plain",
+    "River"
+   ],
+   "heightMaxMm": 7.92,
+   "built": true
+  },
+  "AB03": {
+   "code": "AB03",
+   "name": "River crossing 03",
+   "pack": "riverValley",
+   "special": null,
+   "settlement": [
+    "village"
+   ],
+   "edges": [
+    "River",
+    "Plain",
+    "Plain",
+    "River",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 8.24,
+   "built": true
+  },
+  "AB04": {
+   "code": "AB04",
+   "name": "River crossing 04",
+   "pack": "riverValley",
+   "special": null,
+   "settlement": [
+    "village"
+   ],
+   "edges": [
+    "Plain",
+    "River",
+    "Plain",
+    "River",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 6.86,
+   "built": true
+  },
+  "AB05": {
+   "code": "AB05",
+   "name": "River crossing 05",
+   "pack": "riverValley",
+   "special": null,
+   "settlement": [
+    "village"
+   ],
+   "edges": [
+    "Plain",
+    "River",
+    "Plain",
+    "Plain",
+    "Plain",
+    "River"
+   ],
+   "heightMaxMm": 7.7,
+   "built": true
+  },
+  "AB06": {
+   "code": "AB06",
+   "name": "River crossing 06",
+   "pack": "riverValley",
+   "special": null,
+   "settlement": [
+    "village"
+   ],
+   "edges": [
+    "River",
+    "Plain",
+    "River",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 8.23,
+   "built": true
+  },
+  "AB07": {
+   "code": "AB07",
+   "name": "River crossing 07",
+   "pack": "riverValley",
+   "special": "fork",
+   "settlement": [],
+   "edges": [
+    "Plain",
+    "River",
+    "Plain",
+    "River",
+    "Plain",
+    "River"
+   ],
+   "heightMaxMm": 8.88,
+   "built": true
+  },
+  "AB08": {
+   "code": "AB08",
+   "name": "River crossing 08",
+   "pack": "riverValley",
+   "special": null,
+   "settlement": [
+    "village"
+   ],
+   "edges": [
+    "Plain",
+    "River",
+    "Plain",
+    "River",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 8.18,
+   "built": true
+  },
+  "AB09": {
+   "code": "AB09",
+   "name": "River crossing 09",
+   "pack": "riverValley",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Plain",
+    "Plain",
+    "River",
+    "Plain",
+    "Plain",
+    "River"
+   ],
+   "heightMaxMm": 9.34,
+   "built": true
+  },
+  "AC01": {
+   "code": "AC01",
+   "name": "Coast 01",
+   "pack": "coastal",
+   "special": "riverEnd",
+   "settlement": [],
+   "edges": [
+    "Sea",
+    "Plain",
+    "Plain",
+    "River",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 6.18,
+   "built": true
+  },
+  "AC02": {
+   "code": "AC02",
+   "name": "Coast 02",
+   "pack": "coastal",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Coast:a",
+    "Coast:b",
+    "Sea",
+    "Sea",
+    "Sea",
+    "Sea"
+   ],
+   "heightMaxMm": 7.22,
+   "built": true
+  },
+  "AC03": {
+   "code": "AC03",
+   "name": "Coast 03",
+   "pack": "coastal",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Coast:a",
+    "Coast:b",
+    "Sea",
+    "Sea",
+    "Sea",
+    "Sea"
+   ],
+   "heightMaxMm": 6.7,
+   "built": true
+  },
+  "AC04": {
+   "code": "AC04",
+   "name": "Coast 04",
+   "pack": "coastal",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Sea",
+    "Sea",
+    "Sea",
+    "Plain",
+    "Plain",
+    "Coast:b"
+   ],
+   "heightMaxMm": 7.95,
+   "built": true
+  },
+  "AC05": {
+   "code": "AC05",
+   "name": "Coast 05",
+   "pack": "coastal",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Sea",
+    "Sea",
+    "Coast:a",
+    "Plain",
+    "Plain",
+    "Coast:b"
+   ],
+   "heightMaxMm": 8.46,
+   "built": true
+  },
+  "AC06": {
+   "code": "AC06",
+   "name": "Coast 06",
+   "pack": "coastal",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Coast:b",
+    "Sea",
+    "Coast:a",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 6.28,
+   "built": true
+  },
+  "AC07": {
+   "code": "AC07",
+   "name": "Coast 07",
+   "pack": "coastal",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Plain",
+    "Coast:b",
+    "Coast:a",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 7.0,
+   "built": true
+  },
+  "AC08": {
+   "code": "AC08",
+   "name": "Coast 08",
+   "pack": "coastal",
+   "special": "riverEnd",
+   "settlement": [],
+   "edges": [
+    "Sea",
+    "Coast:a",
+    "Plain",
+    "River",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 3.39,
+   "built": true
+  },
+  "AC09": {
+   "code": "AC09",
+   "name": "Coast 09",
+   "pack": "coastal",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Coast:a",
+    "Coast:b",
+    "Sea",
+    "Sea",
+    "Sea",
+    "Sea"
+   ],
+   "heightMaxMm": 2.76,
+   "built": true
+  },
+  "AC10": {
+   "code": "AC10",
+   "name": "Coast 10",
+   "pack": "coastal",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Sea",
+    "Sea",
+    "Sea",
+    "Coast:a",
+    "Plain",
+    "Coast:b"
+   ],
+   "heightMaxMm": 3.61,
+   "built": true
+  },
+  "AC11": {
+   "code": "AC11",
+   "name": "Coast 11",
+   "pack": "coastal",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Sea",
+    "Sea",
+    "Coast:a",
+    "Plain",
+    "Plain",
+    "Coast:b"
+   ],
+   "heightMaxMm": 4.22,
+   "built": true
+  },
+  "AC12": {
+   "code": "AC12",
+   "name": "Coast 12",
+   "pack": "coastal",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Coast:b",
+    "Sea",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 3.35,
+   "built": true
+  },
+  "AC13": {
+   "code": "AC13",
+   "name": "Coast 13",
+   "pack": "coastal",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Plain",
+    "Coast:b",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 3.98,
+   "built": true
+  },
+  "AC14": {
+   "code": "AC14",
+   "name": "Coast 14",
+   "pack": "coastal",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Sea",
+    "Sea",
+    "Coast:a",
+    "Plain",
+    "Plain",
+    "Coast:b"
+   ],
+   "heightMaxMm": 6.45,
+   "built": true
+  },
+  "AC15": {
+   "code": "AC15",
+   "name": "Coast 15",
+   "pack": "coastal",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Sea",
+    "Sea",
+    "Coast:a",
+    "Plain",
+    "Plain",
+    "Coast:b"
+   ],
+   "heightMaxMm": 5.63,
+   "built": true
+  },
+  "AC16": {
+   "code": "AC16",
+   "name": "Coast 16",
+   "pack": "coastal",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Sea",
+    "Coast:a",
+    "Coast:b",
+    "Sea",
+    "Sea",
+    "Sea"
+   ],
+   "heightMaxMm": 25.21,
+   "built": true
+  },
+  "AF01": {
+   "code": "AF01",
+   "name": "Fort 01",
+   "pack": null,
+   "special": null,
+   "settlement": [
+    "fortress"
+   ],
+   "edges": [
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 23.27,
+   "built": true
+  },
+  "AF02": {
+   "code": "AF02",
+   "name": "Fort 02",
+   "pack": null,
+   "special": null,
+   "settlement": [
+    "fortress"
+   ],
+   "edges": [
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 28.35,
+   "built": true
+  },
+  "AF03": {
+   "code": "AF03",
+   "name": "Fort 03",
+   "pack": null,
+   "special": null,
+   "settlement": [
+    "fortress"
+   ],
+   "edges": [
+    "Plain",
+    "Plain",
+    "Sea",
+    "Sea",
+    "Sea",
+    "Coast:a"
+   ],
+   "heightMaxMm": 27.66,
+   "built": true
+  },
+  "AG01": {
+   "code": "AG01",
+   "name": "Marsh 01",
+   "pack": "riverValley",
+   "special": "swamp",
+   "settlement": [],
+   "edges": [
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp"
+   ],
+   "heightMaxMm": 5.66,
+   "built": true
+  },
+  "AG02": {
+   "code": "AG02",
+   "name": "Marsh 02",
+   "pack": "riverValley",
+   "special": "swamp",
+   "settlement": [],
+   "edges": [
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp"
+   ],
+   "heightMaxMm": 6.99,
+   "built": true
+  },
+  "AG03": {
+   "code": "AG03",
+   "name": "Marsh 03",
+   "pack": "riverValley",
+   "special": "swamp",
+   "settlement": [],
+   "edges": [
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp"
+   ],
+   "heightMaxMm": 6.51,
+   "built": true
+  },
+  "AG04": {
+   "code": "AG04",
+   "name": "Marsh 04",
+   "pack": "riverValley",
+   "special": "swamp",
+   "settlement": [],
+   "edges": [
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp"
+   ],
+   "heightMaxMm": 4.39,
+   "built": true
+  },
+  "AG05": {
+   "code": "AG05",
+   "name": "Marsh 05",
+   "pack": "riverValley",
+   "special": "swamp",
+   "settlement": [],
+   "edges": [
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp"
+   ],
+   "heightMaxMm": 5.77,
+   "built": true
+  },
+  "AG06": {
+   "code": "AG06",
+   "name": "Marsh 06",
+   "pack": "riverValley",
+   "special": "swamp",
+   "settlement": [],
+   "edges": [
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp"
+   ],
+   "heightMaxMm": 7.26,
+   "built": true
+  },
+  "AG07": {
+   "code": "AG07",
+   "name": "Marsh 07",
+   "pack": "riverValley",
+   "special": "swamp",
+   "settlement": [],
+   "edges": [
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp"
+   ],
+   "heightMaxMm": 6.87,
+   "built": true
+  },
+  "AG08": {
+   "code": "AG08",
+   "name": "Marsh 08",
+   "pack": "riverValley",
+   "special": "swamp",
+   "settlement": [],
+   "edges": [
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp"
+   ],
+   "heightMaxMm": 7.9,
+   "built": true
+  },
+  "AG09": {
+   "code": "AG09",
+   "name": "Marsh 09",
+   "pack": "riverValley",
+   "special": "swamp",
+   "settlement": [],
+   "edges": [
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp"
+   ],
+   "heightMaxMm": 4.2,
+   "built": true
+  },
+  "AG10": {
+   "code": "AG10",
+   "name": "Marsh 10",
+   "pack": "riverValley",
+   "special": "swamp",
+   "settlement": [],
+   "edges": [
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp"
+   ],
+   "heightMaxMm": 3.76,
+   "built": true
+  },
+  "AG11": {
+   "code": "AG11",
+   "name": "Marsh 11",
+   "pack": "riverValley",
+   "special": "swamp",
+   "settlement": [],
+   "edges": [
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp"
+   ],
+   "heightMaxMm": 3.75,
+   "built": true
+  },
+  "AG12": {
+   "code": "AG12",
+   "name": "Marsh 12",
+   "pack": "riverValley",
+   "special": "swamp",
+   "settlement": [],
+   "edges": [
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp"
+   ],
+   "heightMaxMm": 3.29,
+   "built": true
+  },
+  "AG13": {
+   "code": "AG13",
+   "name": "Marsh 13",
+   "pack": "riverValley",
+   "special": "swamp",
+   "settlement": [],
+   "edges": [
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp"
+   ],
+   "heightMaxMm": 3.06,
+   "built": true
+  },
+  "AG14": {
+   "code": "AG14",
+   "name": "Marsh 14",
+   "pack": "riverValley",
+   "special": "swamp",
+   "settlement": [],
+   "edges": [
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp"
+   ],
+   "heightMaxMm": 9.37,
+   "built": true
+  },
+  "AG15": {
+   "code": "AG15",
+   "name": "Marsh 15",
+   "pack": "riverValley",
+   "special": "swamp",
+   "settlement": [],
+   "edges": [
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp"
+   ],
+   "heightMaxMm": 10.4,
+   "built": true
+  },
+  "AG16": {
+   "code": "AG16",
+   "name": "Marsh 16",
+   "pack": "riverValley",
+   "special": "swamp",
+   "settlement": [],
+   "edges": [
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp",
+    "Swamp"
+   ],
+   "heightMaxMm": 3.33,
+   "built": true
+  },
+  "AH01": {
+   "code": "AH01",
+   "name": "Hills 01",
+   "pack": "lowland",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Hill",
+    "Hill",
+    "Hill",
+    "Hill",
+    "Hill",
+    "Hill"
+   ],
+   "heightMaxMm": 7.79,
+   "built": true
+  },
+  "AH02": {
+   "code": "AH02",
+   "name": "Hills 02",
+   "pack": "lowland",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Hill",
+    "Hill",
+    "Hill",
+    "Hill",
+    "Hill",
+    "Hill"
+   ],
+   "heightMaxMm": 9.92,
+   "built": true
+  },
+  "AH03": {
+   "code": "AH03",
+   "name": "Hills 03",
+   "pack": "lowland",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Hill",
+    "Hill",
+    "Hill",
+    "Hill",
+    "Hill",
+    "Hill"
+   ],
+   "heightMaxMm": 8.77,
+   "built": true
+  },
+  "AH04": {
+   "code": "AH04",
+   "name": "Hills 04",
+   "pack": "lowland",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Hill",
+    "Hill",
+    "Hill",
+    "Hill",
+    "Hill",
+    "Hill"
+   ],
+   "heightMaxMm": 9.56,
+   "built": true
+  },
+  "AH05": {
+   "code": "AH05",
+   "name": "Hills 05",
+   "pack": "lowland",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Hill",
+    "Hill",
+    "Hill",
+    "Hill",
+    "Hill",
+    "Hill"
+   ],
+   "heightMaxMm": 11.08,
+   "built": true
+  },
+  "AH06": {
+   "code": "AH06",
+   "name": "Hills 06",
+   "pack": "lowland",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Hill",
+    "Hill",
+    "Hill",
+    "Hill",
+    "Hill",
+    "Hill"
+   ],
+   "heightMaxMm": 13.19,
+   "built": true
+  },
+  "AL04": {
+   "code": "AL04",
+   "name": "Legendary 04",
+   "pack": "highland",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain"
+   ],
+   "heightMaxMm": 31.61,
+   "built": true
+  },
+  "AM01": {
+   "code": "AM01",
+   "name": "Mountains 01",
+   "pack": "highland",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain"
+   ],
+   "heightMaxMm": 19.65,
+   "built": true
+  },
+  "AM02": {
+   "code": "AM02",
+   "name": "Mountains 02",
+   "pack": "highland",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain"
+   ],
+   "heightMaxMm": 21.42,
+   "built": true
+  },
+  "AM03": {
+   "code": "AM03",
+   "name": "Mountains 03",
+   "pack": "highland",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain"
+   ],
+   "heightMaxMm": 21.89,
+   "built": true
+  },
+  "AM04": {
+   "code": "AM04",
+   "name": "Mountains 04",
+   "pack": "highland",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain"
+   ],
+   "heightMaxMm": 21.93,
+   "built": true
+  },
+  "AM05": {
+   "code": "AM05",
+   "name": "Mountains 05",
+   "pack": "highland",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain"
+   ],
+   "heightMaxMm": 19.15,
+   "built": true
+  },
+  "AM06": {
+   "code": "AM06",
+   "name": "Mountains 06",
+   "pack": "highland",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain"
+   ],
+   "heightMaxMm": 22.76,
+   "built": true
+  },
+  "AM07": {
+   "code": "AM07",
+   "name": "Mountains 07",
+   "pack": "highland",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain"
+   ],
+   "heightMaxMm": 32.24,
+   "built": true
+  },
+  "AM08": {
+   "code": "AM08",
+   "name": "Mountains 08",
+   "pack": "highland",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain"
+   ],
+   "heightMaxMm": 31.24,
+   "built": true
+  },
+  "AM09": {
+   "code": "AM09",
+   "name": "Mountains 09",
+   "pack": "highland",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain"
+   ],
+   "heightMaxMm": 30.45,
+   "built": true
+  },
+  "AM10": {
+   "code": "AM10",
+   "name": "Mountains 10",
+   "pack": "highland",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain"
+   ],
+   "heightMaxMm": 30.86,
+   "built": true
+  },
+  "AO01": {
+   "code": "AO01",
+   "name": "Open sea 01",
+   "pack": "sea",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Sea",
+    "Sea",
+    "Sea",
+    "Sea",
+    "Sea",
+    "Sea"
+   ],
+   "heightMaxMm": 1.42,
+   "built": true
+  },
+  "AO02": {
+   "code": "AO02",
+   "name": "Open sea 02",
+   "pack": "sea",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Sea",
+    "Sea",
+    "Sea",
+    "Sea",
+    "Sea",
+    "Sea"
+   ],
+   "heightMaxMm": 6.93,
+   "built": true
+  },
+  "AO03": {
+   "code": "AO03",
+   "name": "Open sea 03",
+   "pack": "sea",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Sea",
+    "Sea",
+    "Sea",
+    "Sea",
+    "Sea",
+    "Sea"
+   ],
+   "heightMaxMm": 9.58,
+   "built": true
+  },
+  "AO04": {
+   "code": "AO04",
+   "name": "Open sea 04",
+   "pack": "sea",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Sea",
+    "Sea",
+    "Sea",
+    "Sea",
+    "Sea",
+    "Sea"
+   ],
+   "heightMaxMm": 6.6,
+   "built": true
+  },
+  "AO05": {
+   "code": "AO05",
+   "name": "Open sea 05",
+   "pack": "sea",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Sea",
+    "Sea",
+    "Sea",
+    "Sea",
+    "Sea",
+    "Sea"
+   ],
+   "heightMaxMm": 21.09,
+   "built": false
+  },
+  "AO06": {
+   "code": "AO06",
+   "name": "Open sea 06",
+   "pack": "sea",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Sea",
+    "Sea",
+    "Sea",
+    "Sea",
+    "Sea",
+    "Sea"
+   ],
+   "heightMaxMm": 29.14,
+   "built": false
+  },
+  "AO07": {
+   "code": "AO07",
+   "name": "Open sea 07",
+   "pack": "sea",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Sea",
+    "Sea",
+    "Sea",
+    "Sea",
+    "Sea",
+    "Sea"
+   ],
+   "heightMaxMm": 3.28,
+   "built": false
+  },
+  "AO08": {
+   "code": "AO08",
+   "name": "Open sea 08",
+   "pack": "sea",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Sea",
+    "Sea",
+    "Sea",
+    "Sea",
+    "Sea",
+    "Sea"
+   ],
+   "heightMaxMm": 24.98,
+   "built": false
+  },
+  "AO09": {
+   "code": "AO09",
+   "name": "Open sea 09",
+   "pack": "sea",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Sea",
+    "Sea",
+    "Sea",
+    "Sea",
+    "Sea",
+    "Sea"
+   ],
+   "heightMaxMm": 25.01,
+   "built": false
+  },
+  "AP01": {
+   "code": "AP01",
+   "name": "Plains 01",
+   "pack": "lowland",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 4.63,
+   "built": false
+  },
+  "AP02": {
+   "code": "AP02",
+   "name": "Plains 02",
+   "pack": "lowland",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 4.12,
+   "built": false
+  },
+  "AP03": {
+   "code": "AP03",
+   "name": "Plains 03",
+   "pack": "lowland",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 3.71,
+   "built": false
+  },
+  "AP04": {
+   "code": "AP04",
+   "name": "Plains 04",
+   "pack": "lowland",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 6.54,
+   "built": false
+  },
+  "AP05": {
+   "code": "AP05",
+   "name": "Plains 05",
+   "pack": "lowland",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 7.68,
+   "built": false
+  },
+  "AP06": {
+   "code": "AP06",
+   "name": "Plains 06",
+   "pack": "lowland",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 7.19,
+   "built": false
+  },
+  "AS01": {
+   "code": "AS01",
+   "name": "Settlement 01",
+   "pack": null,
+   "special": null,
+   "settlement": [
+    "village"
+   ],
+   "edges": [
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 11.8,
+   "built": false
+  },
+  "AS02": {
+   "code": "AS02",
+   "name": "Settlement 02",
+   "pack": null,
+   "special": null,
+   "settlement": [
+    "village"
+   ],
+   "edges": [
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 11.79,
+   "built": false
+  },
+  "AS03": {
+   "code": "AS03",
+   "name": "Settlement 03",
+   "pack": null,
+   "special": null,
+   "settlement": [
+    "city"
+   ],
+   "edges": [
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 15.34,
+   "built": false
+  },
+  "AS04": {
+   "code": "AS04",
+   "name": "Settlement 04",
+   "pack": null,
+   "special": null,
+   "settlement": [
+    "city"
+   ],
+   "edges": [
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 15.02,
+   "built": false
+  },
+  "AS06": {
+   "code": "AS06",
+   "name": "Settlement 06",
+   "pack": null,
+   "special": null,
+   "settlement": [
+    "village"
+   ],
+   "edges": [
+    "Coast:b",
+    "Sea",
+    "Coast:a",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 9.19,
+   "built": false
+  },
+  "AS07": {
+   "code": "AS07",
+   "name": "Settlement 07",
+   "pack": null,
+   "special": null,
+   "settlement": [
+    "village"
+   ],
+   "edges": [
+    "Sea",
+    "Coast:a",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Coast:b"
+   ],
+   "heightMaxMm": 9.75,
+   "built": false
+  },
+  "AS08": {
+   "code": "AS08",
+   "name": "Settlement 08",
+   "pack": null,
+   "special": null,
+   "settlement": [
+    "village"
+   ],
+   "edges": [
+    "Coast:b",
+    "Sea",
+    "Coast:a",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 9.76,
+   "built": false
+  },
+  "AS09": {
+   "code": "AS09",
+   "name": "Settlement 09",
+   "pack": null,
+   "special": null,
+   "settlement": [
+    "city"
+   ],
+   "edges": [
+    "Coast:b",
+    "Sea",
+    "Coast:a",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 9.09,
+   "built": false
+  },
+  "AS10": {
+   "code": "AS10",
+   "name": "Settlement 10",
+   "pack": null,
+   "special": null,
+   "settlement": [
+    "city"
+   ],
+   "edges": [
+    "Sea",
+    "Coast:a",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Coast:b"
+   ],
+   "heightMaxMm": 9.08,
+   "built": false
+  },
+  "AS11": {
+   "code": "AS11",
+   "name": "Settlement 11",
+   "pack": null,
+   "special": null,
+   "settlement": [
+    "city"
+   ],
+   "edges": [
+    "Coast:b",
+    "Sea",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 9.13,
+   "built": false
+  },
+  "AV01": {
+   "code": "AV01",
+   "name": "River 01",
+   "pack": "riverValley",
+   "special": "lake",
+   "settlement": [],
+   "edges": [
+    "Plain",
+    "River",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 5.93,
+   "built": false
+  },
+  "AV02": {
+   "code": "AV02",
+   "name": "River 02",
+   "pack": "riverValley",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Plain",
+    "River",
+    "Plain",
+    "Plain",
+    "Plain",
+    "River"
+   ],
+   "heightMaxMm": 8.09,
+   "built": false
+  },
+  "AV03": {
+   "code": "AV03",
+   "name": "River 03",
+   "pack": "riverValley",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Plain",
+    "River",
+    "Plain",
+    "Plain",
+    "River",
+    "Plain"
+   ],
+   "heightMaxMm": 9.7,
+   "built": false
+  },
+  "AV04": {
+   "code": "AV04",
+   "name": "River 04",
+   "pack": "riverValley",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Plain",
+    "River",
+    "Plain",
+    "River",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 9.03,
+   "built": false
+  },
+  "AV05": {
+   "code": "AV05",
+   "name": "River 05",
+   "pack": "riverValley",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Plain",
+    "River",
+    "River",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 8.1,
+   "built": false
+  },
+  "AV06": {
+   "code": "AV06",
+   "name": "River 06",
+   "pack": "riverValley",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "River",
+    "River",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 8.56,
+   "built": false
+  },
+  "AV07": {
+   "code": "AV07",
+   "name": "River 07",
+   "pack": "riverValley",
+   "special": "fork",
+   "settlement": [],
+   "edges": [
+    "River",
+    "River",
+    "River",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 9.52,
+   "built": false
+  },
+  "AV08": {
+   "code": "AV08",
+   "name": "River 08",
+   "pack": "riverValley",
+   "special": "fork",
+   "settlement": [],
+   "edges": [
+    "Plain",
+    "River",
+    "Plain",
+    "River",
+    "Plain",
+    "River"
+   ],
+   "heightMaxMm": 8.83,
+   "built": false
+  },
+  "AV09": {
+   "code": "AV09",
+   "name": "River 09",
+   "pack": "riverValley",
+   "special": "lake",
+   "settlement": [],
+   "edges": [
+    "Plain",
+    "River",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 14.07,
+   "built": false
+  },
+  "AV10": {
+   "code": "AV10",
+   "name": "River 10",
+   "pack": "riverValley",
+   "special": null,
+   "settlement": [
+    "village"
+   ],
+   "edges": [
+    "Plain",
+    "River",
+    "Plain",
+    "Plain",
+    "Plain",
+    "River"
+   ],
+   "heightMaxMm": 8.25,
+   "built": false
+  },
+  "AV11": {
+   "code": "AV11",
+   "name": "River 11",
+   "pack": "riverValley",
+   "special": null,
+   "settlement": [
+    "village"
+   ],
+   "edges": [
+    "Plain",
+    "River",
+    "Plain",
+    "Plain",
+    "River",
+    "Plain"
+   ],
+   "heightMaxMm": 8.85,
+   "built": false
+  },
+  "AV12": {
+   "code": "AV12",
+   "name": "River 12",
+   "pack": "riverValley",
+   "special": null,
+   "settlement": [
+    "village"
+   ],
+   "edges": [
+    "Plain",
+    "River",
+    "Plain",
+    "River",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 7.94,
+   "built": false
+  },
+  "AV13": {
+   "code": "AV13",
+   "name": "River 13",
+   "pack": "riverValley",
+   "special": null,
+   "settlement": [
+    "village"
+   ],
+   "edges": [
+    "River",
+    "River",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 10.44,
+   "built": false
+  },
+  "AV14": {
+   "code": "AV14",
+   "name": "River 14",
+   "pack": "riverValley",
+   "special": "fork",
+   "settlement": [
+    "city"
+   ],
+   "edges": [
+    "River",
+    "Plain",
+    "River",
+    "Plain",
+    "River",
+    "Plain"
+   ],
+   "heightMaxMm": 8.44,
+   "built": false
+  },
+  "AV15": {
+   "code": "AV15",
+   "name": "River 15",
+   "pack": "riverValley",
+   "special": "riverEnd",
+   "settlement": [],
+   "edges": [
+    "Coast:a",
+    "River",
+    "Coast:b",
+    "Sea",
+    "Sea",
+    "Sea"
+   ],
+   "heightMaxMm": 7.29,
+   "built": false
+  },
+  "AV16": {
+   "code": "AV16",
+   "name": "River 16",
+   "pack": "riverValley",
+   "special": "riverEnd",
+   "settlement": [],
+   "edges": [
+    "Coast:b",
+    "Sea",
+    "Sea",
+    "Plain",
+    "Plain",
+    "River"
+   ],
+   "heightMaxMm": 7.52,
+   "built": false
+  },
+  "AV17": {
+   "code": "AV17",
+   "name": "River 17",
+   "pack": "riverValley",
+   "special": "riverEnd",
+   "settlement": [],
+   "edges": [
+    "Sea",
+    "Sea",
+    "Coast:a",
+    "River",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 7.44,
+   "built": false
+  },
+  "AV18": {
+   "code": "AV18",
+   "name": "River 18",
+   "pack": "riverValley",
+   "special": "riverEnd",
+   "settlement": [],
+   "edges": [
+    "Plain",
+    "Coast:b",
+    "Sea",
+    "Plain",
+    "Plain",
+    "River"
+   ],
+   "heightMaxMm": 8.24,
+   "built": false
+  },
+  "AV19": {
+   "code": "AV19",
+   "name": "River 19",
+   "pack": "riverValley",
+   "special": "riverEnd",
+   "settlement": [],
+   "edges": [
+    "Plain",
+    "River",
+    "Coast:b",
+    "Coast:a",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 9.61,
+   "built": false
+  },
+  "AV20": {
+   "code": "AV20",
+   "name": "River 20",
+   "pack": "riverValley",
+   "special": "riverEnd",
+   "settlement": [],
+   "edges": [
+    "River",
+    "Plain",
+    "Coast:b",
+    "Coast:a",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 8.42,
+   "built": false
+  },
+  "AV21": {
+   "code": "AV21",
+   "name": "River 21",
+   "pack": "riverValley",
+   "special": "riverEnd",
+   "settlement": [],
+   "edges": [
+    "Coast:b",
+    "Coast:a",
+    "Plain",
+    "River",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 9.12,
+   "built": false
+  },
+  "AV22": {
+   "code": "AV22",
+   "name": "River 22",
+   "pack": "riverValley",
+   "special": "riverEnd",
+   "settlement": [],
+   "edges": [
+    "Coast:a",
+    "River",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Coast:b"
+   ],
+   "heightMaxMm": 8.01,
+   "built": false
+  },
+  "AV23": {
+   "code": "AV23",
+   "name": "River 23",
+   "pack": "riverValley",
+   "special": "riverEnd",
+   "settlement": [],
+   "edges": [
+    "River",
+    "River",
+    "Sea",
+    "Coast:a",
+    "Plain",
+    "River"
+   ],
+   "heightMaxMm": 9.29,
+   "built": false
+  },
+  "AV24": {
+   "code": "AV24",
+   "name": "River 24",
+   "pack": "riverValley",
+   "special": "riverEnd",
+   "settlement": [],
+   "edges": [
+    "Sea",
+    "Coast:a",
+    "River",
+    "River",
+    "Plain",
+    "Coast:b"
+   ],
+   "heightMaxMm": 8.34,
+   "built": false
+  },
+  "AV25": {
+   "code": "AV25",
+   "name": "River 25",
+   "pack": "riverValley",
+   "special": "riverEnd",
+   "settlement": [],
+   "edges": [
+    "Coast:a",
+    "River",
+    "River",
+    "Coast:b",
+    "Sea",
+    "Sea"
+   ],
+   "heightMaxMm": 6.79,
+   "built": false
+  },
+  "AV26": {
+   "code": "AV26",
+   "name": "River 26",
+   "pack": "riverValley",
+   "special": "riverEnd",
+   "settlement": [],
+   "edges": [
+    "River",
+    "River",
+    "Coast:b",
+    "Sea",
+    "Sea",
+    "Coast:a"
+   ],
+   "heightMaxMm": 7.06,
+   "built": false
+  },
+  "AV27": {
+   "code": "AV27",
+   "name": "River 27",
+   "pack": "riverValley",
+   "special": "riverEnd",
+   "settlement": [],
+   "edges": [
+    "River",
+    "Plain",
+    "Coast:b",
+    "Coast:a",
+    "Plain",
+    "River"
+   ],
+   "heightMaxMm": 7.29,
+   "built": false
+  },
+  "AV28": {
+   "code": "AV28",
+   "name": "River 28",
+   "pack": "riverValley",
+   "special": "riverEnd",
+   "settlement": [],
+   "edges": [
+    "River",
+    "River",
+    "River",
+    "Coast:b",
+    "Sea",
+    "Coast:a"
+   ],
+   "heightMaxMm": 7.22,
+   "built": false
+  },
+  "AV29": {
+   "code": "AV29",
+   "name": "River 29",
+   "pack": "riverValley",
+   "special": "riverEnd",
+   "settlement": [],
+   "edges": [
+    "Coast:a",
+    "River",
+    "River",
+    "River",
+    "Plain",
+    "Coast:b"
+   ],
+   "heightMaxMm": 6.8,
+   "built": false
+  },
+  "AV30": {
+   "code": "AV30",
+   "name": "River 30",
+   "pack": "riverValley",
+   "special": "riverEnd",
+   "settlement": [],
+   "edges": [
+    "River",
+    "River",
+    "Plain",
+    "Coast:a",
+    "Plain",
+    "River"
+   ],
+   "heightMaxMm": 7.57,
+   "built": false
+  },
+  "AV31": {
+   "code": "AV31",
+   "name": "River 31",
+   "pack": "riverValley",
+   "special": "riverEnd",
+   "settlement": [],
+   "edges": [
+    "River",
+    "Coast:b",
+    "Coast:a",
+    "River",
+    "Plain",
+    "River"
+   ],
+   "heightMaxMm": 7.2,
+   "built": false
+  },
+  "AV32": {
+   "code": "AV32",
+   "name": "River 32",
+   "pack": "riverValley",
+   "special": "riverEnd",
+   "settlement": [],
+   "edges": [
+    "Coast:b",
+    "Coast:a",
+    "River",
+    "River",
+    "Plain",
+    "River"
+   ],
+   "heightMaxMm": 6.89,
+   "built": false
+  },
+  "AV33": {
+   "code": "AV33",
+   "name": "River 33",
+   "pack": "coastal",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Sea",
+    "Sea",
+    "Coast:a",
+    "Coast:b",
+    "Sea",
+    "Sea"
+   ],
+   "heightMaxMm": 8.65,
+   "built": false
+  },
+  "AV34": {
+   "code": "AV34",
+   "name": "River 34",
+   "pack": "coastal",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Sea",
+    "Sea",
+    "Sea",
+    "Coast:a",
+    "Plain",
+    "Coast:b"
+   ],
+   "heightMaxMm": 7.1,
+   "built": false
+  },
+  "AV35": {
+   "code": "AV35",
+   "name": "River 35",
+   "pack": "coastal",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Coast:b",
+    "Sea",
+    "Sea",
+    "Coast:a",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 7.37,
+   "built": false
+  },
+  "AV36": {
+   "code": "AV36",
+   "name": "River 36",
+   "pack": "coastal",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Coast:b",
+    "Sea",
+    "Coast:a",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 7.82,
+   "built": false
+  },
+  "AV37": {
+   "code": "AV37",
+   "name": "River 37",
+   "pack": "coastal",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Plain",
+    "Coast:b",
+    "Coast:a",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 8.35,
+   "built": false
+  },
+  "AV38": {
+   "code": "AV38",
+   "name": "River 38",
+   "pack": "sea",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Sea",
+    "Sea",
+    "Sea",
+    "Sea",
+    "Sea",
+    "Sea"
+   ],
+   "heightMaxMm": 7.27,
+   "built": false
+  },
+  "AV39": {
+   "code": "AV39",
+   "name": "River 39",
+   "pack": "riverValley",
+   "special": "lake",
+   "settlement": [],
+   "edges": [
+    "Plain",
+    "River",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 28.34,
+   "built": false
+  },
+  "AV40": {
+   "code": "AV40",
+   "name": "River 40",
+   "pack": "riverValley",
+   "special": "lake",
+   "settlement": [],
+   "edges": [
+    "Plain",
+    "River",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 26.37,
+   "built": false
+  },
+  "AV41": {
+   "code": "AV41",
+   "name": "River 41",
+   "pack": "riverValley",
+   "special": "lake",
+   "settlement": [],
+   "edges": [
+    "Plain",
+    "River",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 12.51,
+   "built": false
+  },
+  "AV42": {
+   "code": "AV42",
+   "name": "River 42",
+   "pack": "riverValley",
+   "special": "lake",
+   "settlement": [],
+   "edges": [
+    "Plain",
+    "River",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 12.93,
+   "built": false
+  },
+  "AW01": {
+   "code": "AW01",
+   "name": "Woodlands 01",
+   "pack": "lowland",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Forest",
+    "Forest",
+    "Forest",
+    "Forest",
+    "Forest",
+    "Forest"
+   ],
+   "heightMaxMm": 8.06,
+   "built": false
+  },
+  "AW02": {
+   "code": "AW02",
+   "name": "Woodlands 02",
+   "pack": "lowland",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Forest",
+    "Forest",
+    "Forest",
+    "Forest",
+    "Forest",
+    "Forest"
+   ],
+   "heightMaxMm": 8.1,
+   "built": false
+  },
+  "AW03": {
+   "code": "AW03",
+   "name": "Woodlands 03",
+   "pack": "lowland",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Forest",
+    "Forest",
+    "Forest",
+    "Forest",
+    "Forest",
+    "Forest"
+   ],
+   "heightMaxMm": 11.04,
+   "built": false
+  },
+  "AW04": {
+   "code": "AW04",
+   "name": "Woodlands 04",
+   "pack": "lowland",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Forest",
+    "Forest",
+    "Forest",
+    "Forest",
+    "Forest",
+    "Forest"
+   ],
+   "heightMaxMm": 9.33,
+   "built": false
+  },
+  "AW05": {
+   "code": "AW05",
+   "name": "Woodlands 05",
+   "pack": "lowland",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Forest",
+    "Forest",
+    "Forest",
+    "Forest",
+    "Forest",
+    "Forest"
+   ],
+   "heightMaxMm": 9.15,
+   "built": false
+  },
+  "AW06": {
+   "code": "AW06",
+   "name": "Woodlands 06",
+   "pack": "lowland",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Forest",
+    "Forest",
+    "Forest",
+    "Forest",
+    "Forest",
+    "Forest"
+   ],
+   "heightMaxMm": 7.74,
+   "built": false
+  },
+  "AW07": {
+   "code": "AW07",
+   "name": "Woodlands 07",
+   "pack": "lowland",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Forest",
+    "Forest",
+    "Forest",
+    "Forest",
+    "Forest",
+    "Forest"
+   ],
+   "heightMaxMm": 9.49,
+   "built": false
+  },
+  "AW08": {
+   "code": "AW08",
+   "name": "Woodlands 08",
+   "pack": "lowland",
+   "special": null,
+   "settlement": [],
+   "edges": [
+    "Forest",
+    "Forest",
+    "Forest",
+    "Forest",
+    "Forest",
+    "Forest"
+   ],
+   "heightMaxMm": 12.64,
+   "built": false
+  },
+  "EM01": {
+   "code": "EM01",
+   "name": "City district 01",
+   "pack": null,
+   "special": null,
+   "settlement": [
+    "city"
+   ],
+   "edges": [
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 11.11,
+   "built": false
+  },
+  "EM02": {
+   "code": "EM02",
+   "name": "City district 02",
+   "pack": null,
+   "special": null,
+   "settlement": [
+    "city"
+   ],
+   "edges": [
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 11.09,
+   "built": false
+  },
+  "EM03": {
+   "code": "EM03",
+   "name": "City district 03",
+   "pack": null,
+   "special": null,
+   "settlement": [
+    "city"
+   ],
+   "edges": [
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 26.01,
+   "built": false
+  },
+  "EM04": {
+   "code": "EM04",
+   "name": "City district 04",
+   "pack": null,
+   "special": null,
+   "settlement": [
+    "city"
+   ],
+   "edges": [
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 26.03,
+   "built": false
+  },
+  "EM05": {
+   "code": "EM05",
+   "name": "City district 05",
+   "pack": null,
+   "special": null,
+   "settlement": [
+    "city"
+   ],
+   "edges": [
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 19.74,
+   "built": false
+  },
+  "EM06": {
+   "code": "EM06",
+   "name": "City district 06",
+   "pack": null,
+   "special": null,
+   "settlement": [
+    "city"
+   ],
+   "edges": [
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 19.74,
+   "built": false
+  },
+  "EM07": {
+   "code": "EM07",
+   "name": "City district 07",
+   "pack": null,
+   "special": null,
+   "settlement": [
+    "city"
+   ],
+   "edges": [
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 12.6,
+   "built": false
+  },
+  "EM08": {
+   "code": "EM08",
+   "name": "City district 08",
+   "pack": null,
+   "special": null,
+   "settlement": [
+    "city"
+   ],
+   "edges": [
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 12.61,
+   "built": false
+  },
+  "EM09": {
+   "code": "EM09",
+   "name": "City district 09",
+   "pack": null,
+   "special": null,
+   "settlement": [
+    "city"
+   ],
+   "edges": [
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 20.32,
+   "built": false
+  },
+  "EM10": {
+   "code": "EM10",
+   "name": "City district 10",
+   "pack": null,
+   "special": null,
+   "settlement": [
+    "city"
+   ],
+   "edges": [
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 20.32,
+   "built": false
+  },
+  "EM11": {
+   "code": "EM11",
+   "name": "City district 11",
+   "pack": null,
+   "special": null,
+   "settlement": [
+    "city"
+   ],
+   "edges": [
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 13.82,
+   "built": false
+  },
+  "EM12": {
+   "code": "EM12",
+   "name": "City district 12",
+   "pack": null,
+   "special": null,
+   "settlement": [
+    "city"
+   ],
+   "edges": [
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain",
+    "Plain"
+   ],
+   "heightMaxMm": 13.81,
+   "built": false
+  }
+ }
+}

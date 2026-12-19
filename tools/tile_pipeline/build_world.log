@@ -1,0 +1,169 @@
+WARNING: unknown category 'agriculture' in 'agriculture_AA01_FDM.stl' (kept)
+WARNING: unknown category 'agriculture' in 'agriculture_AA02_FDM.stl' (kept)
+WARNING: unknown category 'agriculture' in 'agriculture_AA03_FDM.stl' (kept)
+WARNING: unknown category 'agriculture' in 'agriculture_AA04_FDM.stl' (kept)
+WARNING: unknown category 'agriculture' in 'agriculture_AA05_FDM.stl' (kept)
+WARNING: unknown category 'camp' in 'camp_AI11_FDM.stl' (kept)
+WARNING: unknown category 'coast' in 'coast_AC01_FDM.stl' (kept)
+WARNING: unknown category 'coast' in 'coast_AC02_FDM.stl' (kept)
+WARNING: unknown category 'coast' in 'coast_AC03_FDM.stl' (kept)
+WARNING: unknown category 'coast' in 'coast_AC04_FDM.stl' (kept)
+WARNING: unknown category 'coast' in 'coast_AC05_FDM.stl' (kept)
+WARNING: unknown category 'coast' in 'coast_AC06_FDM.stl' (kept)
+WARNING: unknown category 'coast' in 'coast_AC07_FDM.stl' (kept)
+WARNING: unknown category 'coast' in 'coast_AC08_FDM.stl' (kept)
+WARNING: unknown category 'coast' in 'coast_AC09_FDM.stl' (kept)
+WARNING: unknown category 'coast' in 'coast_AC10_FDM.stl' (kept)
+WARNING: unknown category 'coast' in 'coast_AC11_FDM.stl' (kept)
+WARNING: unknown category 'coast' in 'coast_AC12_FDM.stl' (kept)
+WARNING: unknown category 'coast' in 'coast_AC13_FDM.stl' (kept)
+WARNING: unknown category 'coast' in 'coast_AC14_FDM.stl' (kept)
+WARNING: unknown category 'coast' in 'coast_AC15_FDM.stl' (kept)
+WARNING: unknown category 'coast' in 'coast_AC16_FDM.stl' (kept)
+WARNING: unknown category 'crossing' in 'crossing_AB01_FDM.stl' (kept)
+WARNING: unknown category 'crossing' in 'crossing_AB02_FDM.stl' (kept)
+WARNING: unknown category 'crossing' in 'crossing_AB03_FDM.stl' (kept)
+WARNING: unknown category 'crossing' in 'crossing_AB04_FDM.stl' (kept)
+WARNING: unknown category 'crossing' in 'crossing_AB05_FDM.stl' (kept)
+WARNING: unknown category 'crossing' in 'crossing_AB06_FDM.stl' (kept)
+WARNING: unknown category 'crossing' in 'crossing_AB07_FDM.stl' (kept)
+WARNING: unknown category 'crossing' in 'crossing_AB08_FDM.stl' (kept)
+WARNING: unknown category 'crossing' in 'crossing_AB09_FDM.stl' (kept)
+WARNING: unknown category 'marsh' in 'marsh_AG01_FDM.stl' (kept)
+WARNING: unknown category 'marsh' in 'marsh_AG02_FDM.stl' (kept)
+WARNING: unknown category 'marsh' in 'marsh_AG03_FDM.stl' (kept)
+WARNING: unknown category 'marsh' in 'marsh_AG04_FDM.stl' (kept)
+WARNING: unknown category 'marsh' in 'marsh_AG05_FDM.stl' (kept)
+WARNING: unknown category 'marsh' in 'marsh_AG06_FDM.stl' (kept)
+WARNING: unknown category 'marsh' in 'marsh_AG07_FDM.stl' (kept)
+WARNING: unknown category 'marsh' in 'marsh_AG08_FDM.stl' (kept)
+WARNING: unknown category 'marsh' in 'marsh_AG09_FDM.stl' (kept)
+WARNING: unknown category 'marsh' in 'marsh_AG10_FDM.stl' (kept)
+WARNING: unknown category 'marsh' in 'marsh_AG11_FDM.stl' (kept)
+WARNING: unknown category 'marsh' in 'marsh_AG12_FDM.stl' (kept)
+WARNING: unknown category 'marsh' in 'marsh_AG13_FDM.stl' (kept)
+WARNING: unknown category 'marsh' in 'marsh_AG14_FDM.stl' (kept)
+WARNING: unknown category 'marsh' in 'marsh_AG15_FDM.stl' (kept)
+WARNING: unknown category 'marsh' in 'marsh_AG16_FDM.stl' (kept)
+WARNING: unknown category 'mine' in 'mine_AQ01_FDM.stl' (kept)
+WARNING: unknown category 'mine' in 'mine_AQ02_FDM.stl' (kept)
+WARNING: unknown category 'mine' in 'mine_AQ03_FDM.stl' (kept)
+WARNING: unknown category 'mine' in 'mine_AQ04_FDM.stl' (kept)
+WARNING: unknown category 'mine' in 'mine_AQ05_FDM.stl' (kept)
+WARNING: unknown category 'ocean' in 'ocean_AO01_FDM.stl' (kept)
+WARNING: unknown category 'ocean' in 'ocean_AO02_FDM.stl' (kept)
+WARNING: unknown category 'ocean' in 'ocean_AO03_FDM.stl' (kept)
+WARNING: unknown category 'ocean' in 'ocean_AO04_FDM.stl' (kept)
+WARNING: unknown category 'ocean' in 'ocean_AO05_FDM.stl' (kept)
+WARNING: unknown category 'ocean' in 'ocean_AO06_FDM.stl' (kept)
+WARNING: unknown category 'ocean' in 'ocean_AO07_FDM.stl' (kept)
+WARNING: unknown category 'ocean' in 'ocean_AO08_FDM.stl' (kept)
+WARNING: unknown category 'ocean' in 'ocean_AO09_FDM.stl' (kept)
+set world: 194 tiles found, 194 selected, 3 workers
+  AA01  ok         81.7s
+  AA02  ok        103.9s
+  AA03  ok        137.3s
+  AA04  ok         72.7s
+  AI11  ok         31.8s
+  AC01  ok         31.6s
+  AA05  ok         84.3s
+  AC02  ok         49.3s
+  AC04  ok         40.4s
+  AC03  ok         47.7s
+  AC06  ok         27.7s
+  AC05  ok         38.7s
+  AC07  ok         25.9s
+  AC08  ok         22.5s
+  AC09  ok         23.3s
+  AC10  ok         24.5s
+  AC13  ok         18.1s
+  AC11  ok         25.5s
+  AC12  ok         24.2s
+  AC14  ok         25.1s
+  AC15  ok         24.3s
+  AC16  ok         26.6s
+  AB01  ok         21.5s
+  AB02  ok         26.0s
+  AB03  ok         24.9s
+  AB04  ok         26.0s
+  AB05  ok         24.7s
+  AB06  ok         24.6s
+  AB08  ok         24.1s
+  AB07  ok         29.9s
+  AB09  ok         25.5s
+  AF03  ok         27.0s
+  AF01  ok         31.9s
+  AF02  ok         47.5s
+  AH01  ok         20.1s
+  AH02  ok         19.9s
+  AH03  ok         21.3s
+  AH04  ok         23.9s
+  AH05  ok         23.0s
+  AH06  ok         26.3s
+  AL01  ok         48.6s
+  AL02  ok         72.0s
+  AL03  ok         53.5s
+  AL04  ok         36.8s
+  AL06  ok         48.9s
+  AL05  ok         61.1s
+  AG01  ok         27.0s
+  AG02  ok         26.9s
+  AG03  ok         26.0s
+  AG04  ok         27.8s
+  AL07  ok        106.8s
+  AG05  ok         27.7s
+  AG06  ok         28.6s
+  AG07  ok         27.5s
+  AG08  ok         27.4s
+  AG09  ok         27.9s
+  AG10  ok         26.6s
+  AG11  ok         27.1s
+  AG13  ok         26.8s
+  AG12  ok         27.7s
+  AG14  ok         27.2s
+  AG16  ok         26.8s
+  AG15  ok         27.7s
+  AQ01  ok         33.6s
+  AQ02  ok         23.8s
+  AQ03  ok         28.4s
+  AQ05  ok         26.4s
+  AQ04  ok         29.8s
+  AM01  ok         35.1s
+  AM02  ok         36.2s
+  AM03  ok         36.3s
+  AM04  ok         36.6s
+  AM05  ok         36.4s
+  AM06  ok         35.9s
+  AM07  ok         38.5s
+  AM08  ok         43.8s
+  AM09  ok         44.5s
+  AM10  ok         41.7s
+  AO01  ok         31.7s
+  AO03  ok         21.3s
+  AO02  ok         39.7s
+  AO04  ok         30.2s
+  AO07  ok         30.1s
+  AO05  ok         78.8s
+  AO06  ok         78.8s
+  AO08  ok         44.4s
+  AP01  ok         19.6s
+  AO09  ok         36.0s
+  AP02  ok         19.3s
+  AP03  ok         19.6s
+  AP04  ok         26.0s
+  AP05  ok         25.5s
+  AP06  ok         26.4s
+  AV01  ok         20.9s
+  AV02  ok         21.0s
+  AV03  ok         21.9s
+  AV04  ok         27.2s
+  AV05  ok         24.8s
+  AV06  ok         22.7s
+  AV07  ok         28.4s
+  AV08  ok         27.4s
+  AV09  ok         34.6s
+  AV11  ok         34.0s
+  AV10  ok         37.1s
+  AV12  ok         31.5s
+  AV15  ok         24.0s
+  AV13  ok         35.7s

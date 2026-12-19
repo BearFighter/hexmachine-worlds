@@ -1,12 +1,13 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { Dispatch } from 'react'
 import type { Action } from '../campaign/engine'
-import { MAX_POINTS, REINFORCE_COST, REINFORCE_STEP } from '../campaign/engine'
+import { MAX_POINTS, REINFORCE_COST, REINFORCE_STEP, revenue } from '../campaign/engine'
 import type { Campaign, Hex, LogEntry, Player } from '../campaign/types'
-import { encounterForPoints, PLAYER_COLORS, TERRAIN } from '../campaign/data'
+import { battlefieldText, encounterForPoints, PACKS, PLAYER_COLORS, SETTLEMENTS } from '../campaign/data'
 import { hexDistance } from '../campaign/map'
 import { hasSeenHelp, markHelpSeen } from '../campaign/storage'
-import HexMap, { TerrainGlyph } from './HexMap'
+import HexMap from './HexMap'
+import { TILES } from '../world/catalog'
 import HexWorld from './HexWorld'
 import BattleDialog from './BattleDialog'
 import HowToPlay from './HowToPlay'
@@ -28,16 +29,22 @@ export default function CampaignScreen({ campaign, dispatch }: Props) {
     }
   })
   const activePlayer = campaign.players[campaign.activePlayerIndex]
-  const activeArmy = campaign.armies.find((a) => a.playerId === activePlayer.id)!
-  const armyHex = campaign.hexes.find((h) => h.id === activeArmy.hexId)!
-  const canMove = !activeArmy.movedThisTurn && !campaign.pendingBattle
+  const choosingCapitals = campaign.phase === 'capitals'
+  const activeArmy = campaign.armies.find((a) => a.playerId === activePlayer.id)
+  const armyHex = activeArmy ? campaign.hexes.find((h) => h.id === activeArmy.hexId) : undefined
+  const canMove = !!activeArmy && !activeArmy.movedThisTurn && !campaign.pendingBattle
 
-  const reachable = new Set<string>()
-  if (canMove) {
-    for (const hex of campaign.hexes) {
-      if (hexDistance(armyHex, hex) === 1) reachable.add(hex.id)
+  const reachable = useMemo(() => {
+    const set = new Set<string>()
+    if (canMove && armyHex) {
+      for (const hex of campaign.hexes) if (hexDistance(armyHex, hex) === 1) set.add(hex.id)
     }
-  }
+    return set
+  }, [campaign, canMove, armyHex])
+  const capitalSites = useMemo(
+    () => new Set(campaign.hexes.filter((h) => h.capitalSite).map((h) => h.id)),
+    [campaign],
+  )
 
   const selectedHex = selectedHexId
     ? (campaign.hexes.find((h) => h.id === selectedHexId) ?? null)
@@ -61,9 +68,11 @@ export default function CampaignScreen({ campaign, dispatch }: Props) {
   }
 
   const activeColor = PLAYER_COLORS[campaign.activePlayerIndex % PLAYER_COLORS.length]
-  const phase = campaign.pendingBattle ? 'battle' : !activeArmy.movedThisTurn ? 'march' : 'end'
+  const phase = choosingCapitals ? 'capital' : campaign.pendingBattle ? 'battle' : !activeArmy?.movedThisTurn ? 'march' : 'end'
   const hint =
-    phase === 'march'
+    phase === 'capital'
+      ? `${activePlayer.name}: choose a gold-ringed capital tile for your realm, then press Found Capital.`
+      : phase === 'march'
       ? 'Select an adjacent hex on the map, then press March Here.'
       : phase === 'battle'
         ? 'Fight the battle with MK4 rules, then record the winner below.'
@@ -90,7 +99,7 @@ export default function CampaignScreen({ campaign, dispatch }: Props) {
           </button>
           <button
             className="btn btn-primary"
-            disabled={!!campaign.pendingBattle}
+            disabled={!!campaign.pendingBattle || choosingCapitals}
             onClick={endTurn}
           >
             End Turn
@@ -119,6 +128,7 @@ export default function CampaignScreen({ campaign, dispatch }: Props) {
               campaign={campaign}
               selectedHexId={selectedHexId}
               reachable={reachable}
+              highlight={choosingCapitals ? capitalSites : undefined}
               onSelectHex={setSelectedHexId}
             />
           ) : (
@@ -149,6 +159,11 @@ export default function CampaignScreen({ campaign, dispatch }: Props) {
               hex={selectedHex}
               canMarch={canMarch}
               onMarch={() => dispatch({ type: 'MOVE', hexId: selectedHex.id })}
+              canFound={choosingCapitals && selectedHex.capitalSite}
+              onFound={() => {
+                dispatch({ type: 'CHOOSE_CAPITAL', hexId: selectedHex.id })
+                setSelectedHexId(null)
+              }}
             />
           )}
           <LogPanel log={campaign.log} />
@@ -185,11 +200,13 @@ function MapLegend({ campaign }: { campaign: Campaign }) {
           {p.name}
         </span>
       ))}
-      {Object.values(TERRAIN).map((t) => (
-        <span key={t.type} className="legend-item">
-          <TerrainGlyph type={t.type} size={15} /> {t.label} <em>{t.income} WC</em>
-        </span>
-      ))}
+      {Object.entries(SETTLEMENTS)
+        .filter(([k]) => k !== 'none' && k !== 'barren')
+        .map(([k, t]) => (
+          <span key={k} className="legend-item">
+            {t.label} <em>{t.revenue} cr</em>
+          </span>
+        ))}
       <span className="legend-item">
         <span className="legend-diamond" /> Capital
       </span>
@@ -209,9 +226,15 @@ interface PlayerCardProps {
 }
 
 function PlayerCard({ campaign, player, index, isActive, dispatch }: PlayerCardProps) {
-  const army = campaign.armies.find((a) => a.playerId === player.id)!
+  const army = campaign.armies.find((a) => a.playerId === player.id) ?? {
+    playerId: player.id,
+    hexId: '',
+    points: 30,
+    movedThisTurn: false,
+  }
   const hexes = campaign.hexes.filter((h) => h.owner === player.id).length
   const level = encounterForPoints(army.points)
+  const income = revenue(campaign, player)
   const canReinforce =
     isActive &&
     !campaign.pendingBattle &&
@@ -247,10 +270,13 @@ function PlayerCard({ campaign, player, index, isActive, dispatch }: PlayerCardP
           Hexes <strong>{hexes}</strong>
         </span>
         <span>
+          Revenue <strong>{income}</strong>
+        </span>
+        <span>
           Battles won <strong>{player.battlesWon}</strong>
         </span>
       </div>
-      {isActive && (
+      {isActive && campaign.phase === 'play' && (
         <button
           className="btn btn-ghost"
           disabled={!canReinforce}
@@ -268,32 +294,42 @@ interface HexInfoProps {
   hex: Hex
   canMarch: boolean
   onMarch: () => void
+  canFound: boolean
+  onFound: () => void
 }
 
-function HexInfo({ campaign, hex, canMarch, onMarch }: HexInfoProps) {
-  const terrain = TERRAIN[hex.terrain]
+function HexInfo({ campaign, hex, canMarch, onMarch, canFound, onFound }: HexInfoProps) {
+  const pack = PACKS[hex.pack]
+  const settlement = SETTLEMENTS[hex.settlement]
   const owner = hex.owner ? campaign.players.find((p) => p.id === hex.owner) : null
   const army = campaign.armies.find((a) => a.hexId === hex.id)
   const armyOwner = army ? campaign.players.find((p) => p.id === army.playerId) : null
-  const capitalOwner = campaign.players.find((p) => p.capitalHexId === hex.id)
+  const tile = TILES[hex.showTile]
 
   return (
     <section className="panel hex-info">
       <h2 className="panel-title">
-        <TerrainGlyph type={hex.terrain} size={14} /> {terrain.label}
+        {hex.settlement !== 'none' && hex.settlement !== 'barren' ? settlement.label : pack.label}
       </h2>
       <div className="hex-row">
-        <span>Income</span>
-        <span>+{terrain.income} WC</span>
+        <span>Tile type</span>
+        <span>{pack.label}</span>
+      </div>
+      <div className="hex-row">
+        <span>Settlement</span>
+        <span>
+          {settlement.label}
+          {settlement.revenue ? ` · ${settlement.revenue} crowns` : ''}
+        </span>
       </div>
       <div className="hex-row">
         <span>Controlled by</span>
-        <span>{owner ? owner.name : 'Unclaimed'}</span>
+        <span>{owner ? owner.name : hex.settlement === 'city' ? 'Independent' : 'Unclaimed'}</span>
       </div>
-      {capitalOwner && (
+      {hex.capitalSite && (
         <div className="hex-row">
-          <span>Capital</span>
-          <span>{capitalOwner.name}</span>
+          <span>Capital tile</span>
+          <span>Unclaimed</span>
         </div>
       )}
       {army && armyOwner && (
@@ -304,7 +340,16 @@ function HexInfo({ campaign, hex, canMarch, onMarch }: HexInfoProps) {
           </span>
         </div>
       )}
-      <p className="hex-brief">{terrain.battlefield}</p>
+      <div className="hex-row hex-tile-code">
+        <span>Hexton tile</span>
+        <span>{tile ? `${tile.name}` : hex.showTile}</span>
+      </div>
+      <p className="hex-brief">{pack.description} {battlefieldText(hex)}</p>
+      {canFound && (
+        <button className="btn btn-primary" onClick={onFound}>
+          Found Capital Here
+        </button>
+      )}
       {canMarch && (
         <button className="btn btn-primary" onClick={onMarch}>
           March Here

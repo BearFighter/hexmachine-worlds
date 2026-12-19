@@ -18,8 +18,9 @@ export default function HowToPlay({ onClose }: Props) {
                 play a real MK4 game at the encounter level the app sets.
               </li>
               <li>
-                <strong>Mighty Empires</strong> is the map. Hexes are your realm: you march, claim
-                ground, collect income, pay upkeep and reinforce.
+                <strong>Mighty Empires</strong> is the map. It is laid from Hexton Hills tiles by the
+                1990 rules: highland, lowland, river valley and coastal packs, edges matched so rivers
+                and coastlines run on from tile to tile.
               </li>
               <li>
                 <strong>Oblivion</strong> is the campaign frame. It sets the length, the 30-to-100
@@ -29,13 +30,29 @@ export default function HowToPlay({ onClose }: Props) {
           </section>
 
           <section className="battle-section">
+            <h3>Founding the realms</h3>
+            <ol className="how-list">
+              <li>Players roll a dice; the highest chooses a gold-ringed capital tile first.</li>
+              <li>
+                Your realm is the capital plus the tiles around it. The app rolls 2D6 on the Tile
+                Type chart for each: barren land, a village, a fortress or a city.
+              </li>
+              <li>
+                Revenue: capital 4 crowns, city 2, village 1, fortress 1. A lost capital, or a
+                settlement cut off from it, earns nothing.
+              </li>
+            </ol>
+          </section>
+
+          <section className="battle-section">
             <h3>A round</h3>
             <ol className="how-list">
               <li>A D6 roll-off decides who takes the first turn (reroll ties).</li>
               <li>Each player takes one turn.</li>
               <li>
-                When the last player ends their turn, the round closes: both players collect hex
-                income, pay army upkeep, then a new round begins.
+                When the last player ends their turn, the round closes: both players collect
+                revenue, pay army upkeep, then a new round begins. (Interim rules: the full
+                Mighty Empires season is not wired in yet.)
               </li>
             </ol>
           </section>

@@ -1,6 +1,6 @@
 import type { Army, Campaign, Hex, LogKind, Player, SetupConfig } from './types'
-import { generateMap, hexDistance, hexId, neighborCoords } from './map'
-import { TERRAIN } from './data'
+import { generateMap, hexDistance, landNeighbors, pickSettlementTile } from './map'
+import { PACKS, SETTLEMENTS, TILE_TYPE_CHART } from './data'
 
 export type Action =
   | { type: 'START'; config: SetupConfig }
@@ -9,6 +9,7 @@ export type Action =
   | { type: 'RESOLVE_BATTLE'; winner: 'attacker' | 'defender' }
   | { type: 'END_TURN' }
   | { type: 'REINFORCE'; playerId: string }
+  | { type: 'CHOOSE_CAPITAL'; hexId: string }
 
 export const MIN_POINTS = 30
 export const MAX_POINTS = 100
@@ -17,8 +18,15 @@ export const REINFORCE_COST = 5
 export const WIN_BONUS = 5
 export const LOSS_PENALTY = 10
 
-const COLS = 8
-const ROWS = 6
+/** What a hex is called in the log and panels: its settlement, else its Mighty Empires tile type. */
+export function hexLabel(hex: Hex): string {
+  if (hex.settlement !== 'none' && hex.settlement !== 'barren') return SETTLEMENTS[hex.settlement].label.toLowerCase()
+  return PACKS[hex.pack].label.toLowerCase()
+}
+
+function d6(): number {
+  return 1 + Math.floor(Math.random() * 6)
+}
 
 export function findHex(c: Campaign, id: string): Hex | undefined {
   return c.hexes.find((h) => h.id === id)
@@ -72,80 +80,130 @@ function rollFirstPlayer(c: Campaign): number {
 }
 
 export function createCampaign(config: SetupConfig): Campaign {
-  const seed = config.seed ?? Math.floor(Math.random() * 0x7fffffff)
-  const { hexes, starts } = generateMap(COLS, ROWS, seed)
+  let seed = config.seed ?? Math.floor(Math.random() * 0x7fffffff)
+  let { hexes, sea } = generateMap(seed)
+  // Every player needs a capital tile (p12 rule 14); with too few, lay the map again.
+  for (let tries = 0; hexes.filter((h) => h.capitalSite).length < 2 && tries < 20; tries++) {
+    seed = (seed + 1) % 0x7fffffff
+    ;({ hexes, sea } = generateMap(seed))
+  }
   const players: Player[] = [
-    {
-      id: 'p1',
-      name: config.player1Name.trim() || 'Player 1',
-      faction: config.player1Faction,
-      warChest: 0,
-      battlesWon: 0,
-      capitalHexId: hexId(starts[0].col, starts[0].row),
-    },
-    {
-      id: 'p2',
-      name: config.player2Name.trim() || 'Player 2',
-      faction: config.player2Faction,
-      warChest: 0,
-      battlesWon: 0,
-      capitalHexId: hexId(starts[1].col, starts[1].row),
-    },
+    { id: 'p1', name: config.player1Name.trim() || 'Player 1', faction: config.player1Faction, warChest: 0, battlesWon: 0, capitalHexId: '' },
+    { id: 'p2', name: config.player2Name.trim() || 'Player 2', faction: config.player2Faction, warChest: 0, battlesWon: 0, capitalHexId: '' },
   ]
-
-  // Each realm is its capital plus the surrounding tiles (Mighty Empires).
-  players.forEach((player, i) => {
-    const start = starts[i]
-    const realm = new Set<string>([hexId(start.col, start.row)])
-    for (const n of neighborCoords(start.col, start.row, COLS, ROWS)) realm.add(hexId(n.col, n.row))
-    for (const hex of hexes) {
-      if (realm.has(hex.id)) hex.owner = player.id
-    }
-  })
-
   const campaign: Campaign = {
-    version: 2,
+    version: 3,
     id: `c${Date.now().toString(36)}`,
     createdAt: Date.now(),
     seed,
-    cols: COLS,
-    rows: ROWS,
     rounds: config.rounds,
     round: 1,
     turnIndex: 0,
     firstPlayerIndex: 0,
     activePlayerIndex: 0,
+    phase: 'capitals',
+    capitalOrder: [],
+    unusedCapitals: config.unusedCapitals,
     players,
     hexes,
-    armies: players.map((p, i) => ({
-      playerId: p.id,
-      hexId: hexId(starts[i].col, starts[i].row),
-      points: 30,
-      movedThisTurn: false,
-    })),
+    sea,
+    armies: [],
     log: [],
     nextLogId: 1,
     pendingBattle: null,
     status: 'active',
   }
-
+  const land = hexes.length
   addLog(
     campaign,
     'system',
-    `Campaign begins: ${players[0].name} (${players[0].faction}) vs ${players[1].name} (${players[1].faction}) on an ${COLS}×${ROWS} hex map.`,
+    `The map is laid: ${land} tiles from the highland, lowland, river valley and coastal packs, with ${hexes.filter((h) => h.capitalSite).length} capital tiles.`,
   )
-  for (const player of players) {
-    const size = hexes.filter((h) => h.owner === player.id).length
-    addLog(campaign, 'system', `${player.name}'s realm: capital plus surroundings, ${size} hexes.`)
+  // p13 rule 4: each player rolls a dice; the highest chooses a capital tile first, and so on.
+  const order: number[] = []
+  let remaining = players.map((_, i) => i)
+  const lines: string[] = []
+  while (remaining.length) {
+    let group = remaining
+    while (group.length > 1) {
+      const rolls = group.map(() => d6())
+      lines.push(group.map((idx, k) => `${players[idx].name} ${rolls[k]}`).join(', '))
+      const best = Math.max(...rolls)
+      const top = group.filter((_, k) => rolls[k] === best)
+      if (top.length > 1) lines.push('tie, reroll')
+      group = top.length > 1 ? top : [group[rolls.indexOf(best)]]
+    }
+    order.push(group[0])
+    remaining = remaining.filter((i) => i !== group[0])
   }
-  addLog(campaign, 'system', 'Each army starts at 30 points (Recon).')
-  rollFirstPlayer(campaign)
-  campaign.activePlayerIndex = campaign.firstPlayerIndex
+  campaign.capitalOrder = order
+  campaign.activePlayerIndex = order[0]
+  addLog(campaign, 'system', `Roll for capitals: ${lines.join('; ')}. ${players[order[0]].name} chooses first.`)
   return campaign
 }
 
+/** p13: found a capital on a capital tile, then roll the Tile Type chart for the realm around it. */
+function chooseCapital(c: Campaign, hexId: string): Campaign {
+  if (c.phase !== 'capitals') return c
+  const site = findHex(c, hexId)
+  if (!site || !site.capitalSite || site.owner) return c
+  const next = clone(c)
+  const player = next.players[next.activePlayerIndex]
+  const byId = new Map(next.hexes.map((h) => [h.id, h]))
+  const capital = byId.get(hexId)!
+  player.capitalHexId = capital.id
+  capital.owner = player.id
+  capital.settlement = 'capital'
+  capital.capitalSite = false
+  Object.assign(capital, toShow(capital, 'capital'))
+  // p13 rule 7-9: the realm is the capital plus a one-tile band; tiles lost to the sea or map edge are lost.
+  const realm = landNeighbors(byId, capital)
+  const rolls: string[] = []
+  for (const hex of realm) {
+    if (hex.owner) continue
+    const roll = d6() + d6()
+    const result = TILE_TYPE_CHART[hex.pack][roll - 2]
+    hex.owner = player.id
+    hex.settlement = result
+    hex.capitalSite = false
+    Object.assign(hex, toShow(hex, result))
+    rolls.push(`${PACKS[hex.pack].label} ${roll}: ${SETTLEMENTS[result].label}`)
+  }
+  addLog(
+    next,
+    'system',
+    `${player.name} founds a capital city in the ${PACKS[capital.pack].label.toLowerCase()} (${realm.length + 1}-tile realm). Tile Type rolls: ${rolls.join('; ')}.`,
+  )
+  const pos = next.capitalOrder.indexOf(next.activePlayerIndex)
+  if (pos + 1 < next.capitalOrder.length) {
+    next.activePlayerIndex = next.capitalOrder[pos + 1]
+    return next
+  }
+  // All capitals chosen. p13 rule 6: unused capital tiles stay unexplored or become independent cities.
+  for (const hex of next.hexes) {
+    if (!hex.capitalSite) continue
+    hex.capitalSite = false
+    if (next.unusedCapitals === 'independent') {
+      hex.settlement = 'city'
+      Object.assign(hex, toShow(hex, 'city'))
+    }
+  }
+  if (next.unusedCapitals === 'independent') addLog(next, 'system', 'Unused capital tiles become independent cities.')
+  next.armies = next.players.map((p) => ({ playerId: p.id, hexId: p.capitalHexId, points: 30, movedThisTurn: false }))
+  addLog(next, 'system', 'Each army starts at 30 points (Recon) in its capital.')
+  next.phase = 'play'
+  rollFirstPlayer(next)
+  next.activePlayerIndex = next.firstPlayerIndex
+  return next
+}
+
+function toShow(hex: Hex, settlement: Hex['settlement']): Pick<Hex, 'showTile' | 'showRot'> {
+  const pick = pickSettlementTile(hex, settlement, settlement.length)
+  return { showTile: pick.tile, showRot: pick.rot }
+}
+
 function moveArmy(c: Campaign, destId: string): Campaign {
-  if (c.status !== 'active' || c.pendingBattle) return c
+  if (c.status !== 'active' || c.phase !== 'play' || c.pendingBattle) return c
   const active = c.players[c.activePlayerIndex]
   const army = findArmy(c, active.id)
   if (!army || army.movedThisTurn) return c
@@ -169,7 +227,7 @@ function moveArmy(c: Campaign, destId: string): Campaign {
     addLog(
       next,
       'battle',
-      `${active.name} marches into the ${TERRAIN[destHex.terrain].label.toLowerCase()} and engages ${playerName(next, enemyArmy.playerId)}. A battle must be fought.`,
+      `${active.name} marches into the ${hexLabel(destHex)} and engages ${playerName(next, enemyArmy.playerId)}. A battle must be fought.`,
     )
     return next
   }
@@ -182,10 +240,10 @@ function moveArmy(c: Campaign, destId: string): Campaign {
     addLog(
       next,
       'conquest',
-      `${active.name} takes the ${TERRAIN[destHex.terrain].label.toLowerCase()}${previousOwner ? ` from ${previousOwner}` : ''}.`,
+      `${active.name} takes the ${hexLabel(destHex)}${previousOwner ? ` from ${previousOwner}` : ''}.`,
     )
   } else {
-    addLog(next, 'move', `${active.name} regroups in the ${TERRAIN[destHex.terrain].label.toLowerCase()}.`)
+    addLog(next, 'move', `${active.name} regroups in the ${hexLabel(destHex)}.`)
   }
   return next
 }
@@ -193,9 +251,9 @@ function moveArmy(c: Campaign, destId: string): Campaign {
 function findRetreatHex(c: Campaign, loserId: string, battleHexId: string): string | null {
   const battleHex = findHex(c, battleHexId)!
   const occupied = new Set(c.armies.map((a) => a.hexId))
-  const candidates = neighborCoords(battleHex.col, battleHex.row, c.cols, c.rows)
-    .map(({ col, row }) => c.hexes.find((h) => h.col === col && h.row === row)!)
-    .filter((h) => !occupied.has(h.id))
+  const candidates = landNeighbors(new Map(c.hexes.map((h) => [h.id, h])), battleHex).filter(
+    (h) => !occupied.has(h.id),
+  )
   const owned = candidates.filter((h) => h.owner === loserId)
   if (owned.length) return owned[0].id
   const unowned = candidates.filter((h) => h.owner === null)
@@ -239,7 +297,7 @@ function resolveBattle(c: Campaign, side: 'attacker' | 'defender'): Campaign {
   addLog(
     next,
     'battle',
-    `${winner.name} wins the battle at the ${TERRAIN[hex.terrain].label.toLowerCase()}! ${winner.name} +${winnerGain} pts (${winnerArmy.points}), ${loser.name} ${loserLoss > 0 ? `−${loserLoss} pts (${loserArmy.points})` : 'was already at the 30-point floor'}.${retreatHex ? ` ${loser.name} retreats to the ${TERRAIN[retreatHex.terrain].label.toLowerCase()}.` : ''}`,
+    `${winner.name} wins the battle at the ${hexLabel(hex)}! ${winner.name} +${winnerGain} pts (${winnerArmy.points}), ${loser.name} ${loserLoss > 0 ? `−${loserLoss} pts (${loserArmy.points})` : 'was already at the 30-point floor'}.${retreatHex ? ` ${loser.name} retreats to the ${hexLabel(retreatHex)}.` : ''}`,
   )
   return next
 }
@@ -247,9 +305,7 @@ function resolveBattle(c: Campaign, side: 'attacker' | 'defender'): Campaign {
 function runUpkeep(c: Campaign): void {
   for (const player of c.players) {
     const army = findArmy(c, player.id)
-    const income = c.hexes
-      .filter((h) => h.owner === player.id)
-      .reduce((sum, h) => sum + TERRAIN[h.terrain].income, 0)
+    const income = revenue(c, player)
     const upkeep = Math.max(1, Math.floor(army.points / 25))
     const net = income - upkeep
     player.warChest += net
@@ -277,8 +333,32 @@ function runUpkeep(c: Campaign): void {
   }
 }
 
+/**
+ * Mighty Empires p42 Gathering Revenue: settlement values (capital 4, city 2, village 1, fortress 1),
+ * nothing while the capital has fallen, nothing from settlements cut off from the capital by enemy or
+ * razed tiles (isolated). Razing is not implemented yet.
+ */
+export function revenue(c: Campaign, player: Player): number {
+  const capital = findHex(c, player.capitalHexId)
+  if (!capital || capital.owner !== player.id) return 0
+  const byId = new Map(c.hexes.map((h) => [h.id, h]))
+  const linked = new Set([capital.id])
+  const queue = [capital]
+  while (queue.length) {
+    const h = queue.pop()!
+    for (const n of landNeighbors(byId, h)) {
+      if (n.owner !== player.id || linked.has(n.id)) continue
+      linked.add(n.id)
+      queue.push(n)
+    }
+  }
+  return c.hexes
+    .filter((h) => h.owner === player.id && linked.has(h.id))
+    .reduce((sum, h) => sum + SETTLEMENTS[h.settlement].revenue, 0)
+}
+
 function endTurn(c: Campaign): Campaign {
-  if (c.status !== 'active' || c.pendingBattle) return c
+  if (c.status !== 'active' || c.phase !== 'play' || c.pendingBattle) return c
   const next = clone(c)
   const count = next.players.length
   const nextIndex = (next.activePlayerIndex + 1) % count
@@ -304,7 +384,7 @@ function endTurn(c: Campaign): Campaign {
 }
 
 function reinforce(c: Campaign, playerId: string): Campaign {
-  if (c.status !== 'active' || c.pendingBattle) return c
+  if (c.status !== 'active' || c.phase !== 'play' || c.pendingBattle) return c
   const active = c.players[c.activePlayerIndex]
   if (active.id !== playerId) return c
   const army = findArmy(c, playerId)
@@ -336,6 +416,8 @@ export function campaignReducer(state: Campaign | null, action: Action): Campaig
       return state ? endTurn(state) : state
     case 'REINFORCE':
       return state ? reinforce(state, action.playerId) : state
+    case 'CHOOSE_CAPITAL':
+      return state ? chooseCapital(state, action.hexId) : state
     default:
       return state
   }

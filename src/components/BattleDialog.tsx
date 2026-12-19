@@ -1,7 +1,8 @@
 import type { Dispatch } from 'react'
 import type { Action } from '../campaign/engine'
 import type { Campaign } from '../campaign/types'
-import { encounterForPoints, PLAYER_COLORS, TERRAIN } from '../campaign/data'
+import { battlefieldText, encounterForPoints, PLAYER_COLORS } from '../campaign/data'
+import { hexLabel } from '../campaign/engine'
 
 interface Props {
   campaign: Campaign
@@ -18,7 +19,6 @@ export default function BattleDialog({ campaign, dispatch }: Props) {
   const attackerArmy = campaign.armies.find((a) => a.playerId === pb.attackerId)!
   const defenderArmy = campaign.armies.find((a) => a.playerId === pb.defenderId)!
   const hex = campaign.hexes.find((h) => h.id === pb.hexId)!
-  const terrain = TERRAIN[hex.terrain]
   const level = encounterForPoints(Math.min(attackerArmy.points, defenderArmy.points))
   const attackerColor = PLAYER_COLORS[attackerIndex % PLAYER_COLORS.length]
   const defenderColor = PLAYER_COLORS[defenderIndex % PLAYER_COLORS.length]
@@ -31,7 +31,7 @@ export default function BattleDialog({ campaign, dispatch }: Props) {
         </div>
         <div className="battle-inner">
           <div className="battle-eyebrow">Warmachine MK4 · Battle</div>
-          <h2 className="battle-title">The {terrain.label}</h2>
+          <h2 className="battle-title battle-title-cap">The {hexLabel(hex)}</h2>
 
           <div className="battle-sides">
             <div className="battle-side" style={{ borderTopColor: attackerColor }}>
@@ -70,7 +70,7 @@ export default function BattleDialog({ campaign, dispatch }: Props) {
 
           <section className="battle-section">
             <h3>Battlefield</h3>
-            <p className="battlefield-text">{terrain.battlefield}</p>
+            <p className="battlefield-text">{battlefieldText(hex)}</p>
           </section>
 
           <section className="battle-section">

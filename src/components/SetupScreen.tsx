@@ -19,6 +19,7 @@ export default function SetupScreen({ onStart }: Props) {
   const [p2Faction, setP2Faction] = useState<string>('Retribution of Scyrah')
   const [rounds, setRounds] = useState(10)
   const [seed, setSeed] = useState('')
+  const [unusedCapitals, setUnusedCapitals] = useState<'unexplored' | 'independent'>('unexplored')
 
   function start() {
     const parsedSeed = seed.trim() ? Number(seed) : undefined
@@ -28,6 +29,7 @@ export default function SetupScreen({ onStart }: Props) {
       player2Name: p2Name || 'Player 2',
       player2Faction: p2Faction,
       rounds,
+      unusedCapitals,
       seed: parsedSeed !== undefined && Number.isFinite(parsedSeed) ? parsedSeed : undefined,
     })
   }
@@ -111,6 +113,16 @@ export default function SetupScreen({ onStart }: Props) {
               placeholder="Random"
               inputMode="numeric"
             />
+          </label>
+          <label className="field">
+            <span>Unused capital tiles</span>
+            <select
+              value={unusedCapitals}
+              onChange={(e) => setUnusedCapitals(e.target.value as 'unexplored' | 'independent')}
+            >
+              <option value="unexplored">Left unexplored</option>
+              <option value="independent">Independent cities</option>
+            </select>
           </label>
         </section>
 

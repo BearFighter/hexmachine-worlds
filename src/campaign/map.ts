@@ -1,131 +1,81 @@
-import type { Hex, TerrainType } from './types'
-import { mulberry32 } from './rng'
+import type { Hex, SeaCell, Settlement } from './types'
+import { edgeAt, edgeClass, TILES, type SettlementKind } from '../world/catalog'
+import { distance, key, neighbors, type Axial } from '../world/hexgrid'
+import { layMap, DEFAULT_MAPGEN } from '../world/mapgen'
 
-export interface Coord {
-  col: number
-  row: number
+export function hexId(q: number, r: number): string {
+  return key(q, r)
 }
 
-export function hexId(col: number, row: number): string {
-  return `${col},${row}`
+export function hexDistance(a: Axial, b: Axial): number {
+  return distance(a, b)
 }
 
-/** Odd-r offset (odd rows shifted right) to cube coordinates. */
-export function offsetToCube(col: number, row: number): { x: number; y: number; z: number } {
-  const x = col - (row - (row & 1)) / 2
-  const z = row
-  const y = -x - z
-  return { x, y, z }
-}
-
-export function hexDistance(a: Coord, b: Coord): number {
-  const ac = offsetToCube(a.col, a.row)
-  const bc = offsetToCube(b.col, b.row)
-  return Math.max(Math.abs(ac.x - bc.x), Math.abs(ac.y - bc.y), Math.abs(ac.z - bc.z))
-}
-
-const NEIGHBOR_DELTAS_EVEN: ReadonlyArray<Coord> = [
-  { col: +1, row: 0 },
-  { col: -1, row: 0 },
-  { col: 0, row: -1 },
-  { col: -1, row: -1 },
-  { col: 0, row: +1 },
-  { col: -1, row: +1 },
-]
-
-const NEIGHBOR_DELTAS_ODD: ReadonlyArray<Coord> = [
-  { col: +1, row: 0 },
-  { col: -1, row: 0 },
-  { col: +1, row: -1 },
-  { col: 0, row: -1 },
-  { col: +1, row: +1 },
-  { col: 0, row: +1 },
-]
-
-export function neighborCoords(col: number, row: number, cols: number, rows: number): Coord[] {
-  return neighborCoordsOrdered(col, row, cols, rows).filter((c): c is Coord => c !== null)
-}
-
-/**
- * The six neighbors in a fixed order (E, W, NE, NW, SE, SW), preserving
- * positions as null when off the map, so callers can map a direction to an
- * edge index.
- */
-export function neighborCoordsOrdered(
-  col: number,
-  row: number,
-  cols: number,
-  rows: number,
-): Array<Coord | null> {
-  const deltas = row % 2 === 0 ? NEIGHBOR_DELTAS_EVEN : NEIGHBOR_DELTAS_ODD
-  return deltas.map((d) => {
-    const c = { col: col + d.col, row: row + d.row }
-    return c.col >= 0 && c.col < cols && c.row >= 0 && c.row < rows ? c : null
-  })
-}
-
-const TERRAIN_WEIGHTS: ReadonlyArray<[TerrainType, number]> = [
-  ['field', 0.3],
-  ['forest', 0.2],
-  ['hillside', 0.2],
-  ['town', 0.18],
-  ['keep', 0.12],
-]
-
-function rollTerrain(rand: () => number): TerrainType {
-  let roll = rand()
-  for (const [terrain, weight] of TERRAIN_WEIGHTS) {
-    if (roll < weight) return terrain
-    roll -= weight
-  }
-  return 'field'
+/** Land hexes next to this one. */
+export function landNeighbors(hexes: Map<string, Hex>, h: Axial): Hex[] {
+  return neighbors(h)
+    .map((n) => hexes.get(key(n.q, n.r)))
+    .filter((n): n is Hex => !!n)
 }
 
 export interface GeneratedMap {
   hexes: Hex[]
-  starts: [Coord, Coord]
+  sea: SeaCell[]
+}
+
+export function generateMap(seed: number): GeneratedMap {
+  const laid = layMap(seed, DEFAULT_MAPGEN)
+  const sites = new Set(laid.capitalSites)
+  const hexes: Hex[] = laid.land.map((t) => {
+    const def = TILES[t.tile]
+    return {
+      id: key(t.q, t.r),
+      q: t.q,
+      r: t.r,
+      tile: t.tile,
+      rot: t.rot,
+      pack: def.pack as Hex['pack'],
+      special: def.special,
+      settlement: 'none',
+      showTile: t.tile,
+      showRot: t.rot,
+      owner: null,
+      capitalSite: sites.has(key(t.q, t.r)),
+    }
+  })
+  return { hexes, sea: laid.sea.map((s) => ({ q: s.q, r: s.r, tile: s.tile, rot: s.rot })) }
+}
+
+const SETTLEMENT_TILE_KIND: Partial<Record<Settlement, SettlementKind>> = {
+  village: 'village',
+  fortress: 'fortress',
+  city: 'city',
+  capital: 'city',
 }
 
 /**
- * Pick the starting hex in a column that leaves the largest realm (a capital
- * plus its surrounding tiles), preferring the row closest to the vertical
- * center. Edge columns may lose tiles, as Mighty Empires notes for edge
- * capitals.
+ * Choose a Hexton settlement tile to show where a settlement stands. Mighty Empires puts a model on the
+ * tile (p13); Hexton models whole settlement tiles instead, so one is swapped in only when its water
+ * edges (rivers, coast, sea) line up exactly with the tile it replaces and it belongs to the same pack,
+ * or to no pack for plain land settlements on lowland. Otherwise the terrain tile stays and the
+ * settlement is shown as a marker. Presentation only: the hex keeps its pack for every rule.
  */
-function pickStart(col: number, cols: number, rows: number): Coord {
-  let best: Coord = { col, row: Math.floor(rows / 2) }
-  let bestScore = -Infinity
-  for (let row = 0; row < rows; row++) {
-    const neighbors = neighborCoords(col, row, cols, rows).length
-    const centrality = -Math.abs(row - (rows - 1) / 2)
-    const score = neighbors * 10 + centrality
-    if (score > bestScore) {
-      bestScore = score
-      best = { col, row }
+export function pickSettlementTile(hex: Hex, settlement: Settlement, salt: number): { tile: string; rot: number } {
+  const kind = SETTLEMENT_TILE_KIND[settlement]
+  const base = TILES[hex.tile]
+  if (!kind || !base) return { tile: hex.tile, rot: hex.rot }
+  const want = [0, 1, 2, 3, 4, 5].map((d) => edgeClass(edgeAt(base, hex.rot, d)))
+  const options: Array<{ tile: string; rot: number }> = []
+  for (const t of Object.values(TILES)) {
+    if (!t.built || !t.settlement.includes(kind)) continue
+    const samePack = t.pack === base.pack || (t.pack === null && base.pack === 'lowland')
+    if (!samePack) continue
+    for (let rot = 0; rot < 6; rot++) {
+      if ([0, 1, 2, 3, 4, 5].every((d) => edgeClass(edgeAt(t, rot, d)) === want[d])) options.push({ tile: t.code, rot })
     }
   }
-  return best
-}
-
-export function generateMap(cols: number, rows: number, seed: number): GeneratedMap {
-  const rand = mulberry32(seed)
-  const hexes: Hex[] = []
-  for (let row = 0; row < rows; row++) {
-    for (let col = 0; col < cols; col++) {
-      hexes.push({
-        id: hexId(col, row),
-        col,
-        row,
-        terrain: rollTerrain(rand),
-        owner: null,
-      })
-    }
-  }
-  const starts: [Coord, Coord] = [pickStart(0, cols, rows), pickStart(cols - 1, cols, rows)]
-  // Starting hexes are settlements (a capital worth holding).
-  for (const start of starts) {
-    const hex = hexes.find((h) => h.col === start.col && h.row === start.row)
-    if (hex) hex.terrain = 'town'
-  }
-  return { hexes, starts }
+  if (!options.length) return { tile: hex.tile, rot: hex.rot }
+  let h = Math.imul(hex.q * 73856093 ^ hex.r * 19349663 ^ salt, 2654435761) >>> 0
+  h ^= h >>> 15
+  return options[h % options.length]
 }

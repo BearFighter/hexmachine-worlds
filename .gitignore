@@ -2,3 +2,6 @@
 dist/
 *.tsbuildinfo
 
+source_assets/
+tools/tile_pipeline/out/
+assets/tiles/

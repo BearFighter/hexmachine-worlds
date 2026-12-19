@@ -238,20 +238,6 @@ h3 {
   display: block;
 }
 
-.hex-map {
-  width: 100%;
-  height: auto;
-  display: block;
-}
-
-.hex {
-  cursor: pointer;
-}
-
-.hex:hover polygon:first-of-type {
-  filter: brightness(1.04);
-}
-
 .legend-glyph {
   vertical-align: -3px;
   flex-shrink: 0;

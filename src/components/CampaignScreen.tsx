@@ -6,7 +6,6 @@ import type { Campaign, Hex, LogEntry, Player } from '../campaign/types'
 import { battlefieldText, encounterForPoints, PACKS, PLAYER_COLORS, SETTLEMENTS } from '../campaign/data'
 import { hexDistance } from '../campaign/map'
 import { hasSeenHelp, markHelpSeen } from '../campaign/storage'
-import HexMap from './HexMap'
 import { TILES } from '../world/catalog'
 import HexWorld from './HexWorld'
 import BattleDialog from './BattleDialog'
@@ -20,14 +19,6 @@ interface Props {
 export default function CampaignScreen({ campaign, dispatch }: Props) {
   const [selectedHexId, setSelectedHexId] = useState<string | null>(null)
   const [showHelp, setShowHelp] = useState(() => !hasSeenHelp())
-  const [webglAvailable] = useState(() => {
-    try {
-      const canvas = document.createElement('canvas')
-      return !!(canvas.getContext('webgl2') || canvas.getContext('webgl'))
-    } catch {
-      return false
-    }
-  })
   const activePlayer = campaign.players[campaign.activePlayerIndex]
   const choosingCapitals = campaign.phase === 'capitals'
   const activeArmy = campaign.armies.find((a) => a.playerId === activePlayer.id)
@@ -123,22 +114,13 @@ export default function CampaignScreen({ campaign, dispatch }: Props) {
 
       <main className="campaign-main">
         <div className="map-wrap panel">
-          {webglAvailable ? (
-            <HexWorld
-              campaign={campaign}
-              selectedHexId={selectedHexId}
-              reachable={reachable}
-              highlight={choosingCapitals ? capitalSites : undefined}
-              onSelectHex={setSelectedHexId}
-            />
-          ) : (
-            <HexMap
-              campaign={campaign}
-              selectedHexId={selectedHexId}
-              reachable={reachable}
-              onSelectHex={setSelectedHexId}
-            />
-          )}
+          <HexWorld
+            campaign={campaign}
+            selectedHexId={selectedHexId}
+            reachable={reachable}
+            highlight={choosingCapitals ? capitalSites : undefined}
+            onSelectHex={setSelectedHexId}
+          />
           <MapLegend campaign={campaign} />
         </div>
 

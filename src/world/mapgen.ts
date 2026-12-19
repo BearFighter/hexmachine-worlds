@@ -182,8 +182,10 @@ export function layMap(seed: number, options: MapgenOptions = DEFAULT_MAPGEN): L
       for (let d = 0; d < 6; d++) {
         const n = neighbor(p, d)
         if (placed.has(key(n.q, n.r))) continue
-        for (const pk of MATCHING_PACKS[edgeAt(def(p), p.rot, d)]) exposed.add(pk)
-        if (def(p).edges.includes('Mountain') || def(p).edges.includes('Hill')) exposed.add('riverValley')
+        const e = edgeAt(def(p), p.rot, d)
+        for (const pk of MATCHING_PACKS[e]) exposed.add(pk)
+        // ADAPTATION A2: an exposed mountain or hill edge can take a river source (spring/lake tile)
+        if (e === 'Mountain' || e === 'Hill') exposed.add('riverValley')
       }
     // "choose a pack which matches with the edge terrain of at least one of the exposed edges"
     const usable = (Object.keys(packs) as LandPack[]).filter(

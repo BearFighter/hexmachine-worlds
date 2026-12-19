@@ -616,6 +616,15 @@ export class WorldRenderer {
         this.markers.add(flag)
       }
     }
+    // Legendary sites (PROPOSALS.md P1): a star over the tile.
+    for (const h of c.hexes) {
+      if (!TILES[h.tile]?.legendary) continue
+      const w = toWorld(h)
+      const star = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTexture('✦', '#b08a3e', 70) }))
+      star.scale.set(0.2, 0.2, 1)
+      star.position.set(w.x, this.highestNear(w.x, w.z, 0.3).y + 0.3, w.z)
+      this.markers.add(star)
+    }
     // Army banners with their point totals.
     for (const army of c.armies) {
       const h = c.hexes.find((x) => x.id === army.hexId)

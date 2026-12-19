@@ -59,6 +59,9 @@ def role(code, info):
         return None, "fortress"
     if set_ == "Epic Cities Middle Class Districts Set 01":
         return None, "city"
+    if cat == "Legendaries":
+        # PROPOSALS.md P1 (approved by Damon 2026-12-19): legendary sites placed after laying
+        return "legendary", None
     return None, None
 
 
@@ -96,7 +99,7 @@ def main():
                 pack = "riverValley"
             elif coast:
                 pack = "coastal"
-        if pack == "sea-feature" or (pack is None and settlement is None):
+        if pack == "sea-feature" or (pack is None and settlement is None and kind != "legendary"):
             continue
         glb = os.path.join(GLB_DIR, code + ".glb")
         tiles[code] = {
@@ -104,6 +107,7 @@ def main():
             "set": meta["set"], "category": meta["guideCategory"],
             "pack": pack, "special": special, "settlement": [settlement] if settlement else [],
             "edges": e, "heightMaxMm": info["height_max_mm"], "built": os.path.exists(glb),
+            "legendary": kind == "legendary",
             # coast edges only: ground height (mm) at 20 points along the edge, counter-clockwise, so two
             # coastlines join only where their cliffs, beaches and waterlines line up (mapgen coastFits)
             "coastProfile": [

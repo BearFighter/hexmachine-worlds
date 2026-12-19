@@ -68,13 +68,13 @@ with `py tools/tile_pipeline/write_tile_doc.py` (build_catalog.py runs it).
 | AH05 | Hills 05 | Hills | Core set | lowland | LLLLLL |
 | AH06 | Hills 06 | Hills | Core set | lowland | LLLLLL |
 | AI11 | — | — | Woodland Roads Set 01 | not laid |  |
-| AL01 | Portal | Legendaries | Core set | not laid |  |
-| AL02 | Great Tree | Legendaries | Core set | not laid |  |
-| AL03 | Villain's Lair | Legendaries | Core set | not laid |  |
+| AL01 | Portal | Legendaries | Core set |  | LLLLLL |
+| AL02 | Great Tree | Legendaries | Core set |  | LLLLLL |
+| AL03 | Villain's Lair | Legendaries | Core set |  | LLLLLL |
 | AL04 | Volcano | Legendaries | Core set | highland | LLLLLL |
-| AL05 | Wizard's Tower | Legendaries | Core set | not laid |  |
-| AL06 | Volcanic Fortress | Legendaries | Core set | not laid |  |
-| AL07 | Castle Gravenhof | Legendaries | Castle Gravenhof | not laid |  |
+| AL05 | Wizard's Tower | Legendaries | Core set |  | LLLLLL |
+| AL06 | Volcanic Fortress | Legendaries | Core set |  | LLLLLL |
+| AL07 | Castle Gravenhof | Legendaries | Castle Gravenhof |  | LLLLLL |
 | AM01 | Mountains 01 | Mountains | Core set | highland | LLLLLL |
 | AM02 | Mountains 02 | Mountains | Core set | highland | LLLLLL |
 | AM03 | Mountains 03 | Mountains | Core set | highland | LLLLLL |

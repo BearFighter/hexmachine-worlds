@@ -88,7 +88,7 @@ function shuffle<T>(arr: T[], rand: () => number): T[] {
 /** Can edge `mine` (new tile) sit against `theirs` (placed neighbour)? */
 const SEAWARD = new Set(['S', 'a', 'b'])
 
-function edgesFit(mine: EdgeKind, theirs: EdgeKind): boolean {
+export function edgesFit(mine: EdgeKind, theirs: EdgeKind): boolean {
   const a = edgeClass(mine)
   const b = edgeClass(theirs)
   // p10 rule 4: never block an existing river; rule 3: a river must flow on into empty space or continue.

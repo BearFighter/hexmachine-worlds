@@ -1,4 +1,5 @@
 import type { Hex, Settlement } from './types'
+import { TILES } from '../world/catalog'
 
 type LandPack = Hex['pack']
 
@@ -68,6 +69,9 @@ export const TILE_TYPE_CHART: Record<LandPack, Array<Exclude<Settlement, 'none' 
 }
 
 export function battlefieldText(hex: Hex): string {
+  const site = TILES[hex.tile]
+  if (site?.legendary)
+    return `${site.name}, a legendary site: this battle is an Oblivion scenario instead of a Terrain Table battle (PROPOSALS.md P1). Which scenario is played here is not decided yet.`
   return `Roll the battlefield on the Mighty Empires Terrain Table (p52), ${PACKS[hex.pack].terrainTableColumn} column.`
 }
 

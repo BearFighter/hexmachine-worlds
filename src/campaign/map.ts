@@ -1,7 +1,8 @@
 import type { Hex, SeaCell, Settlement } from './types'
 import { edgeAt, edgeClass, TILES, type SettlementKind } from '../world/catalog'
-import { distance, key, neighbors, type Axial } from '../world/hexgrid'
-import { layMap, DEFAULT_MAPGEN } from '../world/mapgen'
+import { distance, key, neighbor, neighbors, opposite, type Axial } from '../world/hexgrid'
+import { edgesFit, layMap, DEFAULT_MAPGEN } from '../world/mapgen'
+import { mulberry32 } from './rng'
 
 export function hexId(q: number, r: number): string {
   return key(q, r)
@@ -52,7 +53,59 @@ export function generateMap(seed: number, sets = 1): GeneratedMap {
       capitalSite: sites.has(key(t.q, t.r)),
     }
   })
-  return { hexes, sea: laid.sea.map((s) => ({ q: s.q, r: s.r, tile: s.tile, rot: s.rot })) }
+  const sea = laid.sea.map((s) => ({ q: s.q, r: s.r, tile: s.tile, rot: s.rot }))
+  placeLegendaries(hexes, sea, sets, seed)
+  return { hexes, sea }
+}
+
+/**
+ * PROPOSALS.md P1 (approved by Damon, 2026-12-19): one legendary site per Mighty Empires set replaces a
+ * random land tile at least two tiles from any capital tile (p12 rule 12 spacing). The hex keeps the pack
+ * it had for every rule. Only plain river-less, coast-less tiles are replaced, and only where every
+ * neighbour meets it with a land edge, because the legendary tiles have land on all six sides.
+ */
+function placeLegendaries(hexes: Hex[], sea: SeaCell[], sets: number, seed: number): void {
+  const codes = Object.values(TILES)
+    .filter((t) => t.legendary && t.built)
+    .map((t) => t.code)
+    .sort()
+  if (!codes.length) return
+  const rand = mulberry32((seed ^ 0x1e9e7d) >>> 0)
+  const cells = new Map<string, { tile: string; rot: number }>([
+    ...hexes.map((h) => [h.id, h] as const),
+    ...sea.map((s) => [key(s.q, s.r), s] as const),
+  ])
+  const capitals = hexes.filter((h) => h.capitalSite)
+  const placed: Hex[] = []
+  const pool = hexes
+    .map((h) => ({ h, k: rand() }))
+    .sort((a, b) => a.k - b.k)
+    .map((x) => x.h)
+  const order = [...codes].sort(() => rand() - 0.5)
+  for (const h of pool) {
+    if (placed.length >= sets) break
+    const base = TILES[h.tile]
+    if (h.capitalSite || base.special || base.pack === 'coastal') continue
+    if (capitals.some((c) => distance(c, h) < 3)) continue
+    const landAround = [0, 1, 2, 3, 4, 5].every((d) => {
+      const n = neighbor(h, d)
+      const cell = cells.get(key(n.q, n.r))
+      return !cell || edgesFit('Plain', edgeAt(TILES[cell.tile], cell.rot, opposite(d)))
+    })
+    if (!landAround) continue
+    const code = order[placed.length % order.length]
+    h.tile = code
+    h.showTile = code
+    h.rot = Math.floor(rand() * 6)
+    h.showRot = h.rot
+    placed.push(h)
+  }
+}
+
+/** The legendary site on a hex, if any (PROPOSALS.md P1). */
+export function legendaryOf(hex: Hex): string | null {
+  const t = TILES[hex.tile]
+  return t?.legendary ? t.name : null
 }
 
 const SETTLEMENT_TILE_KIND: Partial<Record<Settlement, SettlementKind>> = {

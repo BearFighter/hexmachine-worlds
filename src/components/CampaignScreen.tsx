@@ -5,7 +5,7 @@ import { MAX_POINTS, REINFORCE_COST, REINFORCE_STEP, revenue } from '../campaign
 import type { Campaign, Hex, LogEntry, Player } from '../campaign/types'
 import { calendarOf, weatherMap } from '../campaign/weather'
 import { battlefieldText, encounterForPoints, PACKS, SETTLEMENTS, WEATHER_NAMES } from '../campaign/data'
-import { hexDistance } from '../campaign/map'
+import { hexDistance, legendaryOf } from '../campaign/map'
 import { hasSeenHelp, markHelpSeen } from '../campaign/storage'
 import { TILES } from '../world/catalog'
 import HexWorld from './HexWorld'
@@ -375,6 +375,12 @@ function HexInfo({ campaign, hex, canMarch, onMarch, canFound, onFound }: HexInf
           <span>Unclaimed</span>
         </div>
       )}
+      {legendaryOf(hex) && (
+        <div className="hex-row">
+          <span>Legendary site</span>
+          <span>{legendaryOf(hex)}</span>
+        </div>
+      )}
       <div className="hex-row">
         <span>Weather</span>
         <span>
@@ -425,8 +431,8 @@ function WinterPanel({ campaign, dispatch }: { campaign: Campaign; dispatch: Dis
       <h2 className="panel-title">{autumn ? 'Autumn Equinox' : 'Winter'}</h2>
       <p>
         The campaign season is over (Mighty Empires p16). Winter lasts six months and has twelve phases
-        (p35). The app gathers revenue (p42) on entering the winter and lets every realm reinforce; work
-        through the other phases at the table if you are using them.
+        (p35). The app does not run them: revenue is paid every round instead (your ruling), so the winter
+        here is the turn of the seasons.
       </p>
       <ol className="winter-phases">
         {WINTER_PHASES.map((name, i) => (
@@ -435,32 +441,8 @@ function WinterPanel({ campaign, dispatch }: { campaign: Campaign; dispatch: Dis
           </li>
         ))}
       </ol>
-      {!autumn && (
-        <div className="winter-recruit">
-          <h3>Recruitment</h3>
-          {campaign.players.map((p) => {
-            const army = campaign.armies.find((a) => a.playerId === p.id)
-            const can = !!army && p.warChest >= REINFORCE_COST && army.points + REINFORCE_STEP <= MAX_POINTS
-            return (
-              <div className="winter-recruit-row" key={p.id}>
-                <Banner heraldry={p.heraldry} size={16} />
-                <span>
-                  {p.name}: {army?.points ?? 0} pts, {p.warChest} WC
-                </span>
-                <button
-                  className="btn btn-ghost btn-small"
-                  disabled={!can}
-                  onClick={() => dispatch({ type: 'REINFORCE', playerId: p.id })}
-                >
-                  +{REINFORCE_STEP} pts ({REINFORCE_COST} WC)
-                </button>
-              </div>
-            )
-          })}
-        </div>
-      )}
       <button className="btn btn-primary" onClick={() => dispatch({ type: 'ADVANCE_WINTER' })}>
-        {autumn ? 'Into the winter (revenue is gathered)' : 'Spring Equinox: begin the next campaign season'}
+        {autumn ? 'Into the winter' : 'Spring Equinox: begin the next campaign season'}
       </button>
     </section>
   )

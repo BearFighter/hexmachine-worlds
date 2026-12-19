@@ -33,6 +33,8 @@ export interface TileDef {
   /** Per edge: ground height (mm) at 20 points along a coast edge, counter-clockwise; null for other edges. */
   coastProfile: (number[] | null)[]
   built: boolean
+  /** A legendary site (PROPOSALS.md P1), placed on the map after laying. */
+  legendary: boolean
 }
 
 export const TILES: Record<string, TileDef> = (catalogJson as unknown as { tiles: Record<string, TileDef> })

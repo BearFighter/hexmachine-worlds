@@ -50,12 +50,9 @@ export default function HowToPlay({ onClose }: Props) {
               <li>A D6 roll-off decides who takes the first turn (reroll ties).</li>
               <li>Each player takes one turn.</li>
               <li>
-                When the last player ends their turn, the round closes and a new round begins.
-              </li>
-              <li>
-                Revenue is gathered once a year, in the Winter (Mighty Empires p42), with the army upkeep;
-                every realm may then reinforce before the spring. (Interim rules: the full Mighty Empires
-                season is not wired in yet.)
+                When the last player ends their turn, the round closes: every realm collects its revenue
+                less army upkeep, then a new round begins. (Interim rules: the full Mighty Empires season is
+                not wired in yet.)
               </li>
             </ol>
           </section>
@@ -67,8 +64,8 @@ export default function HowToPlay({ onClose }: Props) {
               equinox, then the Winter, when there are no campaign turns (p35). Press on through the
               Autumn Equinox and the winter, and the Spring Equinox opens the next year. The map follows
               the year, and weather fronts cross it each month: rain, thunderstorms, snow and blizzards.
-              A battle records the weather it is fought in; what that weather does to the battle has not
-              been decided yet.
+              A battle records the weather it is fought in: rain, thunderstorms and blizzards each have a D6
+              roll at the start of every battle round (shown in the battle dialog); plain snow is scenery.
             </p>
           </section>
 

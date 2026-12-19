@@ -1,5 +1,5 @@
 import type { Army, Campaign, Heraldry, Hex, LogKind, Player, SetupConfig } from './types'
-import { generateMap, hexDistance, landNeighbors, pickSettlementTile, setsForPlayers } from './map'
+import { generateMap, hexDistance, landNeighbors, legendaryOf, pickSettlementTile, setsForPlayers } from './map'
 import { PACKS, SETTLEMENTS, TILE_TYPE_CHART, WEATHER_NAMES } from './data'
 import { calendarOf, MONTHS_PER_SEASON, weatherOnHex } from './weather'
 
@@ -23,6 +23,8 @@ export const LOSS_PENALTY = 10
 
 /** What a hex is called in the log and panels: its settlement, else its Mighty Empires tile type. */
 export function hexLabel(hex: Hex): string {
+  const site = legendaryOf(hex)
+  if (site) return site
   if (hex.settlement !== 'none' && hex.settlement !== 'barren') return SETTLEMENTS[hex.settlement].label.toLowerCase()
   return PACKS[hex.pack].label.toLowerCase()
 }
@@ -406,11 +408,15 @@ function endTurn(c: Campaign): Campaign {
   return next
 }
 
-/** A new campaign turn (one month): dice for who goes first. Revenue waits for the Winter (p42). */
+/**
+ * A new campaign turn (one month): dice for who goes first, then revenue less army upkeep. Damon,
+ * 2026-12-19: revenue every round, not once per Winter as p42 has it (short campaigns would starve).
+ */
 function beginRound(next: Campaign): void {
   addLog(next, 'system', `Round ${next.round} begins: ${calendarOf(next).label}.`)
   rollFirstPlayer(next)
   next.activePlayerIndex = next.firstPlayerIndex
+  runUpkeep(next)
 }
 
 /** Winter, step by step: the Autumn Equinox, the winter itself, then the Spring Equinox opens a new season. */
@@ -420,10 +426,13 @@ function advanceWinter(c: Campaign): Campaign {
   if (next.winter === 'autumn') {
     next.winter = 'winter'
     addLog(next, 'system', `Winter closes in. ${calendarOf(next).label}.`)
-    // p42 (Damon, 2026-12-19: revenue once per Winter): the Revenue phase. Interim: the army upkeep that
-    // the interim loop paid with each round's income is paid here with it.
-    addLog(next, 'income', 'Revenue phase (Mighty Empires p42): each realm gathers revenue from its capital and the settlements linked to it.')
-    runUpkeep(next)
+    // PROPOSALS.md P1 (approved): holding a legendary site at the Winter adds 2 crowns
+    for (const p of next.players) {
+      const sites = next.hexes.filter((h) => h.owner === p.id && legendaryOf(h))
+      if (!sites.length) continue
+      p.warChest += 2 * sites.length
+      addLog(next, 'income', `${p.name} holds ${sites.map((h) => legendaryOf(h)).join(', ')} through the winter: +${2 * sites.length} WC (now ${p.warChest}).`)
+    }
     return next
   }
   next.winter = null
@@ -441,10 +450,9 @@ function setHeraldry(c: Campaign, playerId: string, heraldry: Heraldry): Campaig
 }
 
 function reinforce(c: Campaign, playerId: string): Campaign {
-  if (c.status !== 'active' || c.phase !== 'play' || c.pendingBattle || c.winter === 'autumn') return c
-  // in a campaign turn only the player whose turn it is; in the Winter (Recruitment, p44) every player
-  const active = c.winter ? c.players.find((p) => p.id === playerId) : c.players[c.activePlayerIndex]
-  if (!active || active.id !== playerId) return c
+  if (c.status !== 'active' || c.phase !== 'play' || c.pendingBattle || c.winter) return c
+  const active = c.players[c.activePlayerIndex]
+  if (active.id !== playerId) return c
   const army = findArmy(c, playerId)
   if (active.warChest < REINFORCE_COST || army.points + REINFORCE_STEP > MAX_POINTS) return c
   const next = clone(c)

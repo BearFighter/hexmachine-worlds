@@ -1,13 +1,16 @@
-# Proposals (Claude's ideas, NOT approved)
+# Proposals (Claude's ideas)
 
 Damon asked (2026-12-19) for ideas for the Hexton tiles that Mighty Empires has no rule for: "anything you
 think would be awesome for a narrative story campaign that has a pretty easy way in with mechanics that make
-sense". Everything below is **Claude's own and unapproved**. None of it is in the app until Damon rules on it.
+sense". Everything below is **Claude's own**. Each is unapproved and kept out of the app until Damon
+rules on it; its status is given under its heading.
 
 All of these tiles are already built for the map (assets/tiles/hexton/world): 6 legendary tiles, 30 road
 tiles, 4 mine tiles, 8 ocean feature tiles.
 
 ## P1. Legendary sites: Oblivion's scenarios on the map
+
+**Approved by Damon, 2026-12-19 ("Approve as written"). Built.**
 
 Tiles: AL01 Portal, AL02 Great Tree, AL03 Villain's Lair, AL05 Wizard's Tower, AL06 Volcanic Fortress,
 AL07 Castle Gravenhof.
@@ -15,7 +18,7 @@ AL07 Castle Gravenhof.
 - When the map is laid, one legendary tile per Mighty Empires set replaces a random land tile, at least two
   tiles from any capital tile (the spacing of p12 rule 12).
 - Any battle fought on a legendary tile is an Oblivion scenario instead of a plain Terrain Table battle (the
-  Portal suits the Infernal Portal scenario, p. "Pandemonium"). This is the "easy way in" for Oblivion.
+  Portal suits the Infernal Portal of the finale, Gateway to Oblivion, p110). This is the "easy way in" for Oblivion.
 - Holding a legendary site at the Winter adds 2 crowns of revenue, like a city.
 
 ## P2. Roads

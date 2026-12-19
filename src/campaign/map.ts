@@ -23,8 +23,17 @@ export interface GeneratedMap {
   sea: SeaCell[]
 }
 
-export function generateMap(seed: number): GeneratedMap {
-  const laid = layMap(seed, DEFAULT_MAPGEN)
+/**
+ * Mighty Empires sets needed for a player count: one set serves two or three players, and "with the
+ * addition of further sets more players can be accommodated" (p13 rule 1). Each set adds a full copy of
+ * the four packs and its 6 capital tiles.
+ */
+export function setsForPlayers(players: number): number {
+  return Math.max(1, Math.ceil(players / 3))
+}
+
+export function generateMap(seed: number, sets = 1): GeneratedMap {
+  const laid = layMap(seed, { ...DEFAULT_MAPGEN, packCopies: sets, capitalTiles: DEFAULT_MAPGEN.capitalTiles * sets })
   const sites = new Set(laid.capitalSites)
   const hexes: Hex[] = laid.land.map((t) => {
     const def = TILES[t.tile]

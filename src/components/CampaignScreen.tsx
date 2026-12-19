@@ -125,16 +125,14 @@ export default function CampaignScreen({ campaign, dispatch }: Props) {
         </div>
 
         <aside className="sidebar">
-          {campaign.players.map((player, i) => (
-            <PlayerCard
-              key={player.id}
-              campaign={campaign}
-              player={player}
-              index={i}
-              isActive={i === campaign.activePlayerIndex}
-              dispatch={dispatch}
-            />
-          ))}
+          <PlayerCard
+            campaign={campaign}
+            player={activePlayer}
+            index={campaign.activePlayerIndex}
+            isActive
+            dispatch={dispatch}
+          />
+          <RealmsTable campaign={campaign} />
           {selectedHex && (
             <HexInfo
               campaign={campaign}
@@ -173,15 +171,6 @@ function CompassRose() {
 function MapLegend({ campaign }: { campaign: Campaign }) {
   return (
     <div className="map-legend">
-      {campaign.players.map((p, i) => (
-        <span key={p.id} className="legend-item">
-          <span
-            className="legend-swatch"
-            style={{ background: PLAYER_COLORS[i % PLAYER_COLORS.length] }}
-          />
-          {p.name}
-        </span>
-      ))}
       {Object.entries(SETTLEMENTS)
         .filter(([k]) => k !== 'none' && k !== 'barren')
         .map(([k, t]) => (
@@ -267,6 +256,45 @@ function PlayerCard({ campaign, player, index, isActive, dispatch }: PlayerCardP
           Reinforce +{REINFORCE_STEP} pts ({REINFORCE_COST} WC)
         </button>
       )}
+    </section>
+  )
+}
+
+/** Every player at a glance, in turn order; the active player is marked. */
+function RealmsTable({ campaign }: { campaign: Campaign }) {
+  return (
+    <section className="panel realms">
+      <h2 className="panel-title">Realms</h2>
+      <table className="realms-table">
+        <thead>
+          <tr>
+            <th />
+            <th>Player</th>
+            <th title="Hexes held">Hexes</th>
+            <th title="Revenue in crowns">Rev</th>
+            <th title="Army points">Army</th>
+          </tr>
+        </thead>
+        <tbody>
+          {campaign.players.map((p, i) => {
+            const army = campaign.armies.find((a) => a.playerId === p.id)
+            return (
+              <tr key={p.id} className={i === campaign.activePlayerIndex ? 'is-active' : undefined}>
+                <td>
+                  <span className="legend-swatch" style={{ background: PLAYER_COLORS[i % PLAYER_COLORS.length] }} />
+                </td>
+                <td>
+                  <div className="realms-name">{p.name}</div>
+                  <div className="realms-faction">{p.faction}</div>
+                </td>
+                <td>{campaign.hexes.filter((h) => h.owner === p.id).length}</td>
+                <td>{revenue(campaign, p)}</td>
+                <td>{army ? army.points : '–'}</td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
     </section>
   )
 }

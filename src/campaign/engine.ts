@@ -1,5 +1,5 @@
 import type { Army, Campaign, Hex, LogKind, Player, SetupConfig } from './types'
-import { generateMap, hexDistance, landNeighbors, pickSettlementTile } from './map'
+import { generateMap, hexDistance, landNeighbors, pickSettlementTile, setsForPlayers } from './map'
 import { PACKS, SETTLEMENTS, TILE_TYPE_CHART } from './data'
 
 export type Action =
@@ -80,17 +80,23 @@ function rollFirstPlayer(c: Campaign): number {
 }
 
 export function createCampaign(config: SetupConfig): Campaign {
+  const count = config.players.length
+  const sets = setsForPlayers(count)
   let seed = config.seed ?? Math.floor(Math.random() * 0x7fffffff)
-  let { hexes, sea } = generateMap(seed)
+  let { hexes, sea } = generateMap(seed, sets)
   // Every player needs a capital tile (p12 rule 14); with too few, lay the map again.
-  for (let tries = 0; hexes.filter((h) => h.capitalSite).length < 2 && tries < 20; tries++) {
+  for (let tries = 0; hexes.filter((h) => h.capitalSite).length < count && tries < 20; tries++) {
     seed = (seed + 1) % 0x7fffffff
-    ;({ hexes, sea } = generateMap(seed))
+    ;({ hexes, sea } = generateMap(seed, sets))
   }
-  const players: Player[] = [
-    { id: 'p1', name: config.player1Name.trim() || 'Player 1', faction: config.player1Faction, warChest: 0, battlesWon: 0, capitalHexId: '' },
-    { id: 'p2', name: config.player2Name.trim() || 'Player 2', faction: config.player2Faction, warChest: 0, battlesWon: 0, capitalHexId: '' },
-  ]
+  const players: Player[] = config.players.map((p, i) => ({
+    id: `p${i + 1}`,
+    name: p.name.trim() || `Player ${i + 1}`,
+    faction: p.faction,
+    warChest: 0,
+    battlesWon: 0,
+    capitalHexId: '',
+  }))
   const campaign: Campaign = {
     version: 3,
     id: `c${Date.now().toString(36)}`,
@@ -117,7 +123,7 @@ export function createCampaign(config: SetupConfig): Campaign {
   addLog(
     campaign,
     'system',
-    `The map is laid: ${land} tiles from the highland, lowland, river valley and coastal packs, with ${hexes.filter((h) => h.capitalSite).length} capital tiles.`,
+    `The map is laid from ${sets} Mighty Empires set${sets > 1 ? 's' : ''} for ${count} players: ${land} tiles from the highland, lowland, river valley and coastal packs, with ${hexes.filter((h) => h.capitalSite).length} capital tiles.`,
   )
   // p13 rule 4: each player rolls a dice; the highest chooses a capital tile first, and so on.
   const order: number[] = []

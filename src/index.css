@@ -715,7 +715,9 @@ h3 {
 }
 
 .field input,
-.field select {
+.field select,
+.setup-player-row input,
+.setup-player-row select {
   font-family: 'EB Garamond', Georgia, serif;
   font-size: 1rem;
   color: var(--ink);
@@ -726,7 +728,9 @@ h3 {
 }
 
 .field input:focus,
-.field select:focus {
+.field select:focus,
+.setup-player-row input:focus,
+.setup-player-row select:focus {
   outline: none;
   border-color: var(--ink);
 }
@@ -889,4 +893,90 @@ h3 {
 .hex-tile-code span:last-child {
   font-variant: small-caps;
   opacity: 0.75;
+}
+
+/* ---------- setup: player list ---------- */
+.setup-players {
+  margin-bottom: 1rem;
+}
+.setup-players-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.field-inline {
+  min-width: 9rem;
+}
+.setup-player-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr));
+  gap: 0.45rem 1rem;
+  margin-top: 0.6rem;
+}
+.setup-player-row {
+  display: grid;
+  grid-template-columns: 0.8rem 1fr 1.2fr;
+  align-items: center;
+  gap: 0.45rem;
+}
+.setup-player-swatch {
+  width: 0.8rem;
+  height: 0.8rem;
+  border: 1px solid var(--ink);
+}
+.setup-sets {
+  margin: 0.7rem 0 0;
+  font-size: 0.85rem;
+}
+
+.setup-player-row input,
+.setup-player-row select {
+  min-width: 0;
+  padding: 0.3rem 0.45rem;
+}
+
+/* ---------- realms table ---------- */
+.realms-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+.realms-table th {
+  font-family: 'Oswald', sans-serif;
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-align: right;
+  padding: 0 0.3rem 0.3rem;
+}
+.realms-table th:nth-child(2) {
+  text-align: left;
+}
+.realms-table td {
+  padding: 0.22rem 0.3rem;
+  border-top: 1px dotted var(--rule-soft);
+  text-align: right;
+  vertical-align: middle;
+}
+.realms-table td:first-child {
+  width: 0.9rem;
+  padding-right: 0;
+}
+.realms-table td:nth-child(2) {
+  text-align: left;
+}
+.realms-table tr.is-active td {
+  background: rgba(255, 250, 235, 0.55);
+}
+.realms-table tr.is-active .realms-name {
+  font-weight: 600;
+}
+.realms-faction {
+  font-style: italic;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.1;
 }

@@ -18,23 +18,41 @@ mapping of Hexton tiles onto the 1990 procedure, or a blank waiting for Damon's 
 | A7 | Mountain peaks point to a corner, oriented "up" (p7-8). | Hexton tiles are fully 3D, no print orientation. | Not applied. |
 | A8 | Roads are not in Mighty Empires. | Hexton road tiles (AR01-AR28), mines (AQ), camps (AI), legendaries (AL) exist. | Not laid. Legendaries could match the White Dwarf wilderness locations (AL05 Wizard's Tower); waiting for a ruling. |
 
+## Decided by Damon
+
+- **2026-12-19: a new random map every campaign, never a fixed map of the real kingdoms.** "No fixed maps,
+  that would make campaigns always exist the same way."
+- **2026-12-19: 2 to 20 players, grand-scale campaigns.** "This is a multi use campaign framework for 2-20
+  players for grand scale campaigns."
+- **2026-12-19: no fallback modes.** If the 3D map does not work, the app is broken; there is no 2D map.
+
+## Map size follows the player count (from the rulebook)
+
+Mighty Empires p13 rule 1: a game is for two or three players, and "with the addition of further sets more
+players can be accommodated"; p18 also lets players combine several sets. The app lays one set (a full copy
+of the four packs and 6 capital tiles) per three players, rounded up:
+
+| Players | Sets | Capital tiles | Land tiles (typical) |
+|---|---|---|---|
+| 2-3 | 1 | 6 | 50-70 |
+| 4-6 | 2 | 12 | 125-155 |
+| 10-12 | 4 | 24 | 255-300 |
+| 19-20 | 7 | 42 | about 470 |
+
 ## Open questions for Damon
 
-1. **Pack sizes.** The 1990 box has 112 tiles in four packs; the split per pack is not printed in the rulebook or
-   anywhere found online. The app uses each distinct Hexton tile once per pack (Highland 11, Lowland 20,
-   River Valley ~43, Coastal ~21), which lays a 50-70 tile continent. `MapgenOptions.packCopies` doubles it.
-   What size should a map be?
-2. **How the three systems fit together.** Mighty Empires is a season/winter campaign with banners, baggage,
+1. **How the three systems fit together.** Mighty Empires is a season/winter campaign with banners, baggage,
    scouting, sieges and revenue in crowns; Oblivion is a scenario tree with Agendas and Omen cards; MK4
    fights the battles at 30-100 point encounter levels. The app still runs opencode's interim loop (one army
    per player, march one hex, +5/-10 points, reinforce 5 pts for 5, upkeep 1 per 25 points), which is **not
    from any of the books**. Which Mighty Empires phases should the app run, and how do Oblivion tiers and
    scenarios attach to Mighty Empires battles?
-3. **Revenue timing.** Mighty Empires gathers revenue once per winter (p42); the interim loop pays it every
+2. **Revenue timing.** Mighty Empires gathers revenue once per winter (p42); the interim loop pays it every
    round. Which?
-4. **Omen cards.** The 20 Omen card texts are not in the Oblivion book (they came as a physical deck).
+3. **Omen cards.** The 20 Omen card texts are not in the Oblivion book (they came as a physical deck).
    If you have the deck, the app needs the card texts.
-5. **Iron Kingdoms lore on the map.** The map is laid randomly by the Mighty Empires procedure. How should
-   western Immoren appear on it: names for realms and settlements, factions' homeland terrain, or a fixed
-   map of the real kingdoms? (Reference: docs/lore/western-immoren-geography.md.)
+4. **Iron Kingdoms lore on the map.** Decided: no fixed map (below). Still open: should realms,
+   settlements or regions carry Iron Kingdoms names, and does a faction's homeland terrain matter?
+5. **Oblivion player count.** Oblivion is written for 2-4 players (Guardians against Corruptors, two per side
+   at four). How does it run with 5-20 players?
 6. **Hexton extras.** Should road tiles, mines, camps and legendary tiles appear, and under which rule?

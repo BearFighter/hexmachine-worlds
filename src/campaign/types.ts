@@ -98,10 +98,8 @@ export interface Campaign {
 }
 
 export interface SetupConfig {
-  player1Name: string
-  player1Faction: string
-  player2Name: string
-  player2Faction: string
+  /** 2-20 players. */
+  players: { name: string; faction: string }[]
   rounds: number
   unusedCapitals: 'unexplored' | 'independent'
   seed?: number

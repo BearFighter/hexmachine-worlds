@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { FACTIONS } from '../campaign/data'
+import { FACTIONS, PLAYER_COLORS } from '../campaign/data'
+import { setsForPlayers } from '../campaign/map'
 import type { SetupConfig } from '../campaign/types'
 
 interface Props {
@@ -12,22 +13,33 @@ const ROUND_OPTIONS = [
   { value: 14, label: 'Long · 14 rounds' },
 ]
 
+const MIN_PLAYERS = 2
+const MAX_PLAYERS = 20
+
+interface PlayerRow {
+  name: string
+  faction: string
+}
+
+const defaultRow = (i: number): PlayerRow => ({ name: '', faction: FACTIONS[i % FACTIONS.length] })
+
 export default function SetupScreen({ onStart }: Props) {
-  const [p1Name, setP1Name] = useState('')
-  const [p1Faction, setP1Faction] = useState<string>('Protectorate of Menoth')
-  const [p2Name, setP2Name] = useState('')
-  const [p2Faction, setP2Faction] = useState<string>('Retribution of Scyrah')
+  const [players, setPlayers] = useState<PlayerRow[]>(() => [defaultRow(0), defaultRow(1)])
   const [rounds, setRounds] = useState(10)
   const [seed, setSeed] = useState('')
   const [unusedCapitals, setUnusedCapitals] = useState<'unexplored' | 'independent'>('unexplored')
 
+  function setCount(n: number) {
+    setPlayers((rows) => Array.from({ length: n }, (_, i) => rows[i] ?? defaultRow(i)))
+  }
+  function setRow(i: number, patch: Partial<PlayerRow>) {
+    setPlayers((rows) => rows.map((r, k) => (k === i ? { ...r, ...patch } : r)))
+  }
+
   function start() {
     const parsedSeed = seed.trim() ? Number(seed) : undefined
     onStart({
-      player1Name: p1Name || 'Player 1',
-      player1Faction: p1Faction,
-      player2Name: p2Name || 'Player 2',
-      player2Faction: p2Faction,
+      players: players.map((p, i) => ({ name: p.name || `Player ${i + 1}`, faction: p.faction })),
       rounds,
       unusedCapitals,
       seed: parsedSeed !== undefined && Number.isFinite(parsedSeed) ? parsedSeed : undefined,
@@ -41,57 +53,55 @@ export default function SetupScreen({ onStart }: Props) {
           <img className="setup-logo" src="/art/warmachine-logo.png" alt="Warmachine" />
           <h1>Immoren Campaign</h1>
           <p className="setup-subtitle">
-            A MK4 hex campaign across the Iron Kingdoms. Two armies march over a randomized map;
-            every hex is a battlefield. Hold ground, grow your army, and decide who rules Immoren.
+            A Warmachine MK4 campaign for 2 to 20 players. Every campaign lays a new Mighty Empires
+            map from Hexton Hills tiles; the battles are fought on the tabletop.
           </p>
           <div className="ornament">◆ ◆ ◆</div>
         </header>
 
-        <div className="setup-grid">
-          <section className="panel player-setup">
-            <h2 className="panel-title">Player 1</h2>
-            <label className="field">
-              <span>Name</span>
-              <input
-                value={p1Name}
-                onChange={(e) => setP1Name(e.target.value)}
-                placeholder="Player 1"
-              />
-            </label>
-            <label className="field">
-              <span>Faction</span>
-              <select value={p1Faction} onChange={(e) => setP1Faction(e.target.value)}>
-                {FACTIONS.map((f) => (
-                  <option key={f} value={f}>
-                    {f}
+        <section className="panel setup-players">
+          <div className="setup-players-head">
+            <h2 className="panel-title">Players</h2>
+            <label className="field field-inline">
+              <span>Number of players</span>
+              <select value={players.length} onChange={(e) => setCount(Number(e.target.value))}>
+                {Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => i + MIN_PLAYERS).map((n) => (
+                  <option key={n} value={n}>
+                    {n}
                   </option>
                 ))}
               </select>
             </label>
-          </section>
-
-          <section className="panel player-setup">
-            <h2 className="panel-title">Player 2</h2>
-            <label className="field">
-              <span>Name</span>
-              <input
-                value={p2Name}
-                onChange={(e) => setP2Name(e.target.value)}
-                placeholder="Player 2"
-              />
-            </label>
-            <label className="field">
-              <span>Faction</span>
-              <select value={p2Faction} onChange={(e) => setP2Faction(e.target.value)}>
-                {FACTIONS.map((f) => (
-                  <option key={f} value={f}>
-                    {f}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </section>
-        </div>
+          </div>
+          <div className="setup-player-list">
+            {players.map((p, i) => (
+              <div className="setup-player-row" key={i}>
+                <span className="setup-player-swatch" style={{ background: PLAYER_COLORS[i % PLAYER_COLORS.length] }} />
+                <input
+                  aria-label={`Player ${i + 1} name`}
+                  value={p.name}
+                  onChange={(e) => setRow(i, { name: e.target.value })}
+                  placeholder={`Player ${i + 1}`}
+                />
+                <select
+                  aria-label={`Player ${i + 1} faction`}
+                  value={p.faction}
+                  onChange={(e) => setRow(i, { faction: e.target.value })}
+                >
+                  {FACTIONS.map((f) => (
+                    <option key={f} value={f}>
+                      {f}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ))}
+          </div>
+          <p className="muted setup-sets">
+            Map: {setsForPlayers(players.length)} Mighty Empires set{setsForPlayers(players.length) > 1 ? 's' : ''} (one
+            per two or three players, p13), {6 * setsForPlayers(players.length)} capital tiles.
+          </p>
+        </section>
 
         <section className="panel setup-options">
           <h2 className="panel-title">Campaign</h2>

@@ -72,7 +72,15 @@ export function battlefieldText(hex: Hex): string {
 }
 
 // Ink colors, warm enough to sit on parchment.
-export const PLAYER_COLORS = ['#8a2c1e', '#23585e', '#5a652c', '#573a68']
+// The first four are the original inks; the rest are from Kelly's 22 colours of maximum contrast,
+// leaving out orange (independent settlements, Mighty Empires p13), white and black.
+export const PLAYER_COLORS = [
+  '#8a2c1e', '#23585e', '#5a652c', '#573a68',
+  '#f3c300', '#875692', '#a1cAf1', '#be0032',
+  '#c2b280', '#008856', '#e68fac', '#0067a5',
+  '#f99379', '#604e97', '#b3446c', '#dcd300',
+  '#8db600', '#654522', '#848482', '#2b3d26',
+]
 
 // Extend as MK4 releases continue.
 export const FACTIONS = [

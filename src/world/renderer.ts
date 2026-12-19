@@ -49,18 +49,37 @@ function waterMm(code: string): number {
   return t && (t.pack === 'sea' || t.pack === 'coastal' || t.special === 'riverEnd') ? SEA_WATER_MM : RIVER_WATER_MM
 }
 
+/** Tiles nearer the camera than this (in tile radii) are drawn with their full-detail mesh. */
+const HI_RANGE = 6
+
+interface TileGroup {
+  code: string
+  items: Instance[]
+  matrices: THREE.Matrix4[]
+  centres: THREE.Vector3[]
+  /** per item: owner colour (rgb) and state (owned, selected, highlighted, spare) */
+  owner: Float32Array
+  state: Float32Array
+  lo: THREE.InstancedMesh
+  hi: THREE.InstancedMesh | null
+  loSlots: number[]
+  hiSlots: number[]
+}
+
 export class WorldRenderer {
   readonly renderer: THREE.WebGLRenderer
   readonly scene = new THREE.Scene()
   readonly camera = new THREE.PerspectiveCamera(32, 1, 0.05, 400)
   readonly controls: MapControls
   private readonly loader = new GLTFLoader()
-  private readonly geometries = new Map<string, { geo: THREE.BufferGeometry; hi: boolean }>()
+  private readonly loGeo = new Map<string, THREE.BufferGeometry>()
+  private readonly hiGeo = new Map<string, THREE.BufferGeometry>()
   private readonly terrain = new THREE.Group()
   private readonly markers = new THREE.Group()
   private readonly materials = new Map<string, THREE.MeshStandardMaterial>()
   private readonly water = createWaterMaterial()
-  private readonly instanced = new Map<string, { mesh: THREE.InstancedMesh; items: Instance[] }>()
+  private readonly groups = new Map<string, TileGroup>()
+  private lodFrom = new THREE.Vector3(Infinity, 0, 0)
   private readonly sun = new THREE.DirectionalLight(0xffe2b8, 2.4)
   private builtFor = ''
   private view: WorldView | null = null
@@ -160,8 +179,7 @@ export class WorldRenderer {
     const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1)
     const ray = new THREE.Raycaster()
     ray.setFromCamera(ndc, this.camera)
-    const meshes = [...this.instanced.values()].map((v) => v.mesh)
-    const hit = ray.intersectObjects(meshes, false)[0]
+    const hit = ray.intersectObjects(this.tileMeshes(), false)[0]
     let point = hit?.point
     if (!point) {
       point = new THREE.Vector3()
@@ -229,42 +247,48 @@ export class WorldRenderer {
     const codes = [...groups.keys()]
     await Promise.all(
       codes.map(async (code) => {
-        if (this.geometries.has(code)) return
+        if (this.loGeo.has(code)) return
         const geo = await this.loadTile(code, 'lo')
-        if (geo) this.geometries.set(code, { geo, hi: false })
+        if (geo) this.loGeo.set(code, geo)
       }),
     )
     if (this.disposed || sig !== this.builtFor) return
 
-    for (const { mesh } of this.instanced.values()) this.terrain.remove(mesh)
-    this.instanced.clear()
+    for (const g of this.groups.values()) {
+      this.terrain.remove(g.lo)
+      if (g.hi) this.terrain.remove(g.hi)
+    }
+    this.groups.clear()
     const dummy = new THREE.Object3D()
     for (const [code, items] of groups) {
-      const g = this.geometries.get(code)
-      if (!g) continue
-      const fam = familyOf(code, null)
-      const wm = waterMm(code)
-      const mk = `${fam}|${wm}`
-      if (!this.materials.has(mk)) this.materials.set(mk, createTerrainMaterial(fam, wm))
-      const mesh = new THREE.InstancedMesh(g.geo, this.materials.get(mk)!, items.length)
-      mesh.castShadow = true
-      mesh.receiveShadow = true
-      mesh.frustumCulled = false
-      items.forEach((it, i) => {
+      const geo = this.loGeo.get(code)
+      if (!geo) continue
+      const matrices = items.map((it) => {
         const w = toWorld(it)
         dummy.position.set(w.x, 0, w.z)
         dummy.rotation.set(0, (Math.PI / 3) * it.rot, 0)
         dummy.updateMatrix()
-        mesh.setMatrixAt(i, dummy.matrix)
+        return dummy.matrix.clone()
       })
-      mesh.geometry.setAttribute('aOwner', new THREE.InstancedBufferAttribute(new Float32Array(items.length * 3), 3))
-      mesh.geometry.setAttribute('aState', new THREE.InstancedBufferAttribute(new Float32Array(items.length * 4), 4))
-      mesh.instanceMatrix.needsUpdate = true
-      mesh.computeBoundingSphere()
-      this.terrain.add(mesh)
-      this.instanced.set(code, { mesh, items })
+      const centres = items.map((it) => {
+        const w = toWorld(it)
+        return new THREE.Vector3(w.x, 0.15, w.z)
+      })
+      const group: TileGroup = {
+        code,
+        items,
+        matrices,
+        centres,
+        owner: new Float32Array(items.length * 3),
+        state: new Float32Array(items.length * 4),
+        lo: this.makeTileMesh(code, geo, items.length),
+        hi: null,
+        loSlots: [],
+        hiSlots: [],
+      }
+      this.terrain.add(group.lo)
+      this.groups.set(code, group)
     }
-
     // Water sheets: river/marsh level on inland hexes, sea level on coasts and open sea.
     this.terrain.children.filter((o) => o.userData.water).forEach((o) => this.terrain.remove(o))
     const cells = [
@@ -278,29 +302,90 @@ export class WorldRenderer {
 
     this.fitShadow(c)
     if (!this.framed) this.frame(c)
+    this.lodFrom.set(Infinity, 0, 0)
     this.updateStates()
+    this.updateLod(true)
     this.buildMarkers()
     this.onReady?.()
-    void this.upgradeToHi(codes, sig)
+    void this.loadHi(sig)
   }
 
-  /** Swap each tile to its full-detail mesh as it arrives. */
-  private async upgradeToHi(codes: string[], sig: string): Promise<void> {
-    for (const code of codes) {
-      if (this.disposed || sig !== this.builtFor) return
-      const cur = this.geometries.get(code)
-      if (cur?.hi) continue
-      const geo = await this.loadTile(code, 'hi')
-      if (!geo || this.disposed) continue
-      this.geometries.set(code, { geo, hi: true })
-      const inst = this.instanced.get(code)
-      if (!inst) continue
-      const old = inst.mesh.geometry
-      geo.setAttribute('aOwner', old.getAttribute('aOwner'))
-      geo.setAttribute('aState', old.getAttribute('aState'))
-      inst.mesh.geometry = geo
-      old.dispose()
+  private makeTileMesh(code: string, geo: THREE.BufferGeometry, n: number): THREE.InstancedMesh {
+    const fam = familyOf(code, null)
+    const wm = waterMm(code)
+    const mk = `${fam}|${wm}`
+    if (!this.materials.has(mk)) this.materials.set(mk, createTerrainMaterial(fam, wm))
+    const mesh = new THREE.InstancedMesh(geo, this.materials.get(mk)!, n)
+    mesh.castShadow = true
+    mesh.receiveShadow = true
+    mesh.frustumCulled = false
+    mesh.count = 0
+    geo.setAttribute('aOwner', new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3))
+    geo.setAttribute('aState', new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4))
+    return mesh
+  }
+
+  private tileMeshes(): THREE.InstancedMesh[] {
+    const out: THREE.InstancedMesh[] = []
+    for (const g of this.groups.values()) {
+      if (g.lo.count) out.push(g.lo)
+      if (g.hi?.count) out.push(g.hi)
     }
+    return out
+  }
+
+  /**
+   * Load the full-detail mesh of every tile type in the background, nearest first. Tiles use it only
+   * within HI_RANGE of the camera (updateLod); further away the light mesh is drawn, as in any terrain LOD.
+   */
+  private async loadHi(sig: string): Promise<void> {
+    const cam = this.camera.position
+    const order = [...this.groups.values()].sort(
+      (a, b) => Math.min(...a.centres.map((c) => c.distanceTo(cam))) - Math.min(...b.centres.map((c) => c.distanceTo(cam))),
+    )
+    for (const g of order) {
+      if (this.disposed || sig !== this.builtFor) return
+      let geo = this.hiGeo.get(g.code)
+      if (!geo) {
+        geo = (await this.loadTile(g.code, 'hi')) ?? undefined
+        if (!geo || this.disposed || sig !== this.builtFor) continue
+        this.hiGeo.set(g.code, geo)
+      }
+      if (g.hi) continue
+      g.hi = this.makeTileMesh(g.code, geo, g.items.length)
+      this.terrain.add(g.hi)
+      this.updateLod(true, g)
+    }
+  }
+
+  /** Put each tile in its light or full-detail mesh by its distance from the camera. */
+  private updateLod(force = false, only?: TileGroup): void {
+    const cam = this.camera.position
+    if (!force && cam.distanceToSquared(this.lodFrom) < 0.25 * 0.25) return
+    this.lodFrom.copy(cam)
+    for (const g of only ? [only] : this.groups.values()) {
+      const lo: number[] = []
+      const hi: number[] = []
+      g.centres.forEach((c, i) => (g.hi && c.distanceTo(cam) < HI_RANGE ? hi : lo).push(i))
+      g.loSlots = lo
+      g.hiSlots = hi
+      this.fillMesh(g, g.lo, lo)
+      if (g.hi) this.fillMesh(g, g.hi, hi)
+    }
+  }
+
+  private fillMesh(g: TileGroup, mesh: THREE.InstancedMesh, slots: number[]): void {
+    const owner = mesh.geometry.getAttribute('aOwner') as THREE.InstancedBufferAttribute
+    const state = mesh.geometry.getAttribute('aState') as THREE.InstancedBufferAttribute
+    slots.forEach((item, slot) => {
+      mesh.setMatrixAt(slot, g.matrices[item])
+      owner.setXYZ(slot, g.owner[item * 3], g.owner[item * 3 + 1], g.owner[item * 3 + 2])
+      state.setXYZW(slot, g.state[item * 4], g.state[item * 4 + 1], g.state[item * 4 + 2], g.state[item * 4 + 3])
+    })
+    mesh.count = slots.length
+    mesh.instanceMatrix.needsUpdate = true
+    owner.needsUpdate = true
+    state.needsUpdate = true
   }
 
   private bounds(c: Campaign): THREE.Box3 {
@@ -381,10 +466,8 @@ export class WorldRenderer {
     if (!v) return
     const byId = new Map(v.campaign.hexes.map((h) => [h.id, h]))
     const color = new THREE.Color()
-    for (const { mesh, items } of this.instanced.values()) {
-      const owner = mesh.geometry.getAttribute('aOwner') as THREE.InstancedBufferAttribute
-      const state = mesh.geometry.getAttribute('aState') as THREE.InstancedBufferAttribute
-      items.forEach((it, i) => {
+    for (const g of this.groups.values()) {
+      g.items.forEach((it, i) => {
         const hex = it.hexId ? byId.get(it.hexId) : undefined
         let has = 0
         if (hex?.owner) {
@@ -396,24 +479,21 @@ export class WorldRenderer {
           color.set(INDEPENDENT).convertSRGBToLinear()
           has = 0.7
         }
-        owner.setXYZ(i, color.r, color.g, color.b)
-        state.setXYZW(
-          i,
-          has,
-          hex && hex.id === v.selectedHexId ? 1 : 0,
-          hex && (v.reachable.has(hex.id) || v.highlight.has(hex.id)) ? 1 : 0,
-          0,
+        g.owner.set([color.r, color.g, color.b], i * 3)
+        g.state.set(
+          [has, hex && hex.id === v.selectedHexId ? 1 : 0, hex && (v.reachable.has(hex.id) || v.highlight.has(hex.id)) ? 1 : 0, 0],
+          i * 4,
         )
       })
-      owner.needsUpdate = true
-      state.needsUpdate = true
+      this.fillMesh(g, g.lo, g.loSlots)
+      if (g.hi) this.fillMesh(g, g.hi, g.hiSlots)
     }
   }
 
   /** Ground height under a world point, from the tiles. */
   private groundAt(x: number, z: number): number {
     const ray = new THREE.Raycaster(new THREE.Vector3(x, 5, z), new THREE.Vector3(0, -1, 0), 0, 10)
-    const hit = ray.intersectObjects([...this.instanced.values()].map((v) => v.mesh), false)[0]
+    const hit = ray.intersectObjects(this.tileMeshes(), false)[0]
     return hit ? hit.point.y : 0.06
   }
 
@@ -434,7 +514,7 @@ export class WorldRenderer {
       })
       this.markers.remove(child)
     }
-    if (!this.instanced.size) return
+    if (!this.groups.size) return
     const c = v.campaign
     const colorOf = (owner: string | null) => {
       if (!owner) return INDEPENDENT
@@ -471,6 +551,7 @@ export class WorldRenderer {
     for (const m of this.materials.values()) m.userData.uniforms.uTime.value = t
     this.water.userData.uniforms.uTime.value = t
     this.controls.update()
+    this.updateLod()
     this.renderer.render(this.scene, this.camera)
     this.raf = requestAnimationFrame(this.loop)
   }
@@ -479,7 +560,8 @@ export class WorldRenderer {
     this.disposed = true
     cancelAnimationFrame(this.raf)
     this.controls.dispose()
-    for (const g of this.geometries.values()) g.geo.dispose()
+    for (const g of this.loGeo.values()) g.dispose()
+    for (const g of this.hiGeo.values()) g.dispose()
     for (const m of this.materials.values()) m.dispose()
     this.water.dispose()
     this.renderer.dispose()

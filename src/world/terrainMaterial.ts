@@ -83,7 +83,7 @@ export function createTerrainMaterial(family: number, waterMm: number): THREE.Me
     uSeason: season,
   }
   mat.userData.uniforms = uniforms
-  mat.customProgramCacheKey = () => 'hexton-terrain-v11'
+  mat.customProgramCacheKey = () => 'hexton-terrain-v12'
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms, { uClimate: climate })
     shader.vertexShader = shader.vertexShader
@@ -97,6 +97,8 @@ attribute vec3 aRoof;
 attribute vec3 aWeather;
 attribute float aProt;
 attribute vec2 aCanopy;
+attribute float aBuilt;
+varying float vBuilt;
 varying float vProt;
 varying vec2 vCanopy;
 varying vec3 vLocal;
@@ -116,6 +118,7 @@ vLocal = position;
 vBake = color.rg;
 vProt = aProt;
 vCanopy = aCanopy;
+vBuilt = aBuilt;
 #ifdef USE_INSTANCING
 vOwner = aOwner;
 vState = aState;
@@ -166,6 +169,7 @@ varying vec4 vState;
 varying vec3 vTile;
 varying float vProt;
 varying vec2 vCanopy;
+varying float vBuilt;
 ${NOISE}
 float hx_edgeDist(vec2 p) {
   // distance-to-centre measure of a flat-top hexagon (apothem 0.866 at the edges)
@@ -240,8 +244,12 @@ float hx_edgeDist(vec2 p) {
   // man-made: flat walls and roof planes (the normal hardly changes across them), unlike foliage
   float planar = 1.0 - smoothstep(0.04, 0.16, length(fwidth(n)));
   float built = lump * planar * smoothstep(0.6, 1.6, vProt);
-  bool town = uFamily == 5 || uFamily == 6;
+  bool town = uFamily == 5;
   bool farm = uFamily == 7;
+  bool fort = uFamily == 6;
+  // castles: anything standing above the broad ground (the hill the castle sits on stays ground) that is
+  // smooth like masonry rather than bumpy like tree crowns
+  float fortStruct = fort ? smoothstep(1.0, 2.5, vBuilt) * max(planar, 1.0 - smoothstep(0.06, 0.14, vCanopy.y)) : 0.0;
 
   // ---- foliage: one colour per tree (cell), by climate
   float tree = hx_noise(floor(wp * 26.0) + 0.5);
@@ -266,7 +274,7 @@ float hx_edgeDist(vec2 p) {
   // not rock: mountain ridges are rugged and narrow too, so woods stop on steep, high ground
   wood *= 1.0 - smoothstep(0.5, 0.7, slope) * smoothstep(3.0, 6.0, hmm);
   if (uFamily == 2) wood *= 1.0 - smoothstep(5.0, 9.0, hmm);
-  float canopy = (town || farm) ? 0.0 : max(lump, wood) * (1.0 - built);
+  float canopy = (town || farm) ? 0.0 : max(lump, wood) * (1.0 - (fort ? fortStruct : built));
 
   // highland: grey rock with height, snowline lower in the cold north, trees thin out up high
   if (uFamily == 2) {
@@ -324,7 +332,25 @@ float hx_edgeDist(vec2 p) {
   vec3 wall = mix(vec3(0.740, 0.690, 0.580), vec3(0.560, 0.510, 0.440), n1) * (0.9 + 0.2 * n2);
   vec3 stone = mix(vec3(0.450, 0.440, 0.420), vec3(0.620, 0.600, 0.560), n1) * (0.85 + 0.3 * n2);
   vec3 b = slope > 0.72 ? wall : roof;
-  if (uFamily == 6) b = stone;
+  if (fort) {
+    // masonry: coursed ashlar on the walls, each block its own shade, grime and damp at the foot of the
+    // walls, lichen in wet climates; worn flagstones on wall-walks and roofs of keeps; dark slate on the
+    // pitched roofs of towers. Castles keep their stone whoever holds them.
+    float course = fract(hmm * 0.75);
+    float block = hx_hash(floor(vec3(hmm * 0.75, (wp.x + wp.z) * 26.0, 0.0)) + 0.5);
+    vec3 ashlar = mix(vec3(0.520, 0.490, 0.440), vec3(0.640, 0.610, 0.550), block) * (0.9 + 0.2 * n2);
+    ashlar = mix(ashlar, ashlar * vec3(1.06, 0.98, 0.88), hot);                    // warm sandstone south
+    ashlar *= 1.0 - 0.35 * smoothstep(0.82, 0.98, course);                         // mortar lines
+    float foot = 1.0 - smoothstep(0.5, 3.5, vBuilt);
+    ashlar = mix(ashlar, ashlar * vec3(0.62, 0.62, 0.58), foot * 0.8);             // grime and damp
+    ashlar = mix(ashlar, vec3(0.330, 0.380, 0.250), moist * smoothstep(0.6, 0.85, n1) * 0.45);   // lichen
+    vec3 flags = mix(vec3(0.560, 0.540, 0.500), vec3(0.680, 0.660, 0.610), hx_noise(floor(wp * 60.0) + 0.5)) * (0.88 + 0.2 * n2);
+    vec3 slate = mix(vec3(0.200, 0.215, 0.250), vec3(0.290, 0.300, 0.330), cell) * (0.9 + 0.2 * n2);
+    vec3 fb = slope > 0.72 ? ashlar : (slope > 0.3 ? slate : flags);
+    c = mix(c, fb, fortStruct);
+    // trampled courtyard and approach: bare earth between the walls
+    c = mix(c, dirt, (1.0 - fortStruct) * (1.0 - canopy) * smoothstep(0.2, 1.0, vBuilt) * 0.6);
+  }
   if (town) {
     float above = max(lump, smoothstep(3.5, 4.5, hmm));
     c = mix(c, b, above);
@@ -346,7 +372,7 @@ float hx_edgeDist(vec2 p) {
     c = mix(c, crop, bed);
     c = mix(c, leaf, lump * (1.0 - built));
     c = mix(c, b, built);
-  } else {
+  } else if (!fort) {
     // towers, ruins and bridges standing on terrain tiles: old stone
     c = mix(c, slope > 0.72 ? stone : mix(stone, roofSlate, 0.4), built);
   }

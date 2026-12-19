@@ -238,6 +238,7 @@ export class WorldRenderer {
         const surf = surfaceMasks(out)
         g.setAttribute('aProt', new THREE.BufferAttribute(surf.prot, 1))
         g.setAttribute('aCanopy', new THREE.BufferAttribute(surf.canopy, 2))
+        g.setAttribute('aBuilt', new THREE.BufferAttribute(surf.built, 1))
         g.computeBoundingBox()
         g.computeBoundingSphere()
         geo = g
@@ -756,7 +757,7 @@ function glyph(settlement: string, ring: string, height: number): THREE.Sprite {
  * opening (erode then dilate) with a ~3 mm window, which keeps hills and mountains but removes anything
  * narrower: trees, boulders, houses. Used by the terrain material to paint canopy, walls and roofs.
  */
-function surfaceMasks(pos: Float32Array): { prot: Float32Array; canopy: Float32Array } {
+function surfaceMasks(pos: Float32Array): { prot: Float32Array; canopy: Float32Array; built: Float32Array } {
   const cell = 0.5 * MM
   const n = Math.ceil(2.1 / cell)
   const half = n / 2
@@ -812,6 +813,8 @@ function surfaceMasks(pos: Float32Array): { prot: Float32Array; canopy: Float32A
   const opened = filter(filter(grid, Math.min), Math.max)
   // wide window (8.5 mm): whole woods and copses stand out too; broad hills and mountains do not
   const openedWide = filter(filter(grid, Math.min, 8), Math.max, 8)
+  // broad window (20.5 mm): whole keeps and curtain walls stand out; the hill a castle sits on does not
+  const openedBroad = filter(filter(grid, Math.min, 20), Math.max, 20)
   // ruggedness: tree crowns are bumpy at millimetre scale, grass, hills and fields are smooth
   const blur = new Float32Array(grid.length)
   for (let j = 0; j < n; j++)
@@ -833,12 +836,14 @@ function surfaceMasks(pos: Float32Array): { prot: Float32Array; canopy: Float32A
   const roughMax = filter(rough, Math.max, 2)
   const out = new Float32Array(count)
   const canopy = new Float32Array(count * 2)
+  const built = new Float32Array(count)
   for (let v = 0; v < count; v++) {
+    built[v] = (pos[v * 3 + 1] - openedBroad[idx(pos[v * 3], pos[v * 3 + 2])]) / MM
     const k = idx(pos[v * 3], pos[v * 3 + 2])
     out[v] = (pos[v * 3 + 1] - opened[k]) / MM
     canopy[v * 2] = (pos[v * 3 + 1] - openedWide[k]) / MM
     canopy[v * 2 + 1] = roughMax[k]
   }
-  return { prot: out, canopy }
+  return { prot: out, canopy, built }
 }
 

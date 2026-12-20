@@ -1,0 +1,2 @@
+# model buffers are binary: never convert their line endings
+*.bin binary

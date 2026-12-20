@@ -21,7 +21,8 @@ import { audio } from './audio'
 if (!new URLSearchParams(location.search).has('display')) audio.attachUnlock()
 
 // Paper objects (the gazette, battle orders, the rules) are printed on the parchment texture in public/.
-document.documentElement.style.setProperty('--parchment', `url(${import.meta.env.BASE_URL}art/parchment.png)`)
+// Resolve against the document (not the bundled CSS file) so it works under a GitHub Pages subpath.
+document.documentElement.style.setProperty('--parchment', `url(${new URL('art/parchment.png', document.baseURI).href})`)
 installMaterials()
 
 // Gradients and filters the rail's instruments share, referenced by id from their SVGs.

@@ -7,7 +7,7 @@ import { Furnace, RailModel } from './Rail'
 import { asset } from '../campaign/assets'
 import { WorldRenderer } from '../world/renderer'
 import { boardShapeExists } from '../world/mapgen'
-import type { IslandChainSettings } from '../world/islandgen'
+import { islandChainDefaults, type IslandChainSettings } from '../world/islandgen'
 
 interface Props {
   onStart: (config: SetupConfig) => void
@@ -56,11 +56,22 @@ export default function SetupScreen({ onStart }: Props) {
    * PROTOTYPE island chain (docs/rules/ISLAND-CHAIN-MAPS.md). Every number is undecided, so every field
    * starts blank and the players fill it in; nothing is assumed.
    */
-  const [chain, setChain] = useState<Record<keyof IslandChainSettings, string>>({ islands: '', landPerIsland: '', neutralIslands: '', neutralLandPerIsland: '', seaGap: '', seaReach: '', coastIsSea: '' })
+  const chainFor = (n: number): Record<keyof IslandChainSettings, string> => {
+    const d = islandChainDefaults(n)
+    return { islands: String(d.islands), landPerIsland: String(d.landPerIsland), neutralIslands: String(d.neutralIslands), neutralLandPerIsland: String(d.neutralLandPerIsland), seaGap: String(d.seaGap), seaReach: String(d.seaReach), coastIsSea: d.coastIsSea ? 'yes' : 'no' }
+  }
+  // filled in from the player count (islandChainDefaults); follows the count until the players change a field
+  const [chain, setChainState] = useState(() => chainFor(2))
+  const [chainEdited, setChainEdited] = useState(false)
+  const setChain = (next: Record<keyof IslandChainSettings, string>) => {
+    setChainState(next)
+    setChainEdited(true)
+  }
   const [seed, setSeed] = useState('')
   const [editing, setEditing] = useState<number | null>(null)
 
   function setCount(n: number) {
+    if (!chainEdited) setChainState(chainFor(n))
     setPlayers((rows) => {
       const next = rows.slice(0, n)
       while (next.length < n) next.push(defaultRow(next.length, next))
@@ -97,7 +108,7 @@ export default function SetupScreen({ onStart }: Props) {
   const chainError = !islands
     ? null
     : !chainSettings
-      ? 'Fill in every island-chain setting: none is decided yet.'
+      ? 'Fill in every island-chain setting.'
       : !boardShapeExists(chainSettings.landPerIsland)
         ? `No compact island has ${chainSettings.landPerIsland} land tiles. Possible: 7, 10, 12, 13, 14, 16, or 18 and up.`
         : chainSettings.islands * chainSettings.landPerIsland < players.length
@@ -275,7 +286,7 @@ export default function SetupScreen({ onStart }: Props) {
           </label>
           {islands && (
             <div className="field island-chain-fields">
-              <span>Island chain map (undecided: enter every number)</span>
+              <span>Island chain map (set for {players.length} players; change any)</span>
               <label className="field field-inline"><span>Home islands (capitals)</span><input aria-label="Islands" inputMode="numeric" value={chain.islands} onChange={(e) => setChain({ ...chain, islands: e.target.value })} /></label>
               <label className="field field-inline"><span>Land tiles an island</span><input aria-label="Land tiles an island" inputMode="numeric" value={chain.landPerIsland} onChange={(e) => setChain({ ...chain, landPerIsland: e.target.value })} /></label>
               <label className="field field-inline"><span>Neutral islands (no capital)</span><input aria-label="Neutral islands" inputMode="numeric" value={chain.neutralIslands} onChange={(e) => setChain({ ...chain, neutralIslands: e.target.value })} /></label>

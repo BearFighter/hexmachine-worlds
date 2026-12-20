@@ -206,9 +206,13 @@ camera. The spokes end with the outer script.
 
 ## 8. The prototype: how to try it, and what was checked
 
-- Setup: **Campaign: Island chain · prototype map**. The five map settings start blank and must be
-  entered; the furnace stays dark until they are, and an island size with no shape is refused with the
-  list of sizes that work.
+- Setup: **Campaign: Island chain · prototype map**. The map settings are filled in from the player count
+  (`islandChainDefaults`; Damon, 2026-12-20: "add some fucking defaults ... how the fuck is anyone
+  supposed to just know what numbers are good from the start?") and follow it until a field is changed.
+  The defaults are Claude's, from the maps tested: one home island of 7 a player, five neutral islands of 2
+  for every two players, sea gap 2, reach 2, coast tiles as sea hexes (ME p33). They lay at every count
+  from 2 to 20, each capital on its own island, 12-16 hexes from its nearest rival. An island size with no
+  shape is refused with the list of sizes that work.
 - `npx tsx scripts/dev/island-chain-test.ts [seeds]`: lays chains at four test sizes (2 to 10 players; test
   values only) and checks islands apart by the gap, every tile join by the laying rules, open sea on every
   outward coast edge, sea hexes never on land, the sea in play reaching out from every coast and in one

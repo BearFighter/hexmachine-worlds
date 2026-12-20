@@ -70,6 +70,23 @@ export interface IslandChainLayout {
   capitalSites: string[]
 }
 
+/**
+ * Starting values for the setup screen, by player count (Damon, 2026-12-20: "add some defaults to the
+ * island chain generator based on player count"). Claude's choice, from the maps tested
+ * (scripts/dev/island-chain-test.ts and the browser checks); the players can change any of them.
+ * - One home island a player: then every capital has an island of its own and the spread is even
+ *   (nearest-rival evenness 0.88-1.00 in the test).
+ * - 7 land hexes a home island: the smallest compact island, and nearest to the open war's 4 land hexes a
+ *   player (LAND_HEXES_PER_PLAYER, from map-size-sim.ts).
+ * - Five small neutral islands for every two players, of 2 land hexes: what Damon was shown and liked at 4
+ *   players (10 neutral islands of 2).
+ * - Sea gap 2 and reach 2: the values every test map used.
+ * - Coast tiles are sea hexes: Mighty Empires p33 puts ships "in the water portion of any coastal map tile".
+ */
+export function islandChainDefaults(players: number): IslandChainSettings {
+  return { islands: players, landPerIsland: 7, neutralIslands: Math.round(players * 2.5), neutralLandPerIsland: 2, seaGap: 2, seaReach: 2, coastIsSea: true }
+}
+
 /** Open sea in the tile catalogue (AO01): what a sea hex is in the data. It is never drawn (renderer.ts). */
 export const OPEN_SEA_TILE = 'AO01'
 

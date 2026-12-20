@@ -18,7 +18,7 @@ import { campaignReducer } from '../../src/campaign/engine'
 import type { Campaign } from '../../src/campaign/types'
 import { edgeAt, TILES } from '../../src/world/catalog'
 import { distance, key, neighbor, neighbors, opposite, parseKey, type Axial } from '../../src/world/hexgrid'
-import { layIslandChain, type IslandChainSettings } from '../../src/world/islandgen'
+import { islandChainDefaults, layIslandChain, type IslandChainSettings } from '../../src/world/islandgen'
 import { boardShapeExists, coastFits, edgesFit, type PlacedTile } from '../../src/world/mapgen'
 
 const SEEDS = Number(process.argv[2] ?? 20)
@@ -133,6 +133,13 @@ for (const { players, s } of CASES) {
   }
   console.log(`${players} players, ${s.islands} islands of ${s.landPerIsland} + ${s.neutralIslands} neutral of ${s.neutralLandPerIsland}: laid ${ok}/${SEEDS} (${((Date.now() - t0) / SEEDS).toFixed(0)} ms each); capitals: nearest rival at least ${Math.min(...closest)} hexes, evenness ${(evenness.reduce((a, b) => a + b, 0) / evenness.length).toFixed(2)} (1 = equal)`)
   check(ok > SEEDS / 2, `${players}p ${JSON.stringify(s)}: only ${ok}/${SEEDS} chains laid`)
+}
+
+// The setup screen's starting values lay a map at every player count, with every capital its own island.
+for (const players of [2, 3, 5, 8, 12, 20]) {
+  const m = layIslandChain(31337, islandChainDefaults(players), Math.ceil(players / 3) + 1, players)
+  check(m && m.capitalSites.length === players, `defaults for ${players} players lay a map with a capital each`)
+  if (m) check(new Set(m.capitalSites.map((k) => m.islandOf.get(k))).size === players, `defaults for ${players} players: one capital a home island`)
 }
 
 // An island size with no compact shape is refused, not laid wrong.

@@ -19,6 +19,7 @@
  * is an open question for Damon (ISLAND-CHAIN-MAPS.md, Open questions).
  */
 import { mulberry32 } from '../campaign/rng'
+import { edgeAt, edgeClass, TILES } from './catalog'
 import { boardShapeExists, evenCapitalSites, layIsland, type PlacedTile } from './mapgen'
 import { DIRECTIONS, distance, fromWorld, key, neighbor, neighbors, toWorld, type Axial } from './hexgrid'
 
@@ -85,6 +86,14 @@ export interface IslandChainLayout {
  */
 export function islandChainDefaults(players: number): IslandChainSettings {
   return { islands: players, landPerIsland: 7, neutralIslands: Math.round(players * 2.5), neutralLandPerIsland: 2, seaGap: 2, seaReach: 2, coastIsSea: true }
+}
+
+/** A laid hex a mine could stand on: mountainous already, or plain land on every edge (then laid as hills). */
+function canHoldMine(t: PlacedTile): boolean {
+  const def = TILES[t.tile]
+  if (!def || def.special || def.legendary) return false
+  if (def.pack === 'highland' || def.category === 'Hills') return true
+  return [0, 1, 2, 3, 4, 5].every((d) => edgeClass(edgeAt(def, t.rot, d)) === 'L')
 }
 
 /** Open sea in the tile catalogue (AO01): what a sea hex is in the data. It is never drawn (renderer.ts). */
@@ -193,8 +202,18 @@ export function layIslandChain(seed: number, s: IslandChainSettings, copies: num
   for (let i = 0; i < s.islands + s.neutralIslands; i++) {
     const neutral = i >= s.islands
     let island: ReturnType<typeof layIsland> = null
-    for (let tries = 0; !island && tries < 12; tries++)
-      island = layIsland((seed * 31 + i * 7919 + tries * 104729) >>> 0, neutral ? s.neutralLandPerIsland : s.landPerIsland, copies, !neutral)
+    // a neutral island may be given a mine (campaign/sites.ts), which needs hills or mountains: lay it again
+    // (up to 24 times) until one of its hexes is mountainous or has plain land on every edge, so it can be
+    // laid as hills; failing that, the first island that laid stands
+    for (let tries = 0; tries < (neutral ? 24 : 12); tries++) {
+      const next = layIsland((seed * 31 + i * 7919 + tries * 104729) >>> 0, neutral ? s.neutralLandPerIsland : s.landPerIsland, copies, !neutral)
+      if (!next) continue
+      if (!island) island = next
+      if (!neutral || [...next.board.values()].some(canHoldMine)) {
+        island = next
+        break
+      }
+    }
     if (!island) return null
     const board = [...island.board.values()]
     const cells: Axial[] = [...board, ...island.coast]

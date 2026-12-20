@@ -15,7 +15,7 @@
  */
 import { defaultHeraldry } from '../../src/campaign/data'
 import { campaignReducer } from '../../src/campaign/engine'
-import { mountainous, SITES } from '../../src/campaign/sites'
+import { foundriesFor, mayFieldColossals, mountainous, SITES } from '../../src/campaign/sites'
 import type { Campaign } from '../../src/campaign/types'
 import { edgeAt, TILES } from '../../src/world/catalog'
 import { distance, key, neighbor, neighbors, opposite, parseKey, type Axial } from '../../src/world/hexgrid'
@@ -177,6 +177,8 @@ for (const { players, s } of CASES.slice(0, 2)) {
     const neutralIslands = new Set(c.hexes.filter((h) => h.island?.neutral).map((h) => h.island!.index)).size
     check(sites.length === Math.min(players, neutralIslands), `${tag}: ${sites.length} sites for ${players} players and ${neutralIslands} neutral islands`)
     check(new Set(sites.map((h) => h.island!.index)).size === sites.length, `${tag}: two sites on one island`)
+    const foundries = sites.filter((h) => h.site === 'colossusFoundry').length
+    check(foundries === Math.min(sites.length, foundriesFor(players)), `${tag}: ${foundries} foundries for ${players} players`)
     for (const h of sites) {
       check(h.island?.neutral, `${tag}: site ${h.id} on a neutral island`)
       check(!SITES[h.site!].highlandOnly || mountainous(h), `${tag}: mine ${h.id} on highland or hills`)
@@ -186,6 +188,7 @@ for (const { players, s } of CASES.slice(0, 2)) {
       const w = JSON.parse(JSON.stringify(c)) as Campaign
       const p0 = w.players[0]
       for (const h of w.hexes) if (h.site) h.owner = p0.id
+      check(mayFieldColossals(w, p0.id) && !mayFieldColossals(w, w.players[1].id), `${tag}: only the foundry's holder may field colossals`)
       w.winter = 'autumn'
       const army = w.armies.find((x) => x.playerId === p0.id)
       const beforeWC = p0.warChest

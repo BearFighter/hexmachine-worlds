@@ -16,6 +16,9 @@ export function createTableMaterial(): THREE.ShaderMaterial {
       uCentre: { value: new THREE.Vector2(0, 0) },
       uHalf: { value: new THREE.Vector2(20, 14) },
       uTime: { value: 0 },
+      /** how far the working has turned, and how brightly it burns (1 = at rest) */
+      uSpin: { value: 0 },
+      uPower: { value: 0.3 },
     },
     vertexShader: /* glsl */ `
 varying vec3 vWorld;
@@ -28,6 +31,8 @@ void main() {
 uniform vec2 uCentre;
 uniform vec2 uHalf;
 uniform float uTime;
+uniform float uSpin;
+uniform float uPower;
 varying vec3 vWorld;
 
 float h21(vec2 p) {
@@ -96,7 +101,7 @@ void main() {
   // the light of the working
   vec3 galvanic = vec3(0.22, 0.62, 1.0);
   float glow = 0.0;
-  float t = uTime * 0.02;
+  float t = uSpin;
   glow += line(r, 0.86, unit * 0.05) * 1.6;
   glow += line(r, 0.985, unit * 0.035) * 1.2;
   glow += line(r, 1.01, unit * 0.09) * 2.2;
@@ -113,11 +118,11 @@ void main() {
   glow += lattice * (0.055 + 0.03 * sin(uTime * 0.7 + r * 9.0));
   // and the light it throws on the wood
   float pool = (1.0 - smoothstep(0.0, 1.25, r));
-  c += galvanic * pool * pool * 0.030;
-  c *= 1.0 + pool * 0.6;
+  c += galvanic * pool * pool * 0.030 * uPower;
+  c *= 1.0 + pool * 0.6 * min(uPower, 1.3);
 
   float flicker = 0.9 + 0.1 * vnoise(vec2(uTime * 1.3, ang * 3.0));
-  c += galvanic * glow * flicker;
+  c += galvanic * glow * flicker * uPower;
 
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>

@@ -396,6 +396,16 @@ These are rulings on how the campaign is shown, not on its rules.
   due now are always named; every other site or battlefield is named on the tile under the pointer or
   close to where the camera looks, and nothing is lettered under the top strip. The Oblivion tree along
   the top is one engraved brass strip with a cut line between sections and an enamel line for the Agenda.
+- **The conjuring and the ending** (docs/CRITIQUE-2.md, build order 5). No loader text: while the tiles
+  are fetched the table and hall stand and the working on the oak turns fast and pulses. A new campaign's
+  map is then laid over about twelve seconds into the sea that is already there (Damon's start-up, kept):
+  each tile falls faster as it comes and settles with one small rebound, while the camera starts close
+  and low to one side and comes round to the resting view as the last tile seats; then the realm names
+  write themselves on. The ending: the war is replayed across the map once (with a plate to skip to the
+  ending), the camera goes to the victor's capital and their banner unfurls over the table, and the
+  standings arrive last as a sheet on the rim. Not built: the rising drone (no such sound in the set);
+  the sea is not flooded out from the centre, since Damon asked for the map to come down into an
+  existing ocean.
 - **No flat coast** (Damon, 2026-12-19: "3 coast lines in this map are long flat edges ... make this
   impossible and add extra tiles if needed to make it not look like a geometric shape"): a hard rule of the
   layer. A flat run is a row of shore tiles with open sea all along one side. Wherever one is longer than

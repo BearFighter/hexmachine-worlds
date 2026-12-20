@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Shield } from './Heraldry'
 import HexWorld from './HexWorld'
 import { gazetteEntries } from './Gazette'
 import { getStandings } from '../campaign/engine'
 import { AGENDAS } from '../campaign/oblivion'
 import type { Campaign } from '../campaign/types'
+import type { WorldRenderer } from '../world/renderer'
 
 interface Props {
   campaign: Campaign
@@ -25,12 +26,33 @@ export default function VictoryScreen({ campaign, onNewCampaign }: Props) {
   // an Oblivion campaign is won by an Agenda (p89); the table below is the record of the war on the map
   const won = campaign.oblivion?.winner
   const frames = campaign.timeline
+  // The ending is staged on the table (docs/CRITIQUE-2.md, section c 9): the war is replayed across the
+  // map once, the camera goes to the victor's capital and their banner unfurls over the table, and the
+  // standings arrive last, as a sheet on the rim.
   const [at, setAt] = useState(0)
+  const [stage, setStage] = useState<'replay' | 'banner' | 'sheet'>(frames.length < 2 ? 'banner' : 'replay')
+  const worldRef = useRef<WorldRenderer | null>(null)
+  const victors = won ? campaign.players.filter((p) => campaign.oblivion!.players[p.id].agenda === won) : [winner.player]
   useEffect(() => {
-    if (frames.length < 2) return
-    const t = window.setTimeout(() => setAt((at + 1) % frames.length), at === frames.length - 1 ? 6000 : 1300)
+    if (stage !== 'replay') return
+    const end = at >= frames.length - 1
+    const t = window.setTimeout(() => (end ? setStage('banner') : setAt(at + 1)), end ? 2200 : 1300)
     return () => window.clearTimeout(t)
-  }, [at, frames.length])
+  }, [at, frames.length, stage])
+  useEffect(() => {
+    if (stage === 'banner') {
+      const capital = victors[0]?.capitalHexId
+      if (capital) worldRef.current?.flyToHex(capital)
+      const t = window.setTimeout(() => setStage('sheet'), 4200)
+      return () => window.clearTimeout(t)
+    }
+    if (stage === 'sheet') {
+      const dock = () => worldRef.current?.setDock(window.innerWidth > 900 ? Math.min(500, window.innerWidth * 0.4) : 0)
+      dock()
+      window.addEventListener('resize', dock)
+      return () => window.removeEventListener('resize', dock)
+    }
+  }, [stage]) // eslint-disable-line react-hooks/exhaustive-deps
   const frame = frames[at]
   const shown = useMemo(() => {
     if (!frame) return campaign
@@ -57,9 +79,33 @@ export default function VictoryScreen({ campaign, onNewCampaign }: Props) {
 
   return (
     <div className="table victory">
-      <HexWorld campaign={shown} selectedHexId={null} reachable={NONE} onSelectHex={() => {}} options={{ clouds: true, labels: true }} orbit />
+      <HexWorld
+        campaign={shown}
+        selectedHexId={null}
+        reachable={NONE}
+        onSelectHex={() => {}}
+        options={{ clouds: true, labels: true }}
+        orbit
+        onWorld={(w) => (worldRef.current = w)}
+      />
       <div className="table-lip" />
-      {frame && (
+      {stage !== 'replay' && (
+        <div className={`victory-banners${stage === 'sheet' ? ' aside' : ''}`} aria-hidden="true">
+          {victors.map((p) => (
+            <div className="victory-banner" key={p.id} style={{ '--field': p.heraldry.primary, '--trim': p.heraldry.secondary } as React.CSSProperties}>
+              <Shield heraldry={p.heraldry} size={120} />
+              <b>{p.name}</b>
+              <i>{p.faction}</i>
+            </div>
+          ))}
+        </div>
+      )}
+      {stage === 'replay' && (
+        <button type="button" className="victory-skip plate brassm engrave" onClick={() => setStage('banner')}>
+          To the ending
+        </button>
+      )}
+      {frame && stage === 'replay' && (
         <div className="victory-wire">
           <span className="plate brassm engrave">{frame.date}</span>
           {headlines.map((e) => (
@@ -69,6 +115,8 @@ export default function VictoryScreen({ campaign, onNewCampaign }: Props) {
           ))}
         </div>
       )}
+      {stage === 'sheet' && (
+      <div className="rim-sheet">
       <div className="victory-card paper">
         {won ? (
           <>
@@ -134,6 +182,8 @@ export default function VictoryScreen({ campaign, onNewCampaign }: Props) {
           </button>
         )}
       </div>
+      </div>
+      )}
     </div>
   )
 }

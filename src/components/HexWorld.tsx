@@ -120,7 +120,11 @@ export default function HexWorld({ campaign, selectedHexId, reachable, highlight
 
   return (
     <div className="hex-world" ref={containerRef}>
-      {loading && <div className="hex-world-loading">Laying the tiles…</div>}
+      {loading && (
+        <div className="hex-world-loading" role="status">
+          <span className="sr-only">The world is being conjured</span>
+        </div>
+      )}
       {hover && <HoverPlate campaign={campaign} hexId={hover.id} x={hover.x} y={hover.y} />}
     </div>
   )

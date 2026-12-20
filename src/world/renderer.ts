@@ -80,6 +80,8 @@ function waterMm(code: string): number {
 
 /** How far the illusion of the world floats above the table (tile radii). */
 const TABLE_DROP = 0.9
+/** How long a tile takes to fall onto the table while the map is laid. */
+const LAND_MS = 420
 /**
  * The resting view (docs/CRITIQUE-2.md, problem 2): low and oblique, looking across the world to the far
  * rim of the table and the dark hall behind it, not down on it like a surveyor. The plan view is something
@@ -214,6 +216,8 @@ void main() {
   /** The laying of the map (Mighty Empires' own ritual): tiles come down one after another. */
   private lay: { start: number; step: number; total: number; last: number } | null = null
   private layWanted = false
+  private spinRate = 0.55
+  private layCam: { target: THREE.Vector3; offset: THREE.Vector3 } | null = null
   private orbit = false
   private wasFlash = false
 
@@ -545,8 +549,12 @@ void main() {
 
   private beginLaying(total: number): void {
     this.layWanted = false
-    const step = Math.min(45, 6500 / Math.max(total, 1))
-    this.lay = { start: performance.now() + 500, step, total, last: -1 }
+    // the conjuring (docs/CRITIQUE-2.md, section c 2): given time, since it happens once a campaign
+    const step = Math.min(220, 11500 / Math.max(total, 1))
+    this.lay = { start: performance.now() + 900, step, total, last: -1 }
+    // the camera starts close and low to one side, and comes round to the resting view as the last tile seats
+    this.fitCamera()
+    this.layCam = { target: this.controls.target.clone(), offset: this.camera.position.clone().sub(this.controls.target) }
     this.markers.visible = false
     this.labels.visible = false
     // the sea is there already; rivers and lakes come with the finished map
@@ -722,16 +730,22 @@ void main() {
   private readonly layTmp = new THREE.Matrix4()
   private layMatrix(g: TileGroup, item: number): THREE.Matrix4 {
     const lay = this.lay!
-    const u = (performance.now() - lay.start - g.items[item].order * lay.step) / 320
-    if (u >= 1) return g.matrices[item]
+    const u = (performance.now() - lay.start - g.items[item].order * lay.step) / LAND_MS
+    if (u >= 1.35) return g.matrices[item]
     if (u <= 0) return this.layTmp.makeScale(0, 0, 0)
-    const e = 1 - (1 - u) * (1 - u)
-    return this.layTmp.copy(g.matrices[item]).setPosition(g.centres[item].x, (1 - e) * 1.1, g.centres[item].z)
+    // it falls faster as it comes, strikes, and settles with one small rebound
+    const y = u < 1 ? (1 - u * u) * 2.4 : Math.sin(((u - 1) / 0.35) * Math.PI) * 0.045
+    return this.layTmp.copy(g.matrices[item]).setPosition(g.centres[item].x, y, g.centres[item].z)
   }
 
   private finishLaying(): void {
     if (!this.lay) return
     this.lay = null
+    this.layCam = null
+    // the realm names write themselves on
+    const names = this.labelRenderer.domElement
+    names.classList.add('writing')
+    window.setTimeout(() => names.classList.remove('writing'), 3200)
     this.markers.visible = true
     this.labels.visible = true
     for (const o of this.terrain.children) if (o.userData.water) o.visible = !o.userData.cover
@@ -937,6 +951,9 @@ void main() {
 
   private async buildTerrain(c: Campaign): Promise<void> {
     const sig = this.builtFor
+    // the table and the hall stand, and the working on the oak spins up, while the tiles are fetched
+    this.fitShadow(c)
+    if (!this.framed) this.frame(c)
     const groups = new Map<string, Instance[]>()
     const add = (code: string, item: Instance) => {
       if (!groups.has(code)) groups.set(code, [])
@@ -1701,6 +1718,16 @@ void main() {
       su.value = want ? Math.min(1, su.value + 0.02) : 0
     }
     this.chart.uniforms.uTime.value = t
+    {
+      // the working on the oak: it turns fast and flares while the world is being conjured
+      const working = !this.groups.size || !!this.lay
+      const cu = this.chart.uniforms
+      const lag = Math.min(0.1, Math.max(0, t - this.lastT))
+      this.spinRate += ((working ? 0.55 : 0.02) - this.spinRate) * (1 - Math.exp(-lag / 1.2))
+      cu.uSpin.value += this.spinRate * lag
+      const want = !this.groups.size ? 0.55 + 0.35 * Math.sin(t * 2.2) : this.lay ? 1.9 : 1
+      cu.uPower.value += (want - cu.uPower.value) * (1 - Math.exp(-lag / 0.6))
+    }
     this.moteMat.uniforms.uTime.value = t
     this.smokeMat.uniforms.uTime.value = t
     this.smokeMat.uniforms.uScale.value = this.renderer.domElement.height
@@ -1719,12 +1746,22 @@ void main() {
       const n = Math.floor((performance.now() - lay.start) / lay.step)
       for (const g of this.groups.values()) this.fillMesh(g, g.lo, g.loSlots)
       // the sea draws back from under each board tile as it lands (18 vertices a hexagon, in board order)
-      const landed = Math.max(0, Math.floor((performance.now() - lay.start - 320) / lay.step))
+      const landed = Math.max(0, Math.floor((performance.now() - lay.start - LAND_MS) / lay.step))
       for (const o of this.terrain.children)
         if (o.userData.cover) (o as THREE.Mesh).geometry.setDrawRange(Math.min(landed, 1e6) * 288, Infinity)
       if (n > lay.last && n < lay.total && n % Math.max(1, Math.round(90 / lay.step)) === 0) this.onTileLaid?.()
       lay.last = Math.max(lay.last, n)
-      if (n > lay.total + 320 / lay.step + 4) this.finishLaying()
+      if (n > lay.total + (LAND_MS * 1.35) / lay.step + 4) this.finishLaying()
+      else if (this.layCam && !this.userMoved) {
+        const u = THREE.MathUtils.clamp((performance.now() - lay.start + 900) / (lay.total * lay.step + 900 + LAND_MS * 1.35 + 4 * lay.step), 0, 1)
+        const e = u * u * (3 - 2 * u)
+        const off = this.layCam.offset.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), (1 - e) * -0.95)
+        const sph = new THREE.Spherical().setFromVector3(off)
+        sph.radius *= THREE.MathUtils.lerp(0.66, 1, e)
+        sph.phi = THREE.MathUtils.lerp(Math.PI * 0.44, sph.phi, e)
+        this.controls.target.copy(this.layCam.target)
+        this.camera.position.copy(this.layCam.target).add(new THREE.Vector3().setFromSpherical(sph))
+      }
     }
     if (this.orbit && !this.fly && !this.lay) {
       const off = this.camera.position.clone().sub(this.controls.target).applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.00035)

@@ -321,12 +321,17 @@ button.plate:active {
   inset: 0;
   display: grid;
   place-items: center;
-  font: 700 30px var(--display);
-  color: var(--brass-300);
-  letter-spacing: 0.06em;
-  text-shadow: 0 2px 8px #000;
-  background: radial-gradient(ellipse at 50% 45%, #2a2019, #0e0c0a 75%);
+  /* no loader text: the table and the working on it are the wait (docs/CRITIQUE-2.md, problem 8) */
+  pointer-events: none;
   z-index: 2;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* the raised lip of the table round the map */
@@ -2071,6 +2076,20 @@ button.tape:hover {
   opacity: 0.92;
 }
 
+/* after the map is laid, the realm names write themselves on */
+.world-labels.writing .realm-label {
+  animation: write-on 2.2s ease-out both;
+}
+@keyframes write-on {
+  from {
+    clip-path: inset(0 100% 0 0);
+    opacity: 0.2;
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
 /* names cut in light at the foot of a site (docs/CRITIQUE-2.md, problem 5): no boxes on the land */
 .site-label {
   display: flex;
@@ -2286,16 +2305,89 @@ button.tape:hover {
   inset: 0;
 }
 
+.table.victory .rim-sheet {
+  inset: 0;
+  z-index: 6;
+}
 .table.victory .victory-card {
+  max-height: 100%;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(60, 40, 20, 0.55) transparent;
+  padding: 22px 26px 20px;
+  text-align: center;
+}
+.table.victory .victory-card h1 {
+  font-size: 38px;
+}
+.table.victory .standings-table {
+  font-size: 14px;
+}
+
+/* the victor's banner unfurls over the table, then hangs aside while the standings are read */
+.victory-banners {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  left: 50%;
+  display: flex;
+  gap: 26px;
+  transform: translateX(-50%);
+  transition: left 0.9s ease, transform 0.9s ease;
+  pointer-events: none;
+}
+.victory-banners.aside {
+  left: 34px;
+  transform: scale(0.62);
+  transform-origin: 0 0;
+}
+.victory-banner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 250px;
+  padding: 46px 18px 92px;
+  color: #fff4dc;
+  text-align: center;
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.34), transparent 16%, rgba(255, 255, 255, 0.10) 34%, rgba(0, 0, 0, 0.20) 55%, transparent 74%, rgba(0, 0, 0, 0.38)),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.45), transparent 18%),
+    var(--field);
+  border-top: 9px solid #6b5120;
+  box-shadow: inset 0 0 0 5px var(--field), inset 0 0 0 7px var(--trim);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 86%, 0 100%);
+  filter: drop-shadow(0 18px 26px rgba(0, 0, 0, 0.8));
+  transform-origin: 50% 0;
+  animation: banner-unfurl 1.5s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+.victory-banner b {
+  font: 900 34px/1 var(--display);
+  letter-spacing: 0.04em;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.6);
+}
+.victory-banner i {
+  font: 600 12px var(--label);
+  font-style: normal;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+@keyframes banner-unfurl {
+  from {
+    transform: scaleY(0.04);
+    opacity: 0.6;
+  }
+  70% {
+    transform: scaleY(1.04);
+  }
+}
+.victory-skip {
   position: absolute;
   z-index: 6;
   right: 34px;
-  top: 34px;
-  width: min(560px, calc(100% - 68px));
-  max-height: calc(100% - 68px);
-  overflow: auto;
-  padding: 22px 28px 20px;
-  text-align: center;
+  bottom: 30px;
+  cursor: pointer;
 }
 
 .victory-wire {

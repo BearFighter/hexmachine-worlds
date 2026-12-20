@@ -264,7 +264,8 @@ float streaks(vec2 m, float density, float speed, float seed) {
   return on * smoothstep(0.05, 0.0, abs(f.x - x)) * smoothstep(0.0, 0.25, f.y) * smoothstep(0.75, 0.45, f.y);
 }
 void main() {
-  float snow = uSeason.w * (flakes(vM, 3.0, 0.55, 0.12, 1.0) + flakes(vM, 5.0, 0.4, 0.1, 7.0) * 0.7);
+  // fine flakes a centimetre or so across, in three layers drifting at different speeds
+  float snow = uSeason.w * (flakes(vM, 9.0, 0.5, 0.11, 1.0) + flakes(vM, 14.0, 0.38, 0.1, 7.0) * 0.75 + flakes(vM, 22.0, 0.3, 0.09, 13.0) * 0.5);
   float rain = uSeason.x * (streaks(vM, 7.0, 7.5, 2.0) + streaks(vM, 11.0, 6.0, 5.0) * 0.6);
   vec3 c = vec3(0.92, 0.95, 1.0) * snow * 0.75 + vec3(0.62, 0.68, 0.78) * rain * 0.35;
   gl_FragColor = vec4(c, 1.0);

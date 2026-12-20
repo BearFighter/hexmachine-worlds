@@ -17,7 +17,7 @@ import { defaultHeraldry } from '../../src/campaign/data'
 import { campaignReducer } from '../../src/campaign/engine'
 import type { Campaign } from '../../src/campaign/types'
 import { edgeAt, TILES } from '../../src/world/catalog'
-import { distance, key, neighbor, neighbors, opposite, type Axial } from '../../src/world/hexgrid'
+import { distance, key, neighbor, neighbors, opposite, parseKey, type Axial } from '../../src/world/hexgrid'
 import { layIslandChain, type IslandChainSettings } from '../../src/world/islandgen'
 import { boardShapeExists, coastFits, edgesFit, type PlacedTile } from '../../src/world/mapgen'
 
@@ -27,7 +27,7 @@ const CASES: Array<{ players: number; s: IslandChainSettings }> = [
   { players: 2, s: { islands: 3, landPerIsland: 7, neutralIslands: 0, neutralLandPerIsland: 0, seaGap: 1, seaReach: 1, coastIsSea: false } },
   { players: 4, s: { islands: 4, landPerIsland: 7, neutralIslands: 8, neutralLandPerIsland: 2, seaGap: 2, seaReach: 2, coastIsSea: false } },
   { players: 6, s: { islands: 6, landPerIsland: 10, neutralIslands: 6, neutralLandPerIsland: 1, seaGap: 3, seaReach: 2, coastIsSea: true } },
-  { players: 10, s: { islands: 9, landPerIsland: 12, neutralIslands: 12, neutralLandPerIsland: 4, seaGap: 2, seaReach: 3, coastIsSea: false } },
+  { players: 10, s: { islands: 10, landPerIsland: 12, neutralIslands: 12, neutralLandPerIsland: 4, seaGap: 2, seaReach: 3, coastIsSea: false } },
 ]
 
 let failures = 0
@@ -64,6 +64,8 @@ let tried = 0
 for (const { players, s } of CASES) {
   let ok = 0
   const t0 = Date.now()
+  const evenness: number[] = []
+  const closest: number[] = []
   for (let seed = 1; seed <= SEEDS; seed++) {
     tried++
     const m = layIslandChain(seed * 7717, s, Math.ceil(players / 3) + 1, players)
@@ -111,17 +113,25 @@ for (const { players, s } of CASES) {
         const k = key(n.q, n.r)
         if (s.seaReach >= 1 && !tiles.has(k)) check(waterKeys.has(k), `${tag}: open cell ${k} beside the coast not in play`)
       }
-    // the open sea in play is one body of water (so a strait never leaves a pocket cut off), when it reaches
-    // far enough for the gaps between islands to be in play at all
+    // the open sea in play is one body of water, so a fleet can reach every island
     const open = m.waters.filter((w) => !coastKeys.has(key(w.q, w.r)))
-    if (open.length && 2 * s.seaReach >= s.seaGap) check(components(open).length === 1, `${tag}: the sea in play is in ${components(open).length} pieces`)
+    if (open.length) check(components(open).length === 1, `${tag}: the sea in play is in ${components(open).length} pieces`)
     // capitals: one a player, on land
     check(m.capitalSites.length === players, `${tag}: ${m.capitalSites.length} capital sites for ${players} players`)
     for (const k of m.capitalSites) check(landKeys.has(k), `${tag}: capital site ${k} not on land`)
+    // Capitals spread evenly (Damon, 2026-12-20): with one home island a player, one capital on each; and
+    // how even it is: each capital's distance to its nearest rival, least over greatest
+    if (s.islands === players) check(new Set(m.capitalSites.map((k) => m.islandOf.get(k))).size === players, `${tag}: two capitals on one home island`)
+    const caps = m.capitalSites.map(parseKey)
+    const nearest = caps.map((c) => Math.min(...caps.filter((o) => o !== c).map((o) => distance(o, c))))
+    if (players > 1) {
+      evenness.push(Math.min(...nearest) / Math.max(...nearest))
+      closest.push(Math.min(...nearest))
+    }
     // no capital on a neutral island
     for (const k of m.capitalSites) check(m.islandOf.get(k)! < m.firstNeutral, `${tag}: capital site ${k} on a neutral island`)
   }
-  console.log(`${players} players, ${s.islands} islands of ${s.landPerIsland} + ${s.neutralIslands} neutral of ${s.neutralLandPerIsland}: laid ${ok}/${SEEDS} (${((Date.now() - t0) / SEEDS).toFixed(0)} ms each)`)
+  console.log(`${players} players, ${s.islands} islands of ${s.landPerIsland} + ${s.neutralIslands} neutral of ${s.neutralLandPerIsland}: laid ${ok}/${SEEDS} (${((Date.now() - t0) / SEEDS).toFixed(0)} ms each); capitals: nearest rival at least ${Math.min(...closest)} hexes, evenness ${(evenness.reduce((a, b) => a + b, 0) / evenness.length).toFixed(2)} (1 = equal)`)
   check(ok > SEEDS / 2, `${players}p ${JSON.stringify(s)}: only ${ok}/${SEEDS} chains laid`)
 }
 

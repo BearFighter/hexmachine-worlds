@@ -109,16 +109,21 @@ not be compact (`layIsland(..., compact = false)`): a cell may face the sea on m
 every size from 1 land hex up can be laid. The coast ring round them still obeys every laying rule. Each
 land hex records its island and whether it is neutral (`Hex.island`).
 
-**Placing the islands** (`src/world/islandgen.ts layIslandChain`): a chain grown island by island.
+**Placing the islands** (`src/world/islandgen.ts layIslandChain`):
 
-- The first island stands at the origin. Each next island is set off from the last one laid, in a heading
-  that turns by up to 60 degrees either way from the chain's heading, at the **nearest place along that
-  line** where at least `seaGap` cells of open sea lie between its coast and every other island's coast.
-  After 24 failed headings it may branch from any island in any direction. These are the **home islands**.
-- The neutral islands are placed after the chain: each is set off from any island already laid, in any
-  direction, at the nearest place the gap allows, so they fall among and round the home islands.
-- Why a bending chain: island chains are arcs and lines (volcanic arcs, hotspot chains), not grids, and a
-  heading that turns a little each step gives that shape with no further tuning.
+- **The map's size.** Every island is laid first. Each counts with a band of sea half the gap wide round
+  its coast, and the map is the round area those fill to half (`MAP_FILL` = 0.5, a look setting: how
+  crowded the sea is). The distance between players follows from this; whether it is right for play is
+  an open question.
+- **Home islands are spread evenly over the whole map** (Damon, 2026-12-20: "player capitals have to be
+  spread out evenly too, with 14 islands, the fact that all 4 players are basically neighbors is kinda
+  ridiculous"). Their sites start as far apart as they can (farthest-point sampling) and are then moved,
+  over and over, to the middle of the part of the map nearest each (Lloyd's relaxation): the same method
+  `mapgen.ts` uses to spread capitals over the contained map. Each home island goes as near its site as
+  the gap allows. (Superseded: at first the home islands grew as a bending chain and the neutral islands
+  were scattered round it, which put every player next door to every other.)
+- **Neutral islands** go to random places in the map, each as near as the gap allows, so they fall among
+  and between the home islands.
 - Why spacing by a minimum clear distance: this is the acceptance test of **Poisson-disc sampling**
   (Bridson, "Fast Poisson Disk Sampling in Arbitrary Dimensions", SIGGRAPH 2007), applied to whole island
   footprints instead of points. It guarantees open water between islands at any size.
@@ -128,14 +133,16 @@ land hex records its island and whether it is neutral (`Hex.island`).
   ring of coast tiles whose profiles match. Laying each island as a whole contained board, then placing
   the boards, keeps every tile rule; carving coastlines from noise would not.
 
-**The sea in play** (`waters`): every cell within `seaReach` of a coast that no island stands on, plus
-every cell shut in by islands (a flood fill from outside the map's bounding box marks the open ocean; any
-empty cell it does not reach is a lagoon or strait and is in play). With `coastIsSea`, the coast ring cells
-are sea hexes too. The test checks that the open sea in play is one body of water whenever
-`2 x seaReach >= seaGap`.
+**The sea in play** (`waters`): all the sea of the map's round area, every cell within `seaReach` of a coast
+beyond it, and any lagoon or strait shut in by islands. So the sea between islands spread far apart is one
+body of water a fleet can cross, never pockets round each coast (the test checks it is one piece). With
+`coastIsSea`, the coast ring cells are sea hexes too.
 
 **Capitals**: one per player over the home islands' land, by the contained map's even spread
-(`evenCapitalSites`). Never on a neutral island. Whether several capitals may share a home island is an
+(`evenCapitalSites`). Never on a neutral island. With one home island a player, every capital is on its own
+island and the test measures the spread: each capital's distance to its nearest rival, least over
+greatest, is 0.90-1.00 at 4, 6 and 10 players (browser check, 4 players: all four exactly 24 hexes from
+their nearest rival). Whether several capitals may share a home island is an
 open question.
 
 **Tile supply**: each island may use `sets + 1` copies of each board tile, as the contained map does, so a
@@ -215,7 +222,9 @@ Every item is undecided; the prototype leaves each as a setting or a blank.
 2. How big is each (land tiles), and is every island of a kind one size? (Home island sizes that can be
    laid: 7, 10, 12, 13, 14, 16, 18+. Neutral islands: any size.)
 3. How much open sea lies between islands, at least?
-4. How far out from the coasts is the sea in play?
+4. How far apart should players be? (Today it follows from how much sea the map has, `MAP_FILL`, and the
+   minimum gap; at 4 players with 4 home islands of 7 and 10 neutral islands of 2, capitals are 24 hexes
+   apart.) And how far past the outermost coasts is the sea in play?
 5. Are the coast tiles (land and water on one tile) also sea hexes? Mighty Empires p33 puts ships "in the
    water portion of any coastal map tile".
 6. Where do capitals go: one island each, several realms to an island, or spread over all the land as now?

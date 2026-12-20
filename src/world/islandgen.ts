@@ -8,12 +8,11 @@
  * made on the contained map. What is new is only where the islands go and which cells of open sea between
  * them are campaign hexes.
  *
- * Where the islands go: a chain grown island by island. Each new island is set off from the last one laid,
- * in a direction that turns a little from the chain's heading, at the nearest place along that line where
- * it leaves at least `seaGap` cells of open sea between its coast and every other island's coast. The
- * chain shape follows island arcs (an island chain bends; it is not a grid of islands), and spacing by a
- * minimum clear distance is the rejection test of Poisson-disc sampling (Bridson 2007), applied to whole
- * island footprints instead of points.
+ * Where the islands go: the home islands are spread evenly over a round map (farthest-point sampling and
+ * Lloyd's relaxation, as the contained map spreads its capitals), and the neutral islands are scattered at
+ * random places in it. Each island goes to the nearest place to its target that leaves at least `seaGap`
+ * cells of open sea between its coast and every other island's coast: the acceptance test of Poisson-disc
+ * sampling (Bridson 2007), applied to whole islands instead of points.
  *
  * NOTHING here is a game rule. How many islands, how big, how far apart, how much sea is in play, and
  * whether a coast cell is also a sea hex are settings the caller must give (IslandChainSettings); every one
@@ -21,23 +20,34 @@
  */
 import { mulberry32 } from '../campaign/rng'
 import { boardShapeExists, evenCapitalSites, layIsland, type PlacedTile } from './mapgen'
-import { distance, fromWorld, key, neighbors, toWorld, type Axial } from './hexgrid'
+import { DIRECTIONS, distance, fromWorld, key, neighbor, neighbors, toWorld, type Axial } from './hexgrid'
 
 /**
  * The shape of an island-chain map. Every field is UNDECIDED (open questions for Damon); the setup screen
  * asks for each, and nothing here supplies a default.
  */
 export interface IslandChainSettings {
-  /** How many islands. OPEN QUESTION. */
+  /** How many home islands: the islands the capitals stand on. OPEN QUESTION. */
   islands: number
   /**
    * Inland (board) hexes on each island; the coast ring is added round it. OPEN QUESTION. Only sizes with a
    * compact shape can be laid (boardShapeExists): 7, 10, 12, 13, 14, 16 and every size from 18 up.
    */
   landPerIsland: number
+  /**
+   * Damon, 2026-12-20: "more smaller neutral islands". How many neutral islands (no capital on them),
+   * and how many land hexes each: both OPEN QUESTIONS. Neutral islands may be any size from 1 up: their
+   * shape need not be compact (layIsland with compact false), so a cell may face the sea on more than
+   * three sides.
+   */
+  neutralIslands: number
+  neutralLandPerIsland: number
   /** The least number of open-sea cells between two islands' coasts. OPEN QUESTION. */
   seaGap: number
-  /** How far out from the coasts the sea is in play, in cells. OPEN QUESTION. */
+  /**
+   * How far out from the coasts the sea is in play, in cells, beyond the map's round area (all of whose sea
+   * is in play). OPEN QUESTION.
+   */
   seaReach: number
   /**
    * Whether the coast ring cells (Hexton coast tiles: land and water on one tile) are sea hexes too.
@@ -55,7 +65,26 @@ export interface IslandChainLayout {
   waters: Axial[]
   /** Which island each land hex and coast cell belongs to (index into the chain), by "q,r". */
   islandOf: Map<string, number>
+  /** Islands from this index on are neutral (no capitals). */
+  firstNeutral: number
   capitalSites: string[]
+}
+
+/**
+ * Starting values for the setup screen, by player count (Damon, 2026-12-20: "add some defaults to the
+ * island chain generator based on player count"). Claude's choice, from the maps tested
+ * (scripts/dev/island-chain-test.ts and the browser checks); the players can change any of them.
+ * - One home island a player: then every capital has an island of its own and the spread is even
+ *   (nearest-rival evenness 0.88-1.00 in the test).
+ * - 7 land hexes a home island: the smallest compact island, and nearest to the open war's 4 land hexes a
+ *   player (LAND_HEXES_PER_PLAYER, from map-size-sim.ts).
+ * - Five small neutral islands for every two players, of 2 land hexes: what Damon was shown and liked at 4
+ *   players (10 neutral islands of 2).
+ * - Sea gap 2 and reach 2: the values every test map used.
+ * - Coast tiles are sea hexes: Mighty Empires p33 puts ships "in the water portion of any coastal map tile".
+ */
+export function islandChainDefaults(players: number): IslandChainSettings {
+  return { islands: players, landPerIsland: 7, neutralIslands: Math.round(players * 2.5), neutralLandPerIsland: 2, seaGap: 2, seaReach: 2, coastIsSea: true }
 }
 
 /** Open sea in the tile catalogue (AO01): what a sea hex is in the data. It is never drawn (renderer.ts). */
@@ -73,57 +102,144 @@ function gapBetween(a: Axial[], b: Axial[]): number {
 }
 
 /**
+ * How much of the map's area the islands and their bands of sea fill. Damon, 2026-12-20, on 0.5 (4 players
+ * 24 hexes apart): "Tighter". At 1.2, 4 players are 14 hexes apart.
+ */
+const MAP_FILL = 1.2
+
+/** The cells `d` steps from `c`, in order round the ring. */
+function ring(c: Axial, d: number): Axial[] {
+  if (d === 0) return [c]
+  const out: Axial[] = []
+  let at = { q: c.q + DIRECTIONS[4].q * d, r: c.r + DIRECTIONS[4].r * d }
+  for (let side = 0; side < 6; side++)
+    for (let k = 0; k < d; k++) {
+      out.push(at)
+      at = neighbor(at, side)
+    }
+  return out
+}
+
+/**
+ * The offset that puts an island (its cells, centred on `own`) nearest to `target` with at least `gap`
+ * cells of open sea between its coast and every island already placed: rings round the target are tried
+ * outward, each in a random order. This is the acceptance test of Poisson-disc sampling (Bridson 2007),
+ * applied to whole islands instead of points.
+ */
+function nearestClear(target: Axial, cells: Axial[], own: Axial, placed: Axial[][], gap: number, rand: () => number): Axial | null {
+  for (let d = 0; d < 80; d++) {
+    const around = ring(target, d)
+    for (let i = around.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1))
+      ;[around[i], around[j]] = [around[j], around[i]]
+    }
+    for (const at of around) {
+      const off = { q: at.q - own.q, r: at.r - own.r }
+      const moved = cells.map((c) => ({ q: c.q + off.q, r: c.r + off.r }))
+      // gap cells of open sea between two coasts: their nearest cells are gap + 1 apart
+      if (placed.every((f) => gapBetween(moved, f) > gap)) return off
+    }
+  }
+  return null
+}
+
+/**
+ * `n` points spread evenly over `area`: farthest-point sampling, then Lloyd's relaxation (each point moves
+ * to the centroid of the cells nearest it), as mapgen.ts spreads capitals over the contained map.
+ */
+function evenSpread(area: Axial[], n: number, rand: () => number): Axial[] {
+  const pts = area.map((c) => ({ c, ...toWorld(c) }))
+  type P = (typeof pts)[number]
+  const sites: P[] = [pts[Math.floor(rand() * pts.length)]]
+  while (sites.length < n) {
+    let far = pts[0]
+    let gap = -1
+    for (const p of pts) {
+      const d = Math.min(...sites.map((s) => Math.hypot(s.x - p.x, s.z - p.z))) + rand() * 0.01
+      if (d > gap) (gap = d), (far = p)
+    }
+    sites.push(far)
+  }
+  let at = sites.map((p) => ({ x: p.x, z: p.z }))
+  for (let pass = 0; pass < 30; pass++) {
+    const sum = at.map(() => ({ x: 0, z: 0, n: 0 }))
+    for (const p of pts) {
+      let k = 0
+      let best = Infinity
+      at.forEach((s, i) => {
+        const d = (s.x - p.x) ** 2 + (s.z - p.z) ** 2
+        if (d < best) (best = d), (k = i)
+      })
+      sum[k].x += p.x
+      sum[k].z += p.z
+      sum[k].n++
+    }
+    at = at.map((s, i) => (sum[i].n ? { x: sum[i].x / sum[i].n, z: sum[i].z / sum[i].n } : s))
+  }
+  return at.map((s) => fromWorld(s.x, s.z))
+}
+
+/**
  * Lay an island chain. `copies` is how many of each board tile one island may take (as layIsland).
  * `capitals` sites are spread over all the land with the same even spacing as the contained map. Returns
  * null when no chain could be laid for this seed.
  */
 export function layIslandChain(seed: number, s: IslandChainSettings, copies: number, capitals: number): IslandChainLayout | null {
   if (s.islands < 1 || !boardShapeExists(s.landPerIsland) || s.seaGap < 0 || s.seaReach < 0) return null
+  if (s.neutralIslands < 0 || (s.neutralIslands > 0 && !boardShapeExists(s.neutralLandPerIsland, false))) return null
   const rand = mulberry32((seed ^ 0x1514d) >>> 0)
-  // each island laid where it stands, then moved into place
+  // Every island is laid first where it stands; then each is moved into place.
+  const laid: { board: PlacedTile[]; ring: PlacedTile[]; cells: Axial[]; own: Axial }[] = []
+  for (let i = 0; i < s.islands + s.neutralIslands; i++) {
+    const neutral = i >= s.islands
+    let island: ReturnType<typeof layIsland> = null
+    for (let tries = 0; !island && tries < 12; tries++)
+      island = layIsland((seed * 31 + i * 7919 + tries * 104729) >>> 0, neutral ? s.neutralLandPerIsland : s.landPerIsland, copies, !neutral)
+    if (!island) return null
+    const board = [...island.board.values()]
+    const cells: Axial[] = [...board, ...island.coast]
+    // the island's own middle, so it is placed by its centre and not by a corner
+    const mid = cells.reduce((m, c) => ({ x: m.x + toWorld(c).x / cells.length, z: m.z + toWorld(c).z / cells.length }), { x: 0, z: 0 })
+    laid.push({ board, ring: island.coast, cells, own: fromWorld(mid.x, mid.z) })
+  }
+  // How big the map is: a round area with room for every island and the sea round it. Each island counts
+  // with a band of sea half the gap wide round its coast, and the islands are taken to fill MAP_FILL of the
+  // area (how crowded the sea is; above 1 the islands crowd in closer than their bands, never closer than
+  // the gap).
+  const band = Math.ceil((s.seaGap + 1) / 2)
+  let room = 0
+  for (const l of laid) {
+    const seen = new Set(l.cells.map((c) => key(c.q, c.r)))
+    let front = l.cells
+    for (let k = 0; k < band; k++) {
+      const next: Axial[] = []
+      for (const c of front) for (const n of neighbors(c)) if (!seen.has(key(n.q, n.r))) (seen.add(key(n.q, n.r)), next.push(n))
+      front = next
+    }
+    room += seen.size
+  }
+  let radius = 1
+  while (3 * radius * (radius + 1) + 1 < room / MAP_FILL) radius++
+  const area: Axial[] = []
+  for (let q = -radius; q <= radius; q++) for (let r = -radius; r <= radius; r++) if (distance({ q, r }, { q: 0, r: 0 }) <= radius) area.push({ q, r })
+  // Where the home islands go: spread evenly over the whole map, as the contained map spreads its capitals
+  // (Damon, 2026-12-20: "player capitals have to be spread out evenly too"). Sites start as far apart as
+  // they can (farthest-point sampling), then each moves to the middle of the part of the map nearest to it,
+  // over and over (Lloyd's relaxation), so every home island stands in the middle of an equal share.
+  const targets = evenSpread(area, s.islands, rand)
   const footprints: Axial[][] = []
   const boards: PlacedTile[][] = []
   const rings: PlacedTile[][] = []
-  const centres: { x: number; z: number }[] = []
-  let heading = rand() * Math.PI * 2
-  for (let i = 0; i < s.islands; i++) {
-    let island: ReturnType<typeof layIsland> = null
-    for (let tries = 0; !island && tries < 12; tries++) island = layIsland((seed * 31 + i * 7919 + tries * 104729) >>> 0, s.landPerIsland, copies)
-    if (!island) return null
-    const board = [...island.board.values()]
-    const ring = island.coast
-    const cells: Axial[] = [...board, ...ring]
-    // the island's own middle, so it is set off from its centre and not from a corner
-    const mid = cells.reduce((m, c) => ({ x: m.x + toWorld(c).x / cells.length, z: m.z + toWorld(c).z / cells.length }), { x: 0, z: 0 })
-    const own = fromWorld(mid.x, mid.z)
-    let offset: Axial | null = null
-    if (i === 0) offset = { q: -own.q, r: -own.r }
-    else {
-      // the chain turns by up to 60 degrees either way each step; failing that, it may branch off any island
-      for (let attempt = 0; !offset && attempt < 48; attempt++) {
-        const from = attempt < 24 ? centres[i - 1] : centres[Math.floor(rand() * centres.length)]
-        const turn = (rand() - 0.5) * (attempt < 24 ? Math.PI * 2 / 3 : Math.PI * 2)
-        const dir = heading + turn
-        // out along the line until the gap is clear: the nearest such place
-        for (let t = 1; t < 80; t += 0.5) {
-          const at = fromWorld(from.x + Math.cos(dir) * t, from.z + Math.sin(dir) * t)
-          const d = { q: at.q - own.q, r: at.r - own.r }
-          const placed = cells.map((c) => ({ q: c.q + d.q, r: c.r + d.r }))
-          // seaGap cells of open sea between two coasts: their nearest cells are seaGap + 1 apart
-          if (footprints.every((f) => gapBetween(placed, f) > s.seaGap)) {
-            offset = d
-            heading = dir
-            break
-          }
-        }
-      }
-    }
-    if (!offset) return null
-    const d = offset
-    boards.push(board.map((t) => shift(t, d)))
-    rings.push(ring.map((t) => shift(t, d)))
-    footprints.push(cells.map((c) => ({ q: c.q + d.q, r: c.r + d.r })))
-    centres.push({ x: mid.x + toWorld(d).x, z: mid.z + toWorld(d).z })
+  for (let i = 0; i < laid.length; i++) {
+    const l = laid[i]
+    // a home island at its site; a neutral island at a random place in the map, so they fall among and
+    // round the home islands
+    const target = i < s.islands ? targets[i] : area[Math.floor(rand() * area.length)]
+    const d = nearestClear(target, l.cells, l.own, footprints, s.seaGap, rand)
+    if (!d) return null
+    boards.push(l.board.map((t) => shift(t, d)))
+    rings.push(l.ring.map((t) => shift(t, d)))
+    footprints.push(l.cells.map((c) => ({ q: c.q + d.q, r: c.r + d.r })))
   }
   const islandOf = new Map<string, number>()
   footprints.forEach((f, i) => f.forEach((c) => islandOf.set(key(c.q, c.r), i)))
@@ -143,6 +259,12 @@ export function layIslandChain(seed: number, s: IslandChainSettings, copies: num
         next.push(n)
       }
     front = next
+  }
+  // all the sea of the map's round area is in play too, so the sea between islands spread far apart is one
+  // body of water and not pockets round each coast
+  for (const c of area) {
+    const k = key(c.q, c.r)
+    if (!islandOf.has(k)) waters.set(k, c)
   }
   // a lagoon or strait shut in by islands is in play too, however far it is from the coast
   const all = [...footprints.flat(), ...waters.values()]
@@ -172,6 +294,8 @@ export function layIslandChain(seed: number, s: IslandChainSettings, copies: num
     }
   if (s.coastIsSea) for (const c of coastCells) waters.set(key(c.q, c.r), { q: c.q, r: c.r })
   const land = boards.flat()
-  const capitalSites = capitals > 0 ? evenCapitalSites(land, capitals, rand) : []
-  return { land, coast: coastCells, waters: [...waters.values()], islandOf, capitalSites }
+  // capitals on the home islands only
+  const home = boards.slice(0, s.islands).flat()
+  const capitalSites = capitals > 0 ? evenCapitalSites(home, capitals, rand) : []
+  return { land, coast: coastCells, waters: [...waters.values()], islandOf, firstNeutral: s.islands, capitalSites }
 }

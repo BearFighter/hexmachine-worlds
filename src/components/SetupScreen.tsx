@@ -7,7 +7,7 @@ import { Furnace, RailModel } from './Rail'
 import { asset } from '../campaign/assets'
 import { WorldRenderer } from '../world/renderer'
 import { boardShapeExists } from '../world/mapgen'
-import type { IslandChainSettings } from '../world/islandgen'
+import { islandChainDefaults, type IslandChainSettings } from '../world/islandgen'
 
 interface Props {
   onStart: (config: SetupConfig) => void
@@ -53,14 +53,22 @@ export default function SetupScreen({ onStart }: Props) {
   /** Two players only: Oblivion or the open war. */
   const [mode, setMode] = useState<'oblivion' | 'open' | 'islands'>('oblivion')
   /**
-   * PROTOTYPE island chain (docs/rules/ISLAND-CHAIN-MAPS.md). Every number is undecided, so every field
-   * starts blank and the players fill it in; nothing is assumed.
+   * PROTOTYPE island chain (docs/rules/ISLAND-CHAIN-MAPS.md). The fields start at islandChainDefaults for
+   * the player count; the players may change any of them.
    */
-  const [chain, setChain] = useState<Record<keyof IslandChainSettings, string>>({ islands: '', landPerIsland: '', seaGap: '', seaReach: '', coastIsSea: '' })
+  const chainFor = (n: number): Record<keyof IslandChainSettings, string> => {
+    const d = islandChainDefaults(n)
+    return { islands: String(d.islands), landPerIsland: String(d.landPerIsland), neutralIslands: String(d.neutralIslands), neutralLandPerIsland: String(d.neutralLandPerIsland), seaGap: String(d.seaGap), seaReach: String(d.seaReach), coastIsSea: d.coastIsSea ? 'yes' : 'no' }
+  }
+  // filled in from the player count; a new player count fills them in again, so home islands never fall
+  // behind the players
+  const [chain, setChain] = useState(() => chainFor(2))
+  const chainEdited = JSON.stringify(chain) !== JSON.stringify(chainFor(players.length))
   const [seed, setSeed] = useState('')
   const [editing, setEditing] = useState<number | null>(null)
 
   function setCount(n: number) {
+    setChain(chainFor(n))
     setPlayers((rows) => {
       const next = rows.slice(0, n)
       while (next.length < n) next.push(defaultRow(next.length, next))
@@ -80,14 +88,24 @@ export default function SetupScreen({ onStart }: Props) {
   const oblivion = players.length <= OBLIVION_MAX_PLAYERS && mode === 'oblivion'
   const islands = mode === 'islands'
   const whole = (v: string, min: number) => (/^\d+$/.test(v.trim()) && Number(v) >= min ? Number(v) : null)
+  const neutralCount = whole(chain.neutralIslands, 0)
   const chainSettings: IslandChainSettings | null =
-    whole(chain.islands, 1) !== null && whole(chain.landPerIsland, 1) !== null && whole(chain.seaGap, 0) !== null && whole(chain.seaReach, 0) !== null && chain.coastIsSea !== ''
-      ? { islands: Number(chain.islands), landPerIsland: Number(chain.landPerIsland), seaGap: Number(chain.seaGap), seaReach: Number(chain.seaReach), coastIsSea: chain.coastIsSea === 'yes' }
+    whole(chain.islands, 1) !== null && whole(chain.landPerIsland, 1) !== null && neutralCount !== null && (neutralCount === 0 || whole(chain.neutralLandPerIsland, 1) !== null) &&
+    whole(chain.seaGap, 0) !== null && whole(chain.seaReach, 0) !== null && chain.coastIsSea !== ''
+      ? {
+          islands: Number(chain.islands),
+          landPerIsland: Number(chain.landPerIsland),
+          neutralIslands: neutralCount,
+          neutralLandPerIsland: neutralCount ? Number(chain.neutralLandPerIsland) : 0,
+          seaGap: Number(chain.seaGap),
+          seaReach: Number(chain.seaReach),
+          coastIsSea: chain.coastIsSea === 'yes',
+        }
       : null
   const chainError = !islands
     ? null
     : !chainSettings
-      ? 'Fill in every island-chain setting: none is decided yet.'
+      ? 'Fill in every island-chain setting.'
       : !boardShapeExists(chainSettings.landPerIsland)
         ? `No compact island has ${chainSettings.landPerIsland} land tiles. Possible: 7, 10, 12, 13, 14, 16, or 18 and up.`
         : chainSettings.islands * chainSettings.landPerIsland < players.length
@@ -266,9 +284,21 @@ export default function SetupScreen({ onStart }: Props) {
           </label>
           {islands && (
             <div className="field island-chain-fields">
-              <span>Island chain map (undecided: enter every number)</span>
-              <label className="field field-inline"><span>Islands</span><input aria-label="Islands" inputMode="numeric" value={chain.islands} onChange={(e) => setChain({ ...chain, islands: e.target.value })} /></label>
+              <span>
+                Island chain map (set for {players.length} players; change any)
+                {chainEdited && (
+                  <>
+                    {' '}
+                    <button type="button" className="readout-link" onClick={() => setChain(chainFor(players.length))}>
+                      Reset to the defaults
+                    </button>
+                  </>
+                )}
+              </span>
+              <label className="field field-inline"><span>Home islands (capitals)</span><input aria-label="Islands" inputMode="numeric" value={chain.islands} onChange={(e) => setChain({ ...chain, islands: e.target.value })} /></label>
               <label className="field field-inline"><span>Land tiles an island</span><input aria-label="Land tiles an island" inputMode="numeric" value={chain.landPerIsland} onChange={(e) => setChain({ ...chain, landPerIsland: e.target.value })} /></label>
+              <label className="field field-inline"><span>Neutral islands (no capital)</span><input aria-label="Neutral islands" inputMode="numeric" value={chain.neutralIslands} onChange={(e) => setChain({ ...chain, neutralIslands: e.target.value })} /></label>
+              <label className="field field-inline"><span>Land tiles a neutral island</span><input aria-label="Land tiles a neutral island" inputMode="numeric" value={chain.neutralLandPerIsland} onChange={(e) => setChain({ ...chain, neutralLandPerIsland: e.target.value })} /></label>
               <label className="field field-inline"><span>Sea between islands (tiles)</span><input aria-label="Sea between islands" inputMode="numeric" value={chain.seaGap} onChange={(e) => setChain({ ...chain, seaGap: e.target.value })} /></label>
               <label className="field field-inline"><span>Sea in play past the coast (tiles)</span><input aria-label="Sea in play past the coast" inputMode="numeric" value={chain.seaReach} onChange={(e) => setChain({ ...chain, seaReach: e.target.value })} /></label>
               <label className="field field-inline">

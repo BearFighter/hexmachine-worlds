@@ -1,5 +1,6 @@
 import type { Hex, SeaCell, SeaHex, Settlement } from './types'
 import { layIslandChain, OPEN_SEA_TILE, type IslandChainSettings } from '../world/islandgen'
+import { placeSites, SITES } from './sites'
 import { edgeAt, edgeClass, TILES, type SettlementKind } from '../world/catalog'
 import { distance, key, neighbor, neighbors, opposite, type Axial } from '../world/hexgrid'
 import { edgesFit, layMap, DEFAULT_MAPGEN } from '../world/mapgen'
@@ -115,12 +116,25 @@ export function generateIslandChainMap(seed: number, sets: number, players: numb
       showRot: t.rot,
       owner: null,
       capitalSite: sites.has(key(t.q, t.r)),
+      island: { index: laid.islandOf.get(key(t.q, t.r))!, neutral: laid.islandOf.get(key(t.q, t.r))! >= laid.firstNeutral },
     }
   })
   const sea = laid.coast.map((s) => ({ q: s.q, r: s.r, tile: s.tile, rot: s.rot }))
   const waters: SeaHex[] = laid.waters.map((w) => ({ id: key(w.q, w.r), q: w.q, r: w.r, tile: OPEN_SEA_TILE, rot: 0, owner: null }))
   // P1 (approved): one legendary site per set, on land, as on every open-war map
   placeLegendaries(hexes, sea, sets, seed)
+  // sites with something built in (campaign/sites.ts): one a player, on the neutral islands
+  for (const [id, kind] of placeSites(hexes, hexes.filter((h) => h.capitalSite), players)) {
+    const h = hexes.find((x) => x.id === id)!
+    h.site = kind
+    const settlement = SITES[kind].settlement
+    if (settlement) {
+      h.settlement = settlement
+      const show = pickSettlementTile(h, settlement, settlement.length)
+      h.showTile = show.tile
+      h.showRot = show.rot
+    }
+  }
   return { hexes, sea, waters }
 }
 

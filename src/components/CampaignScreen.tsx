@@ -7,6 +7,7 @@ import { calendarOf, weatherMap } from '../campaign/weather'
 import { battlefieldText, PACKS, SETTLEMENTS, WEATHER_NAMES } from '../campaign/data'
 import { placeKind } from '../campaign/gazette'
 import { hexDistance, legendaryOf } from '../campaign/map'
+import { builtSiteOf } from '../campaign/sites'
 import { AGENDAS, challengers, claimTargets, missionAt, objectiveOf, SCENARIO, siteOf } from '../campaign/oblivion'
 import OblivionBar from './OblivionBar'
 import OpenWarBar from './OpenWarBar'
@@ -624,7 +625,8 @@ function Readout({ campaign, hex, active, hint, canMarch, canFound, onMarch, onF
   const armyOwner = army ? campaign.players.find((p) => p.id === army.playerId) : null
   const w = weatherMap(campaign).get(hex.id)
   const weather = w && w.kind !== 'clear' ? `${WEATHER_NAMES[w.kind]}${w.intensity > 0.5 ? ', heavy' : ''}` : null
-  const site = legendaryOf(hex)
+  const built = builtSiteOf(hex)
+  const site = legendaryOf(hex) ?? built?.name ?? null
   const title = site ?? (settled ? SETTLEMENTS[hex.settlement].label : PACKS[hex.pack].label)
   const revenue = settled && !hex.razed ? SETTLEMENTS[hex.settlement].revenue : 0
 
@@ -689,6 +691,7 @@ function Readout({ campaign, hex, active, hint, canMarch, canFound, onMarch, onF
             {scenario.agenda ? ` · ${AGENDAS[scenario.agenda].label} tier ${scenario.tier}` : scenario.tier === 1 ? ' · tier 1, the prologue' : ' · the finale'} · {scenario.points} points
           </p>
         )}
+        {built && <p className="readout-site">{built.effect}</p>}
         {(hex.razed || hex.noRevenue) && (
           <p className="warn">{hex.razed ? 'Razed: pays nothing until it is rebuilt in a Winter.' : 'Pays nothing until the Winter.'}</p>
         )}

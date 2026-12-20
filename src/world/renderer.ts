@@ -13,6 +13,7 @@ import type { Campaign, Heraldry, Hex } from '../campaign/types'
 import { calendarOf, frontsAt, seasonalAnomaly, seasonWeights, weatherMap } from '../campaign/weather'
 import { asset } from '../campaign/assets'
 import { allSites, objectiveOf } from '../campaign/oblivion'
+import { SITES } from '../campaign/sites'
 import { TILES } from './catalog'
 import { DIRECTIONS, fromWorld, key, toWorld } from './hexgrid'
 import { createTableMaterial, createWorkingMaterial, TABLE_RIM, WATER_EDGE } from './tableMaterial'
@@ -1780,7 +1781,7 @@ void main() {
     // ...and over the tile of every scenario an Oblivion player has to play next
     const objectives = new Set(c.players.map((p) => objectiveOf(c, p.id)?.hexId))
     for (const h of c.hexes) {
-      if (!TILES[h.tile]?.legendary && !objectives.has(h.id)) continue
+      if (!TILES[h.tile]?.legendary && !h.site && !objectives.has(h.id)) continue
       const w = toWorld(h)
       const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.2, 2.4, 20, 1, true).translate(0, 1.2, 0), this.shaft)
       shaft.position.set(w.x, this.highestNear(w.x, w.z, 0.3).y - 0.1, w.z)
@@ -1900,10 +1901,12 @@ void main() {
     }
     for (const h of c.hexes) {
       const tile = TILES[h.tile]
-      if (!tile?.legendary || c.oblivion) continue
+      // legendary sites, and the sites of an island chain (campaign/sites.ts)
+      const name = tile?.legendary ? tile.name : h.site ? SITES[h.site].name : null
+      if (!name || c.oblivion) continue
       const el = document.createElement('div')
       el.className = 'site-label'
-      el.textContent = tile.name
+      el.textContent = name
       const label = new CSS2DObject(el)
       const w = toWorld(h)
       label.position.set(w.x, 0.9, w.z)

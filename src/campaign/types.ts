@@ -5,6 +5,7 @@
 // map (campaign/oblivion.ts).
 import type { Pack, Special } from '../world/catalog'
 import type { IslandChainSettings } from '../world/islandgen'
+import type { SiteKind } from './sites'
 import type { Agenda, Mission, OblivionState } from './oblivion'
 
 /** Tile Type chart results (p13), plus the capital city. */
@@ -30,6 +31,10 @@ export interface Hex {
   capitalSite: boolean
   /** Razed (p32): no owner, no revenue, until it recovers in a Winter (p46). The realm it was taken from. */
   razed?: { from: string | null }
+  /** An island-chain map: which island the hex is on, and whether it is a neutral island (no capitals). */
+  island?: { index: number; neutral: boolean }
+  /** A site already built here (campaign/sites.ts), known to every player from the start. */
+  site?: SiteKind
   /** An event stops this settlement's revenue until the next Winter. */
   noRevenue?: boolean
 }

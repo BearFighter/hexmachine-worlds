@@ -15,7 +15,8 @@ https://quaternius.com  -  "Models by @Quaternius"
     Scroll_1, Parchment; T_Trim_*, T_Page_Noise.
   - Medieval Village MegaKit (Source): License_Source.txt, CC0 1.0 as above.
     Wall_UnevenBrick_Straight, Wall_UnevenBrick_Window_Wide_Round, Window_Wide_Round1,
-    Wall_BottomCover, Floor_UnevenBrick; T_UnevenBrick_*, T_Plaster_*, T_WoodTrim_*.
+    Wall_BottomCover, Floor_UnevenBrick, Wall_UnevenBrick_Door_Round, DoorFrame_Round_Brick,
+    Door_2_Round; T_UnevenBrick_*, T_Plaster_*, T_WoodTrim_*, T_RockTrim_*, T_MetalOrnaments_*.
 
 ==============================================================================
 2. flame_16x4.webp: Unity Technologies, "Free VFX Image Sequences & Flipbooks"
@@ -29,3 +30,11 @@ SmallFlame01-flipbooks.zip, SmallFlame01_16x4.tga (2048 x 1024, 16 x 4 frames).
 ==============================================================================
 https://polyhaven.com/a/dark_wood  -  all Poly Haven assets are CC0.
 dark_wood_diff_2k.jpg, dark_wood_nor_gl_2k.jpg, dark_wood_rough_2k.jpg.
+
+==============================================================================
+4. sky_winter/spring/summer/autumn.webp: Poly Haven HDRIs (sky only)
+==============================================================================
+https://polyhaven.com  -  all Poly Haven assets are CC0. 2k .hdr, tonemapped and graded by
+tools/hall/prep_skies.py, cut to the sky above the horizon:
+  winter: qwantani_dusk_2_puresky        spring: kloofendal_48d_partly_cloudy_puresky
+  summer: kloofendal_43d_clear_puresky   autumn: belfast_sunset_puresky

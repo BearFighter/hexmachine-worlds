@@ -476,6 +476,12 @@ These are rulings on how the campaign is shown, not on its rules.
   MegaKit's iron torches, bookcases, weapon racks, chests, desks, shields and banners against them. Each torch
   burns Unity's SmallFlame01 flipbook. The room is lit only by its torches and the illusion's glow. The table's
   rim and the rail are Poly Haven's Dark Wood. All CC0 (public/hall/LICENSE.txt). Looks only.
+  A way in and a view out (Damon, 2026-12-20: "no one can get in or out"): an arched oak door in a stone frame
+  on the far wall the resting camera faces, and tall windows on both storeys. Out of them, the season in the
+  campaign (Damon: winter cold blue with snow drifting past, spring blue under cloud with light rain, summer
+  bright blue with now and then a lazy cloud, autumn golden under cloud; "treat it like the upper floor of a
+  keep", "actual skyboxes"): Poly Haven sky-only HDRIs, one a season, blended as the season turns, and the
+  day coming in at the windows takes the season's colour.
 - **No flat coast** (Damon, 2026-12-19: "3 coast lines in this map are long flat edges ... make this
   impossible and add extra tiles if needed to make it not look like a geometric shape"): a hard rule of the
   layer. A flat run is a row of shore tiles with open sea all along one side. Wherever one is longer than

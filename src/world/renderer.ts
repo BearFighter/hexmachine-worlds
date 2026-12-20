@@ -599,6 +599,8 @@ void main() {
   /** What the hall is built round; it is (re)built once the camera's path is known (fitCamera). */
   private hallArgs: { centre: THREE.Vector2; a: number; b: number; tableY: number } | null = null
   private readonly hallGlow = new THREE.Color()
+  /** The season out of the hall's windows: spring, summer, autumn, winter weights. Spring until a campaign says. */
+  private readonly hallSeason = new THREE.Vector4(1, 0, 0, 0)
   private shoreTex: THREE.DataTexture | null = null
 
   /**
@@ -1507,6 +1509,7 @@ void main() {
       goal.fillIntensity += k.fillIntensity * f
     }
     goal.season.set(seasonalAnomaly(cal.phase), w.spring, w.autumn, w.winter)
+    this.hallSeason.set(w.spring, w.summer, w.autumn, w.winter)
     if (!this.lightSet) {
       this.lightSet = true
       this.lightNow.sun.copy(goal.sun)
@@ -1943,7 +1946,7 @@ void main() {
     this.raf = requestAnimationFrame(this.loop)
     if (this.hall) {
       this.illusionLight(this.hallGlow)
-      tickHall(this.hall, t, this.hallGlow)
+      tickHall(this.hall, t, this.hallGlow, this.hallSeason)
     }
   }
 

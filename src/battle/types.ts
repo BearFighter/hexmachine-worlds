@@ -43,6 +43,12 @@ export interface UnitDef {
     normal: string | null
     specular: string | null
     emissive: string | null
+    animations?: {
+      idle: string | null
+      melee: string | null
+      ranged: string | null
+      death: string | null
+    }
   }
 }
 

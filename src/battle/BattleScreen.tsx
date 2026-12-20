@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { AttackResult, BattleState, PlacedUnit, Roster } from './types'
 import rosterData from './roster.json'
-import BattleTable from './BattleTable'
+import BattleTable, { type AttackAnimSignal } from './BattleTable'
 import {
   aimUnit, allocateFocus, allDeployed, allSpent, armyPointCost, beginActivations, casterOf,
   chargeUnit, createBattle, decodeState, deployUnit, edgeDist, encodeState, endActivation, endTurn,
@@ -48,6 +48,7 @@ export default function BattleScreen() {
   const [boostAtk, setBoostAtk] = useState(false)
   const [boostDmg, setBoostDmg] = useState(false)
   const [lastAttack, setLastAttack] = useState<AttackResult | null>(null)
+  const [attackAnim, setAttackAnim] = useState<AttackAnimSignal | null>(null)
   const [status, setStatus] = useState<string>('')
   const [showExport, setShowExport] = useState(false)
   const [showImport, setShowImport] = useState(false)
@@ -145,6 +146,8 @@ export default function BattleScreen() {
     setGame(next)
     setLastAttack(result ?? null)
     setStatus('')
+    const w = selected ? unitDef(roster, selected.unitKey).weapons[weaponIdx] : undefined
+    if (w) setAttackAnim({ unitId: selected.id, kind: w.kind, nonce: Date.now() })
   }
 
   function doExport() {
@@ -347,6 +350,7 @@ export default function BattleScreen() {
               measureFromId={game.phase === 'activation' && selected && selected.player === active && !selected.spent ? selected.id : null}
               measureMaxIn={measureMax}
               flip={flip}
+              attackAnim={attackAnim}
               onSelect={handleSelect}
               onGroundClick={handleGroundClick}
               onMeasure={setMeasureDist}

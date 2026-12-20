@@ -34,7 +34,19 @@ These are labeled in the app roster (`proxyNote`) — nothing here is invented s
 3D models and textures were ripped from *Warmachine Tactics* (see
 `Warmachine Tactics/README.md`) and prepared by
 `Warmachine Tactics/tools/prep_battle_models.py` into `public/battle/models/`
-(GLBs copied as exported; textures resized to ≤1024px WebP). Units with no model
-in the rip (Maddox, Firefly, Agathia, Malekus, Castigator, Helynna, Griffon, Caine)
-use renamed proxy models, labeled on their cards. Chimera and Manticore have no
-textures in the rip and render with flat GLB materials.
+(GLBs copied as exported; textures resized to ≤1024px WebP). The GLBs carry empty
+`pbrMetallicRoughness` (glTF default metalness = 1), so the tableview clamps
+metalness/roughness and adds an environment map — without that they render black.
+Units with no model in the rip (Maddox, Firefly, Agathia, Malekus, Castigator,
+Helynna, Griffon, Caine) use renamed proxy models, labeled on their cards.
+Chimera and Manticore have no textures in the rip and render with flat GLB materials.
+
+Animation clips are **procedural** (idle bob/sway, attack lunge, tip-over on
+destruction), not the game's skeletal animation. True clips were investigated
+and blocked: cue4parse-mcp exports bind-pose-only PSAs for these UE4.6
+AnimSequences; uModel exports real keys, but its ActorX PSA skeleton bind pose
+disagrees with the CUE4Parse glTF skeleton by ~0.44 m median, so retargeting
+scatters limbs. The known-working route is a Blender PSK/PSA pipeline
+(uModel PSK mesh + PSA into Blender via io_scene_psk_psa, then export GLB with
+actions) — exported PSAs and the manifest from the attempt are kept under
+`Warmachine Tactics/tools/` (`prep_animations.py`, `logs/animation_manifest.json`).

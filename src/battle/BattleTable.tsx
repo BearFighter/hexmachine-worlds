@@ -4,9 +4,16 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js'
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import type { BattleState, PlacedUnit, Roster, UnitDef } from './types'
 import { asset } from '../campaign/assets'
 import { baseRadiusIn, TABLE_IN, unitDef } from './engine'
+
+export interface AttackAnimSignal {
+  unitId: string
+  kind: 'melee' | 'ranged'
+  nonce: number
+}
 
 export interface BattleTableProps {
   roster: Roster
@@ -17,6 +24,7 @@ export interface BattleTableProps {
   /** Max allowed travel for the measurement line (red when exceeded); null = unlimited. */
   measureMaxIn: number | null
   flip: boolean
+  attackAnim: AttackAnimSignal | null
   onSelect: (id: string | null) => void
   onGroundClick: (x: number, z: number) => void
   onMeasure: (distIn: number | null) => void
@@ -29,6 +37,17 @@ interface Instance {
   model: THREE.Object3D | null
   focusPips: THREE.Mesh[]
   ring: THREE.Mesh
+  unitKey: string
+  /** procedural idle phase offset (seconds) */
+  phase: number
+  /** attack lunge timer; -1 = idle */
+  lungeT: number
+  lastAttackNonce: number
+  /** clone's resting Y inside the group (for idle bob) */
+  modelBaseY: number
+  baseX: number
+  baseZ: number
+  facing: number
 }
 
 export default function BattleTable(props: BattleTableProps) {
@@ -68,9 +87,16 @@ export default function BattleTable(props: BattleTableProps) {
     controls.maxPolarAngle = Math.PI * 0.46
     controls.minDistance = 8
     controls.maxDistance = 110
+    controls.zoomToCursor = true
 
-    scene.add(new THREE.HemisphereLight('#ffe8c0', '#2a1c10', 0.85))
-    const sun = new THREE.DirectionalLight('#fff2d8', 2.2)
+    scene.add(new THREE.HemisphereLight('#ffe8c0', '#2a1c10', 1.25))
+    // Environment reflections: the ripped GLBs carry empty pbrMetallicRoughness
+    // (glTF default metalness=1), which renders black without an env map.
+    const pmrem = new THREE.PMREMGenerator(renderer)
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
+    renderer.toneMapping = THREE.ACESFilmicToneMapping
+    renderer.toneMappingExposure = 1.25
+    const sun = new THREE.DirectionalLight('#fff2d8', 2.8)
     sun.position.set(28, 52, 20)
     sun.castShadow = true
     sun.shadow.mapSize.set(2048, 2048)
@@ -214,7 +240,11 @@ export default function BattleTable(props: BattleTableProps) {
         group.add(pip)
         pips.push(pip)
       }
-      const inst: Instance = { group, model: null, focusPips: pips, ring }
+      const inst: Instance = {
+        group, model: null, focusPips: pips, ring, unitKey: def.key,
+        phase: Math.random() * Math.PI * 2, lungeT: -1, lastAttackNonce: 0,
+        modelBaseY: 0.1, baseX: 0, baseZ: 0, facing: 0,
+      }
       loadModel(def)
         .then(({ scene, scale, yOff }) => {
           const clone = SkeletonUtils.clone(scene) as THREE.Group
@@ -237,6 +267,17 @@ export default function BattleTable(props: BattleTableProps) {
               } else {
                 mat.color.set('#a5947c')
               }
+              // Painted-metal tabletop look: override the GLB's default metalness=1.
+              mat.metalness = 0.25
+              mat.roughness = 0.72
+              // GLTFLoader auto-enables vertexColors because these GLBs carry
+              // COLOR_0, whose values (from the UE export) multiply the diffuse
+              // to black. Force it off: colour comes from the diffuse map.
+              mat.vertexColors = false
+              // UE->glTF winding/normals come out inverted for three.js front-face
+              // lighting (models render black otherwise); DoubleSide flips
+              // normals for back faces in the shader and fixes lighting.
+              mat.side = THREE.DoubleSide
               if (normal) mat.normalMap = normal
               if (emissive) {
                 mat.emissiveMap = emissive
@@ -249,6 +290,7 @@ export default function BattleTable(props: BattleTableProps) {
             mesh.material = Array.isArray(mesh.material) ? mapped : mapped[0]
           })
           inst.model = clone
+          inst.modelBaseY = clone.position.y
           group.add(clone)
           sync()
         })
@@ -344,7 +386,10 @@ export default function BattleTable(props: BattleTableProps) {
           inst = makeInstance(u, unitDef(roster, u.unitKey))
           instances.set(u.id, inst)
         }
-        inst.group.position.set(u.x - TABLE_IN / 2, 0, u.z - TABLE_IN / 2)
+        inst.baseX = u.x - TABLE_IN / 2
+        inst.baseZ = u.z - TABLE_IN / 2
+        inst.facing = u.facing
+        inst.group.position.set(inst.baseX, 0, inst.baseZ)
         inst.group.rotation.set(u.destroyed ? 1.25 : 0, u.facing, 0)
         inst.focusPips.forEach((pip, i) => {
           pip.visible = !u.destroyed && i < u.focus
@@ -402,11 +447,47 @@ export default function BattleTable(props: BattleTableProps) {
     ro.observe(mount)
 
     let raf = 0
+    let lastNow = performance.now()
     const tick = () => {
       raf = requestAnimationFrame(tick)
       controls.update()
-      const t = performance.now() / 1000
+      const now = performance.now()
+      const dt = Math.min(0.05, (now - lastNow) / 1000)
+      lastNow = now
+      const t = now / 1000
       selRing.material.opacity = 0.75 + Math.sin(t * 3) * 0.2
+      // Procedural animation (true skeletal clips could not be retargeted onto
+      // these GLB skeletons — see docs/rules/warmachine-mkiv/README.md):
+      // gentle idle bob/sway, plus a short attack lunge when an attack resolves.
+      const sig = propsRef.current.attackAnim
+      for (const [unitId, inst] of instances) {
+        if (!inst.model) continue
+        if (sig && sig.unitId === unitId && sig.nonce !== inst.lastAttackNonce) {
+          inst.lastAttackNonce = sig.nonce
+          inst.lungeT = 0
+        }
+        const destroyed = inst.group.rotation.x > 1
+        if (!destroyed) {
+          inst.model.position.y = inst.modelBaseY + Math.sin(t * 1.5 + inst.phase) * 0.02
+          inst.model.rotation.z = Math.sin(t * 0.8 + inst.phase) * 0.012
+          inst.model.rotation.x = Math.sin(t * 1.1 + inst.phase * 1.7) * 0.008
+        }
+        if (inst.lungeT >= 0) {
+          inst.lungeT += dt
+          const k = inst.lungeT / 0.5
+          if (k >= 1) {
+            inst.lungeT = -1
+            inst.group.position.set(inst.baseX, 0, inst.baseZ)
+            if (!destroyed) inst.model.rotation.x = 0
+          } else {
+            const s = Math.sin(k * Math.PI)
+            const dx = Math.sin(inst.facing)
+            const dz = Math.cos(inst.facing)
+            inst.group.position.set(inst.baseX + dx * s * 0.35, 0, inst.baseZ + dz * s * 0.35)
+            if (!destroyed) inst.model.rotation.x = s * 0.16
+          }
+        }
+      }
       renderer.render(scene, camera)
     }
     tick()

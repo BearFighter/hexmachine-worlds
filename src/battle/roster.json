@@ -64,7 +64,13 @@
     "diffuse": "battle/models/maddox_d.webp",
     "normal": "battle/models/maddox_n.webp",
     "specular": "battle/models/maddox_s.webp",
-    "emissive": "battle/models/maddox_e.webp"
+    "emissive": "battle/models/maddox_e.webp",
+    "animations": {
+     "idle": null,
+     "melee": null,
+     "ranged": null,
+     "death": null
+    }
    }
   },
   "caine": {
@@ -130,7 +136,13 @@
     "diffuse": "battle/models/caine_d.webp",
     "normal": "battle/models/caine_n.webp",
     "specular": "battle/models/caine_s.webp",
-    "emissive": "battle/models/caine_e.webp"
+    "emissive": "battle/models/caine_e.webp",
+    "animations": {
+     "idle": null,
+     "melee": null,
+     "ranged": null,
+     "death": null
+    }
    }
   },
   "firefly": {
@@ -190,7 +202,13 @@
     "diffuse": "battle/models/firefly_d.webp",
     "normal": "battle/models/firefly_n.webp",
     "specular": "battle/models/firefly_s.webp",
-    "emissive": "battle/models/firefly_e.webp"
+    "emissive": "battle/models/firefly_e.webp",
+    "animations": {
+     "idle": null,
+     "melee": null,
+     "ranged": null,
+     "death": null
+    }
    }
   },
   "lancer": {
@@ -249,7 +267,13 @@
     "diffuse": "battle/models/lancer_d.webp",
     "normal": "battle/models/lancer_n.webp",
     "specular": "battle/models/lancer_s.webp",
-    "emissive": "battle/models/lancer_e.webp"
+    "emissive": "battle/models/lancer_e.webp",
+    "animations": {
+     "idle": null,
+     "melee": null,
+     "ranged": null,
+     "death": null
+    }
    }
   },
   "ironclad": {
@@ -306,7 +330,13 @@
     "diffuse": "battle/models/ironclad_d.webp",
     "normal": "battle/models/ironclad_n.webp",
     "specular": "battle/models/ironclad_s.webp",
-    "emissive": "battle/models/ironclad_e.webp"
+    "emissive": "battle/models/ironclad_e.webp",
+    "animations": {
+     "idle": null,
+     "melee": null,
+     "ranged": null,
+     "death": null
+    }
    }
   },
   "charger": {
@@ -364,7 +394,13 @@
     "diffuse": "battle/models/charger_d.webp",
     "normal": "battle/models/charger_n.webp",
     "specular": "battle/models/charger_s.webp",
-    "emissive": "battle/models/charger_e.webp"
+    "emissive": "battle/models/charger_e.webp",
+    "animations": {
+     "idle": null,
+     "melee": null,
+     "ranged": null,
+     "death": null
+    }
    }
   },
   "defender": {
@@ -422,7 +458,13 @@
     "diffuse": "battle/models/defender_d.webp",
     "normal": "battle/models/defender_n.webp",
     "specular": "battle/models/defender_s.webp",
-    "emissive": "battle/models/defender_e.webp"
+    "emissive": "battle/models/defender_e.webp",
+    "animations": {
+     "idle": null,
+     "melee": null,
+     "ranged": null,
+     "death": null
+    }
    }
   },
   "sorscha": {
@@ -489,7 +531,13 @@
     "diffuse": "battle/models/sorscha_d.webp",
     "normal": "battle/models/sorscha_n.webp",
     "specular": "battle/models/sorscha_s.webp",
-    "emissive": "battle/models/sorscha_e.webp"
+    "emissive": "battle/models/sorscha_e.webp",
+    "animations": {
+     "idle": null,
+     "melee": null,
+     "ranged": null,
+     "death": null
+    }
    }
   },
   "juggernaut": {
@@ -546,7 +594,13 @@
     "diffuse": "battle/models/juggernaut_d.webp",
     "normal": "battle/models/juggernaut_n.webp",
     "specular": "battle/models/juggernaut_s.webp",
-    "emissive": "battle/models/juggernaut_e.webp"
+    "emissive": "battle/models/juggernaut_e.webp",
+    "animations": {
+     "idle": null,
+     "melee": null,
+     "ranged": null,
+     "death": null
+    }
    }
   },
   "decimator": {
@@ -604,7 +658,13 @@
     "diffuse": "battle/models/decimator_d.webp",
     "normal": "battle/models/decimator_n.webp",
     "specular": "battle/models/decimator_s.webp",
-    "emissive": "battle/models/decimator_e.webp"
+    "emissive": "battle/models/decimator_e.webp",
+    "animations": {
+     "idle": null,
+     "melee": null,
+     "ranged": null,
+     "death": null
+    }
    }
   },
   "destroyer": {
@@ -662,7 +722,13 @@
     "diffuse": "battle/models/destroyer_d.webp",
     "normal": "battle/models/destroyer_n.webp",
     "specular": "battle/models/destroyer_s.webp",
-    "emissive": "battle/models/destroyer_e.webp"
+    "emissive": "battle/models/destroyer_e.webp",
+    "animations": {
+     "idle": null,
+     "melee": null,
+     "ranged": null,
+     "death": null
+    }
    }
   },
   "behemoth": {
@@ -727,7 +793,13 @@
     "diffuse": "battle/models/behemoth_d.webp",
     "normal": "battle/models/behemoth_n.webp",
     "specular": "battle/models/behemoth_s.webp",
-    "emissive": "battle/models/behemoth_e.webp"
+    "emissive": "battle/models/behemoth_e.webp",
+    "animations": {
+     "idle": null,
+     "melee": null,
+     "ranged": null,
+     "death": null
+    }
    }
   },
   "agathia": {
@@ -783,7 +855,13 @@
     "diffuse": "battle/models/agathia_d.webp",
     "normal": "battle/models/agathia_n.webp",
     "specular": "battle/models/agathia_s.webp",
-    "emissive": "battle/models/agathia_e.webp"
+    "emissive": "battle/models/agathia_e.webp",
+    "animations": {
+     "idle": null,
+     "melee": null,
+     "ranged": null,
+     "death": null
+    }
    }
   },
   "deathripper": {
@@ -829,7 +907,13 @@
     "diffuse": "battle/models/deathripper_d.webp",
     "normal": "battle/models/deathripper_n.webp",
     "specular": "battle/models/deathripper_s.webp",
-    "emissive": "battle/models/deathripper_e.webp"
+    "emissive": "battle/models/deathripper_e.webp",
+    "animations": {
+     "idle": null,
+     "melee": null,
+     "ranged": null,
+     "death": null
+    }
    }
   },
   "slayer": {
@@ -887,7 +971,13 @@
     "diffuse": "battle/models/slayer_d.webp",
     "normal": "battle/models/slayer_n.webp",
     "specular": "battle/models/slayer_s.webp",
-    "emissive": "battle/models/slayer_e.webp"
+    "emissive": "battle/models/slayer_e.webp",
+    "animations": {
+     "idle": null,
+     "melee": null,
+     "ranged": null,
+     "death": null
+    }
    }
   },
   "reaper": {
@@ -957,7 +1047,13 @@
     "diffuse": "battle/models/reaper_d.webp",
     "normal": "battle/models/reaper_n.webp",
     "specular": "battle/models/reaper_s.webp",
-    "emissive": "battle/models/reaper_e.webp"
+    "emissive": "battle/models/reaper_e.webp",
+    "animations": {
+     "idle": null,
+     "melee": null,
+     "ranged": null,
+     "death": null
+    }
    }
   },
   "deneghra": {
@@ -1031,7 +1127,13 @@
     "diffuse": "battle/models/deneghra_d.webp",
     "normal": "battle/models/deneghra_n.webp",
     "specular": "battle/models/deneghra_s.webp",
-    "emissive": "battle/models/deneghra_e.webp"
+    "emissive": "battle/models/deneghra_e.webp",
+    "animations": {
+     "idle": null,
+     "melee": null,
+     "ranged": null,
+     "death": null
+    }
    }
   },
   "defiler": {
@@ -1090,7 +1192,13 @@
     "diffuse": "battle/models/defiler_d.webp",
     "normal": "battle/models/defiler_n.webp",
     "specular": "battle/models/defiler_s.webp",
-    "emissive": "battle/models/defiler_e.webp"
+    "emissive": "battle/models/defiler_e.webp",
+    "animations": {
+     "idle": null,
+     "melee": null,
+     "ranged": null,
+     "death": null
+    }
    }
   },
   "nightwretch": {
@@ -1149,7 +1257,13 @@
     "diffuse": "battle/models/nightwretch_d.webp",
     "normal": "battle/models/nightwretch_n.webp",
     "specular": "battle/models/nightwretch_s.webp",
-    "emissive": "battle/models/nightwretch_e.webp"
+    "emissive": "battle/models/nightwretch_e.webp",
+    "animations": {
+     "idle": null,
+     "melee": null,
+     "ranged": null,
+     "death": null
+    }
    }
   },
   "deathjack": {
@@ -1231,7 +1345,13 @@
     "diffuse": "battle/models/deathjack_d.webp",
     "normal": "battle/models/deathjack_n.webp",
     "specular": "battle/models/deathjack_s.webp",
-    "emissive": "battle/models/deathjack_e.webp"
+    "emissive": "battle/models/deathjack_e.webp",
+    "animations": {
+     "idle": null,
+     "melee": null,
+     "ranged": null,
+     "death": null
+    }
    }
   },
   "malekus": {
@@ -1300,7 +1420,13 @@
     "diffuse": "battle/models/malekus_d.webp",
     "normal": "battle/models/malekus_n.webp",
     "specular": "battle/models/malekus_s.webp",
-    "emissive": "battle/models/malekus_e.webp"
+    "emissive": "battle/models/malekus_e.webp",
+    "animations": {
+     "idle": null,
+     "melee": null,
+     "ranged": null,
+     "death": null
+    }
    }
   },
   "repenter": {
@@ -1358,7 +1484,13 @@
     "diffuse": "battle/models/repenter_d.webp",
     "normal": "battle/models/repenter_n.webp",
     "specular": "battle/models/repenter_s.webp",
-    "emissive": "battle/models/repenter_e.webp"
+    "emissive": "battle/models/repenter_e.webp",
+    "animations": {
+     "idle": null,
+     "melee": null,
+     "ranged": null,
+     "death": null
+    }
    }
   },
   "revenger": {
@@ -1489,7 +1621,13 @@
     "diffuse": "battle/models/revenger_d.webp",
     "normal": "battle/models/revenger_n.webp",
     "specular": "battle/models/revenger_s.webp",
-    "emissive": "battle/models/revenger_e.webp"
+    "emissive": "battle/models/revenger_e.webp",
+    "animations": {
+     "idle": null,
+     "melee": null,
+     "ranged": null,
+     "death": null
+    }
    }
   },
   "castigator": {
@@ -1552,7 +1690,13 @@
     "diffuse": "battle/models/castigator_d.webp",
     "normal": "battle/models/castigator_n.webp",
     "specular": "battle/models/castigator_s.webp",
-    "emissive": "battle/models/castigator_e.webp"
+    "emissive": "battle/models/castigator_e.webp",
+    "animations": {
+     "idle": null,
+     "melee": null,
+     "ranged": null,
+     "death": null
+    }
    }
   },
   "kreoss": {
@@ -1606,7 +1750,13 @@
     "diffuse": "battle/models/kreoss_d.webp",
     "normal": "battle/models/kreoss_n.webp",
     "specular": "battle/models/kreoss_s.webp",
-    "emissive": "battle/models/kreoss_e.webp"
+    "emissive": "battle/models/kreoss_e.webp",
+    "animations": {
+     "idle": null,
+     "melee": null,
+     "ranged": null,
+     "death": null
+    }
    }
   },
   "crusader": {
@@ -1738,7 +1888,13 @@
     "diffuse": "battle/models/crusader_d.webp",
     "normal": "battle/models/crusader_n.webp",
     "specular": "battle/models/crusader_s.webp",
-    "emissive": "battle/models/crusader_e.webp"
+    "emissive": "battle/models/crusader_e.webp",
+    "animations": {
+     "idle": null,
+     "melee": null,
+     "ranged": null,
+     "death": null
+    }
    }
   },
   "avatar": {
@@ -1801,7 +1957,13 @@
     "diffuse": "battle/models/avatar_d.webp",
     "normal": "battle/models/avatar_n.webp",
     "specular": "battle/models/avatar_s.webp",
-    "emissive": "battle/models/avatar_e.webp"
+    "emissive": "battle/models/avatar_e.webp",
+    "animations": {
+     "idle": null,
+     "melee": null,
+     "ranged": null,
+     "death": null
+    }
    }
   },
   "helynna": {
@@ -1868,7 +2030,13 @@
     "diffuse": "battle/models/helynna_d.webp",
     "normal": "battle/models/helynna_n.webp",
     "specular": "battle/models/helynna_s.webp",
-    "emissive": "battle/models/helynna_e.webp"
+    "emissive": "battle/models/helynna_e.webp",
+    "animations": {
+     "idle": null,
+     "melee": null,
+     "ranged": null,
+     "death": null
+    }
    }
   },
   "chimera": {
@@ -1929,7 +2097,13 @@
     "diffuse": null,
     "normal": null,
     "specular": null,
-    "emissive": null
+    "emissive": null,
+    "animations": {
+     "idle": null,
+     "melee": null,
+     "ranged": null,
+     "death": null
+    }
    }
   },
   "griffon": {
@@ -1989,7 +2163,13 @@
     "diffuse": "battle/models/griffon_d.webp",
     "normal": "battle/models/griffon_n.webp",
     "specular": "battle/models/griffon_s.webp",
-    "emissive": "battle/models/griffon_e.webp"
+    "emissive": "battle/models/griffon_e.webp",
+    "animations": {
+     "idle": null,
+     "melee": null,
+     "ranged": null,
+     "death": null
+    }
    }
   },
   "manticore": {
@@ -2063,7 +2243,13 @@
     "diffuse": null,
     "normal": null,
     "specular": null,
-    "emissive": null
+    "emissive": null,
+    "animations": {
+     "idle": null,
+     "melee": null,
+     "ranged": null,
+     "death": null
+    }
    }
   },
   "ravyn": {
@@ -2132,7 +2318,13 @@
     "diffuse": "battle/models/ravyn_d.webp",
     "normal": "battle/models/ravyn_n.webp",
     "specular": "battle/models/ravyn_s.webp",
-    "emissive": "battle/models/ravyn_e.webp"
+    "emissive": "battle/models/ravyn_e.webp",
+    "animations": {
+     "idle": null,
+     "melee": null,
+     "ranged": null,
+     "death": null
+    }
    }
   },
   "vyros": {
@@ -2200,7 +2392,13 @@
     "diffuse": "battle/models/vyros_d.webp",
     "normal": "battle/models/vyros_n.webp",
     "specular": "battle/models/vyros_s.webp",
-    "emissive": "battle/models/vyros_e.webp"
+    "emissive": "battle/models/vyros_e.webp",
+    "animations": {
+     "idle": null,
+     "melee": null,
+     "ranged": null,
+     "death": null
+    }
    }
   },
   "hydra": {
@@ -2276,7 +2474,13 @@
     "diffuse": "battle/models/hydra_d.webp",
     "normal": "battle/models/hydra_n.webp",
     "specular": "battle/models/hydra_s.webp",
-    "emissive": "battle/models/hydra_e.webp"
+    "emissive": "battle/models/hydra_e.webp",
+    "animations": {
+     "idle": null,
+     "melee": null,
+     "ranged": null,
+     "death": null
+    }
    }
   },
   "magnus": {
@@ -2357,7 +2561,13 @@
     "diffuse": "battle/models/magnus_d.webp",
     "normal": "battle/models/magnus_n.webp",
     "specular": "battle/models/magnus_s.webp",
-    "emissive": "battle/models/magnus_e.webp"
+    "emissive": "battle/models/magnus_e.webp",
+    "animations": {
+     "idle": null,
+     "melee": null,
+     "ranged": null,
+     "death": null
+    }
    }
   },
   "ashlynn": {
@@ -2425,7 +2635,13 @@
     "diffuse": "battle/models/ashlynn_d.webp",
     "normal": "battle/models/ashlynn_n.webp",
     "specular": "battle/models/ashlynn_s.webp",
-    "emissive": "battle/models/ashlynn_e.webp"
+    "emissive": "battle/models/ashlynn_e.webp",
+    "animations": {
+     "idle": null,
+     "melee": null,
+     "ranged": null,
+     "death": null
+    }
    }
   },
   "nomad": {
@@ -2483,7 +2699,13 @@
     "diffuse": "battle/models/nomad_d.webp",
     "normal": "battle/models/nomad_n.webp",
     "specular": "battle/models/nomad_s.webp",
-    "emissive": "battle/models/nomad_e.webp"
+    "emissive": "battle/models/nomad_e.webp",
+    "animations": {
+     "idle": null,
+     "melee": null,
+     "ranged": null,
+     "death": null
+    }
    }
   },
   "renegade": {
@@ -2542,7 +2764,13 @@
     "diffuse": "battle/models/renegade_d.webp",
     "normal": "battle/models/renegade_n.webp",
     "specular": "battle/models/renegade_s.webp",
-    "emissive": "battle/models/renegade_e.webp"
+    "emissive": "battle/models/renegade_e.webp",
+    "animations": {
+     "idle": null,
+     "melee": null,
+     "ranged": null,
+     "death": null
+    }
    }
   },
   "talon": {
@@ -2601,7 +2829,13 @@
     "diffuse": "battle/models/talon_d.webp",
     "normal": "battle/models/talon_n.webp",
     "specular": "battle/models/talon_s.webp",
-    "emissive": "battle/models/talon_e.webp"
+    "emissive": "battle/models/talon_e.webp",
+    "animations": {
+     "idle": null,
+     "melee": null,
+     "ranged": null,
+     "death": null
+    }
    }
   },
   "vanguard": {
@@ -2676,7 +2910,13 @@
     "diffuse": "battle/models/vanguard_d.webp",
     "normal": "battle/models/vanguard_n.webp",
     "specular": "battle/models/vanguard_s.webp",
-    "emissive": "battle/models/vanguard_e.webp"
+    "emissive": "battle/models/vanguard_e.webp",
+    "animations": {
+     "idle": null,
+     "melee": null,
+     "ranged": null,
+     "death": null
+    }
    }
   },
   "mangler": {
@@ -2735,7 +2975,13 @@
     "diffuse": "battle/models/mangler_d.webp",
     "normal": "battle/models/mangler_n.webp",
     "specular": "battle/models/mangler_s.webp",
-    "emissive": "battle/models/mangler_e.webp"
+    "emissive": "battle/models/mangler_e.webp",
+    "animations": {
+     "idle": null,
+     "melee": null,
+     "ranged": null,
+     "death": null
+    }
    }
   }
  },

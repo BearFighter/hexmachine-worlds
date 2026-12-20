@@ -211,7 +211,12 @@ void main() {
   // the images run from the zenith down to 6 degrees below the horizon; from the upper floor of a keep
   // the windows look out over the haze, into the sky about 20 degrees up
   float el = asin(clamp(d.y, -1.0, 1.0)) + 0.35;
-  vec2 uv = vec2(atan(d.z, d.x) / 6.2831853 + 0.5 + uTime * 0.0006, clamp((el + 0.10472) / 1.67552, 0.002, 0.998));
+  // No seam where the angle wraps (Tarini's method): of two readings of the angle, one wrapping behind the
+  // eye and one in front, each pixel takes the one that does not jump, so the GPU picks the right mip level.
+  float a = atan(d.z, d.x) / 6.2831853 + 0.5 + uTime * 0.0006;
+  float a1 = fract(a);
+  float a2 = fract(a + 0.5) - 0.5;
+  vec2 uv = vec2(fwidth(a1) <= fwidth(a2) + 1e-5 ? a1 : a2, clamp((el + 0.10472) / 1.67552, 0.002, 0.998));
   vec3 c = texture2D(uSpring, uv).rgb * uSeason.x + texture2D(uSummer, uv).rgb * uSeason.y
          + texture2D(uAutumn, uv).rgb * uSeason.z + texture2D(uWinter, uv).rgb * uSeason.w;
   gl_FragColor = vec4(c, 1.0);
@@ -232,16 +237,17 @@ function fallMaterial(u: ReturnType<typeof skyUniforms>, radius: number, height:
     blending: THREE.AdditiveBlending,
     fog: false,
     vertexShader: /* glsl */ `
-varying vec2 vM;
-uniform vec2 uSize;
+varying vec3 vL;
 void main() {
-  vM = vec2((atan(position.z, position.x) / 6.2831853 + 0.5) * uSize.x, (position.y + 0.5) * uSize.y);
+  // the angle round the ring is taken per pixel (fragment), so the strip where it wraps is not squeezed
+  vL = position;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`,
     fragmentShader: /* glsl */ `
 uniform float uTime;
 uniform vec4 uSeason;
-varying vec2 vM;
+uniform vec2 uSize;
+varying vec3 vL;
 ${SKY_NOISE}
 // one layer of flakes: cells of a metre / density, a flake wandering in each
 float flakes(vec2 m, float density, float speed, float r, float seed) {
@@ -264,9 +270,11 @@ float streaks(vec2 m, float density, float speed, float seed) {
   return on * smoothstep(0.05, 0.0, abs(f.x - x)) * smoothstep(0.0, 0.25, f.y) * smoothstep(0.75, 0.45, f.y);
 }
 void main() {
+  vec2 vM = vec2((atan(vL.z, vL.x) / 6.2831853 + 0.5) * uSize.x, (vL.y + 0.5) * uSize.y);
   // fine flakes a centimetre or so across, in three layers drifting at different speeds
-  float snow = uSeason.w * (flakes(vM, 9.0, 0.25, 0.11, 1.0) + flakes(vM, 14.0, 0.19, 0.1, 7.0) * 0.75 + flakes(vM, 22.0, 0.15, 0.09, 13.0) * 0.5);
-  float rain = uSeason.x * (streaks(vM, 7.0, 7.5, 2.0) + streaks(vM, 11.0, 6.0, 5.0) * 0.6);
+  // rain and snow only once their season holds the sky (the skies blend as a season turns; the weather does not)
+  float snow = smoothstep(0.5, 0.8, uSeason.w) * (flakes(vM, 9.0, 0.25, 0.11, 1.0) + flakes(vM, 14.0, 0.19, 0.1, 7.0) * 0.75 + flakes(vM, 22.0, 0.15, 0.09, 13.0) * 0.5);
+  float rain = smoothstep(0.5, 0.8, uSeason.x) * (streaks(vM, 7.0, 7.5, 2.0) + streaks(vM, 11.0, 6.0, 5.0) * 0.6);
   vec3 c = vec3(0.92, 0.95, 1.0) * snow * 0.75 + vec3(0.62, 0.68, 0.78) * rain * 0.35;
   gl_FragColor = vec4(c, 1.0);
 }`,

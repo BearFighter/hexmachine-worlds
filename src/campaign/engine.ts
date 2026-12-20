@@ -248,7 +248,7 @@ export function createCampaign(config: SetupConfig, perPlayer?: number): Campaig
     campaign,
     'system',
     laidChain
-      ? `An island chain is laid for ${count} players (prototype): ${land} land tiles on ${chain!.islands} islands, ${laidChain.waters.length} sea hexes between and round them, with ${hexes.filter((h) => h.capitalSite).length} capital tiles set evenly over the land.`
+      ? `An island chain is laid for ${count} players (prototype): ${land} land tiles on ${chain!.islands} home islands and ${chain!.neutralIslands} neutral ones, ${laidChain.waters.length} sea hexes between and round them, with ${hexes.filter((h) => h.capitalSite).length} capital tiles set evenly over the land.`
       : `The map is laid for ${count} players: ${land} tiles from the highland, lowland, river valley and coastal packs, with ${hexes.filter((h) => h.capitalSite).length} capital tiles set evenly round it.`,
   )
   // Damon, 2026-12-19: capitals are evenly spaced and assigned, not chosen, so everyone starts on an

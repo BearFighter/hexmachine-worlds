@@ -24,10 +24,10 @@ import { boardShapeExists, coastFits, edgesFit, type PlacedTile } from '../../sr
 const SEEDS = Number(process.argv[2] ?? 20)
 // TEST VALUES ONLY (see above)
 const CASES: Array<{ players: number; s: IslandChainSettings }> = [
-  { players: 2, s: { islands: 3, landPerIsland: 7, seaGap: 1, seaReach: 1, coastIsSea: false } },
-  { players: 4, s: { islands: 5, landPerIsland: 7, seaGap: 2, seaReach: 2, coastIsSea: false } },
-  { players: 6, s: { islands: 6, landPerIsland: 10, seaGap: 3, seaReach: 2, coastIsSea: true } },
-  { players: 10, s: { islands: 9, landPerIsland: 12, seaGap: 2, seaReach: 3, coastIsSea: false } },
+  { players: 2, s: { islands: 3, landPerIsland: 7, neutralIslands: 0, neutralLandPerIsland: 0, seaGap: 1, seaReach: 1, coastIsSea: false } },
+  { players: 4, s: { islands: 4, landPerIsland: 7, neutralIslands: 8, neutralLandPerIsland: 2, seaGap: 2, seaReach: 2, coastIsSea: false } },
+  { players: 6, s: { islands: 6, landPerIsland: 10, neutralIslands: 6, neutralLandPerIsland: 1, seaGap: 3, seaReach: 2, coastIsSea: true } },
+  { players: 10, s: { islands: 9, landPerIsland: 12, neutralIslands: 12, neutralLandPerIsland: 4, seaGap: 2, seaReach: 3, coastIsSea: false } },
 ]
 
 let failures = 0
@@ -73,10 +73,11 @@ for (const { players, s } of CASES) {
     laidCount++
     const tiles = new Map<string, PlacedTile>([...m.land, ...m.coast].map((t) => [key(t.q, t.r), t]))
     check(tiles.size === m.land.length + m.coast.length, `${tag}: two tiles on one cell`)
-    check(m.land.length === s.islands * s.landPerIsland, `${tag}: ${m.land.length} land hexes, wanted ${s.islands * s.landPerIsland}`)
+    const want = s.islands * s.landPerIsland + s.neutralIslands * s.neutralLandPerIsland
+    check(m.land.length === want, `${tag}: ${m.land.length} land hexes, wanted ${want}`)
     // islands: separate pieces, each the given size, apart by at least the gap
     const islands = components([...tiles.values()])
-    check(islands.length === s.islands, `${tag}: ${islands.length} islands, wanted ${s.islands}`)
+    check(islands.length === s.islands + s.neutralIslands, `${tag}: ${islands.length} islands, wanted ${s.islands + s.neutralIslands}`)
     for (let i = 0; i < islands.length; i++)
       for (let j = i + 1; j < islands.length; j++) {
         let gap = Infinity
@@ -117,8 +118,10 @@ for (const { players, s } of CASES) {
     // capitals: one a player, on land
     check(m.capitalSites.length === players, `${tag}: ${m.capitalSites.length} capital sites for ${players} players`)
     for (const k of m.capitalSites) check(landKeys.has(k), `${tag}: capital site ${k} not on land`)
+    // no capital on a neutral island
+    for (const k of m.capitalSites) check(m.islandOf.get(k)! < m.firstNeutral, `${tag}: capital site ${k} on a neutral island`)
   }
-  console.log(`${players} players, ${s.islands} islands of ${s.landPerIsland}: laid ${ok}/${SEEDS} (${((Date.now() - t0) / SEEDS).toFixed(0)} ms each)`)
+  console.log(`${players} players, ${s.islands} islands of ${s.landPerIsland} + ${s.neutralIslands} neutral of ${s.neutralLandPerIsland}: laid ${ok}/${SEEDS} (${((Date.now() - t0) / SEEDS).toFixed(0)} ms each)`)
   check(ok > SEEDS / 2, `${players}p ${JSON.stringify(s)}: only ${ok}/${SEEDS} chains laid`)
 }
 
@@ -148,6 +151,8 @@ for (const { players, s } of CASES.slice(0, 2)) {
       check(w.tile === 'AO01' && w.owner === null, `${tag}: sea hex ${w.id} starts as open sea, unheld`)
     }
     check(c.players.every((p) => land.has(p.capitalHexId)), `${tag}: every capital on land`)
+    check(c.players.every((p) => c.hexes.find((h) => h.id === p.capitalHexId)?.island?.neutral === false), `${tag}: every capital on a home island`)
+    check(c.hexes.every((h) => h.island), `${tag}: every land hex knows its island`)
     // saved and loaded as JSON (storage.ts), the sea hexes come back whole
     const again = JSON.parse(JSON.stringify(c)) as Campaign
     check(JSON.stringify(again.waters) === JSON.stringify(c.waters), `${tag}: sea hexes survive a save`)

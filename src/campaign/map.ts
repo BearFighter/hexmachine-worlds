@@ -115,6 +115,7 @@ export function generateIslandChainMap(seed: number, sets: number, players: numb
       showRot: t.rot,
       owner: null,
       capitalSite: sites.has(key(t.q, t.r)),
+      island: { index: laid.islandOf.get(key(t.q, t.r))!, neutral: laid.islandOf.get(key(t.q, t.r))! >= laid.firstNeutral },
     }
   })
   const sea = laid.coast.map((s) => ({ q: s.q, r: s.r, tile: s.tile, rot: s.rot }))

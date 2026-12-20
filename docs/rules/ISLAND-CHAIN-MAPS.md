@@ -103,12 +103,20 @@ mountains inland, no marsh and no island-river tiles. Every ruling Damon made on
 every island. Only sizes with a compact shape can be laid (`boardShapeExists`): **7, 10, 12, 13, 14, 16, and
 every size from 18 up** (8, 9, 11, 15 and 17 have no convex shape with no cell over three sides to the sea).
 
+**Neutral islands** (Damon, 2026-12-20: "more smaller neutral islands"): a second set of islands with
+their own count and size, and no capital on them. They are laid the same way, except that their board need
+not be compact (`layIsland(..., compact = false)`): a cell may face the sea on more than three sides, so
+every size from 1 land hex up can be laid. The coast ring round them still obeys every laying rule. Each
+land hex records its island and whether it is neutral (`Hex.island`).
+
 **Placing the islands** (`src/world/islandgen.ts layIslandChain`): a chain grown island by island.
 
 - The first island stands at the origin. Each next island is set off from the last one laid, in a heading
   that turns by up to 60 degrees either way from the chain's heading, at the **nearest place along that
   line** where at least `seaGap` cells of open sea lie between its coast and every other island's coast.
-  After 24 failed headings it may branch from any island in any direction.
+  After 24 failed headings it may branch from any island in any direction. These are the **home islands**.
+- The neutral islands are placed after the chain: each is set off from any island already laid, in any
+  direction, at the nearest place the gap allows, so they fall among and round the home islands.
 - Why a bending chain: island chains are arcs and lines (volcanic arcs, hotspot chains), not grids, and a
   heading that turns a little each step gives that shape with no further tuning.
 - Why spacing by a minimum clear distance: this is the acceptance test of **Poisson-disc sampling**
@@ -126,8 +134,9 @@ empty cell it does not reach is a lagoon or strait and is in play). With `coastI
 are sea hexes too. The test checks that the open sea in play is one body of water whenever
 `2 x seaReach >= seaGap`.
 
-**Capitals**: one per player over all the land, by the contained map's even spread (`evenCapitalSites`).
-Whether that is right for islands is an open question.
+**Capitals**: one per player over the home islands' land, by the contained map's even spread
+(`evenCapitalSites`). Never on a neutral island. Whether several capitals may share a home island is an
+open question.
 
 **Tile supply**: each island may use `sets + 1` copies of each board tile, as the contained map does, so a
 tile can repeat between islands.
@@ -191,6 +200,8 @@ point (1.42 mm), so only the island, wreck or temple stands out of the one sheet
   outward coast edge, sea hexes never on land, the sea in play reaching out from every coast and in one
   piece, capitals on land; then campaigns through the real reducer (sea hexes apart from land hexes,
   surviving a save, untouched by play) and that Oblivion and the open war have no sea hexes.
+- Browser check with neutral islands (4 players, 4 home islands of 7, 10 neutral islands of 2, gap 2,
+  reach 2): fourteen islands in one sea, the small ones with closed coasts, scattered among the home islands.
 - Browser check (4 players, 5 islands of 7, gap 2, reach 2, coast not sea): five islands in one moving
   sea with surf along each coast and no seam at any sea hex; held sea hexes drawn in their realm's colour
   with frontiers, a clicked sea hex ringed white, seen from the resting overview and close to the water.
@@ -200,9 +211,9 @@ point (1.42 mm), so only the island, wreck or temple stands out of the one sheet
 Every item is undecided; the prototype leaves each as a setting or a blank.
 
 **The map**
-1. How many islands, for a given number of players?
-2. How big is each island (land tiles), and are islands all one size? (Sizes that can be laid: 7, 10, 12,
-   13, 14, 16, 18+.)
+1. How many home islands and how many neutral islands, for a given number of players?
+2. How big is each (land tiles), and is every island of a kind one size? (Home island sizes that can be
+   laid: 7, 10, 12, 13, 14, 16, 18+. Neutral islands: any size.)
 3. How much open sea lies between islands, at least?
 4. How far out from the coasts is the sea in play?
 5. Are the coast tiles (land and water on one tile) also sea hexes? Mighty Empires p33 puts ships "in the

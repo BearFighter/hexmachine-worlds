@@ -30,6 +30,8 @@ export interface Hex {
   capitalSite: boolean
   /** Razed (p32): no owner, no revenue, until it recovers in a Winter (p46). The realm it was taken from. */
   razed?: { from: string | null }
+  /** An island-chain map: which island the hex is on, and whether it is a neutral island (no capitals). */
+  island?: { index: number; neutral: boolean }
   /** An event stops this settlement's revenue until the next Winter. */
   noRevenue?: boolean
 }

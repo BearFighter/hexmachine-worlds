@@ -28,13 +28,21 @@ import { distance, fromWorld, key, neighbors, toWorld, type Axial } from './hexg
  * asks for each, and nothing here supplies a default.
  */
 export interface IslandChainSettings {
-  /** How many islands. OPEN QUESTION. */
+  /** How many home islands: the islands the capitals stand on. OPEN QUESTION. */
   islands: number
   /**
    * Inland (board) hexes on each island; the coast ring is added round it. OPEN QUESTION. Only sizes with a
    * compact shape can be laid (boardShapeExists): 7, 10, 12, 13, 14, 16 and every size from 18 up.
    */
   landPerIsland: number
+  /**
+   * Damon, 2026-12-20: "more smaller neutral islands". How many neutral islands (no capital on them),
+   * and how many land hexes each: both OPEN QUESTIONS. Neutral islands may be any size from 1 up: their
+   * shape need not be compact (layIsland with compact false), so a cell may face the sea on more than
+   * three sides.
+   */
+  neutralIslands: number
+  neutralLandPerIsland: number
   /** The least number of open-sea cells between two islands' coasts. OPEN QUESTION. */
   seaGap: number
   /** How far out from the coasts the sea is in play, in cells. OPEN QUESTION. */
@@ -55,6 +63,8 @@ export interface IslandChainLayout {
   waters: Axial[]
   /** Which island each land hex and coast cell belongs to (index into the chain), by "q,r". */
   islandOf: Map<string, number>
+  /** Islands from this index on are neutral (no capitals). */
+  firstNeutral: number
   capitalSites: string[]
 }
 
@@ -79,6 +89,7 @@ function gapBetween(a: Axial[], b: Axial[]): number {
  */
 export function layIslandChain(seed: number, s: IslandChainSettings, copies: number, capitals: number): IslandChainLayout | null {
   if (s.islands < 1 || !boardShapeExists(s.landPerIsland) || s.seaGap < 0 || s.seaReach < 0) return null
+  if (s.neutralIslands < 0 || (s.neutralIslands > 0 && !boardShapeExists(s.neutralLandPerIsland, false))) return null
   const rand = mulberry32((seed ^ 0x1514d) >>> 0)
   // each island laid where it stands, then moved into place
   const footprints: Axial[][] = []
@@ -86,9 +97,11 @@ export function layIslandChain(seed: number, s: IslandChainSettings, copies: num
   const rings: PlacedTile[][] = []
   const centres: { x: number; z: number }[] = []
   let heading = rand() * Math.PI * 2
-  for (let i = 0; i < s.islands; i++) {
+  for (let i = 0; i < s.islands + s.neutralIslands; i++) {
+    const neutral = i >= s.islands
     let island: ReturnType<typeof layIsland> = null
-    for (let tries = 0; !island && tries < 12; tries++) island = layIsland((seed * 31 + i * 7919 + tries * 104729) >>> 0, s.landPerIsland, copies)
+    for (let tries = 0; !island && tries < 12; tries++)
+      island = layIsland((seed * 31 + i * 7919 + tries * 104729) >>> 0, neutral ? s.neutralLandPerIsland : s.landPerIsland, copies, !neutral)
     if (!island) return null
     const board = [...island.board.values()]
     const ring = island.coast
@@ -99,11 +112,14 @@ export function layIslandChain(seed: number, s: IslandChainSettings, copies: num
     let offset: Axial | null = null
     if (i === 0) offset = { q: -own.q, r: -own.r }
     else {
-      // the chain turns by up to 60 degrees either way each step; failing that, it may branch off any island
+      // The home islands make the chain: it turns by up to 60 degrees either way each step, and failing
+      // that it may branch off any island. The neutral islands are scattered after it: each is set off
+      // from any island already laid, in any direction, as near as the gap allows, so they fall among and
+      // round the home islands.
       for (let attempt = 0; !offset && attempt < 48; attempt++) {
-        const from = attempt < 24 ? centres[i - 1] : centres[Math.floor(rand() * centres.length)]
-        const turn = (rand() - 0.5) * (attempt < 24 ? Math.PI * 2 / 3 : Math.PI * 2)
-        const dir = heading + turn
+        const chained = !neutral && attempt < 24
+        const from = chained ? centres[i - 1] : centres[Math.floor(rand() * centres.length)]
+        const dir = chained ? heading + (rand() - 0.5) * ((Math.PI * 2) / 3) : rand() * Math.PI * 2
         // out along the line until the gap is clear: the nearest such place
         for (let t = 1; t < 80; t += 0.5) {
           const at = fromWorld(from.x + Math.cos(dir) * t, from.z + Math.sin(dir) * t)
@@ -112,7 +128,7 @@ export function layIslandChain(seed: number, s: IslandChainSettings, copies: num
           // seaGap cells of open sea between two coasts: their nearest cells are seaGap + 1 apart
           if (footprints.every((f) => gapBetween(placed, f) > s.seaGap)) {
             offset = d
-            heading = dir
+            if (!neutral) heading = dir
             break
           }
         }
@@ -172,6 +188,8 @@ export function layIslandChain(seed: number, s: IslandChainSettings, copies: num
     }
   if (s.coastIsSea) for (const c of coastCells) waters.set(key(c.q, c.r), { q: c.q, r: c.r })
   const land = boards.flat()
-  const capitalSites = capitals > 0 ? evenCapitalSites(land, capitals, rand) : []
-  return { land, coast: coastCells, waters: [...waters.values()], islandOf, capitalSites }
+  // capitals on the home islands only
+  const home = boards.slice(0, s.islands).flat()
+  const capitalSites = capitals > 0 ? evenCapitalSites(home, capitals, rand) : []
+  return { land, coast: coastCells, waters: [...waters.values()], islandOf, firstNeutral: s.islands, capitalSites }
 }

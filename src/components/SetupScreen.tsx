@@ -53,25 +53,22 @@ export default function SetupScreen({ onStart }: Props) {
   /** Two players only: Oblivion or the open war. */
   const [mode, setMode] = useState<'oblivion' | 'open' | 'islands'>('oblivion')
   /**
-   * PROTOTYPE island chain (docs/rules/ISLAND-CHAIN-MAPS.md). Every number is undecided, so every field
-   * starts blank and the players fill it in; nothing is assumed.
+   * PROTOTYPE island chain (docs/rules/ISLAND-CHAIN-MAPS.md). The fields start at islandChainDefaults for
+   * the player count; the players may change any of them.
    */
   const chainFor = (n: number): Record<keyof IslandChainSettings, string> => {
     const d = islandChainDefaults(n)
     return { islands: String(d.islands), landPerIsland: String(d.landPerIsland), neutralIslands: String(d.neutralIslands), neutralLandPerIsland: String(d.neutralLandPerIsland), seaGap: String(d.seaGap), seaReach: String(d.seaReach), coastIsSea: d.coastIsSea ? 'yes' : 'no' }
   }
-  // filled in from the player count (islandChainDefaults); follows the count until the players change a field
-  const [chain, setChainState] = useState(() => chainFor(2))
-  const [chainEdited, setChainEdited] = useState(false)
-  const setChain = (next: Record<keyof IslandChainSettings, string>) => {
-    setChainState(next)
-    setChainEdited(true)
-  }
+  // filled in from the player count; a new player count fills them in again, so home islands never fall
+  // behind the players
+  const [chain, setChain] = useState(() => chainFor(2))
+  const chainEdited = JSON.stringify(chain) !== JSON.stringify(chainFor(players.length))
   const [seed, setSeed] = useState('')
   const [editing, setEditing] = useState<number | null>(null)
 
   function setCount(n: number) {
-    if (!chainEdited) setChainState(chainFor(n))
+    setChain(chainFor(n))
     setPlayers((rows) => {
       const next = rows.slice(0, n)
       while (next.length < n) next.push(defaultRow(next.length, next))
@@ -286,7 +283,17 @@ export default function SetupScreen({ onStart }: Props) {
           </label>
           {islands && (
             <div className="field island-chain-fields">
-              <span>Island chain map (set for {players.length} players; change any)</span>
+              <span>
+                Island chain map (set for {players.length} players; change any)
+                {chainEdited && (
+                  <>
+                    {' '}
+                    <button type="button" className="readout-link" onClick={() => setChain(chainFor(players.length))}>
+                      Reset to the defaults
+                    </button>
+                  </>
+                )}
+              </span>
               <label className="field field-inline"><span>Home islands (capitals)</span><input aria-label="Islands" inputMode="numeric" value={chain.islands} onChange={(e) => setChain({ ...chain, islands: e.target.value })} /></label>
               <label className="field field-inline"><span>Land tiles an island</span><input aria-label="Land tiles an island" inputMode="numeric" value={chain.landPerIsland} onChange={(e) => setChain({ ...chain, landPerIsland: e.target.value })} /></label>
               <label className="field field-inline"><span>Neutral islands (no capital)</span><input aria-label="Neutral islands" inputMode="numeric" value={chain.neutralIslands} onChange={(e) => setChain({ ...chain, neutralIslands: e.target.value })} /></label>

@@ -6,8 +6,9 @@ import { calendarOf, weatherMap } from '../campaign/weather'
 import { battlefieldText, PACKS, SETTLEMENTS, WEATHER_NAMES } from '../campaign/data'
 import { placeKind } from '../campaign/gazette'
 import { hexDistance, legendaryOf } from '../campaign/map'
-import { AGENDAS, agendaOf, challengers, claimTargets, missionAt, objectiveOf, sameSide, SCENARIO, siteOf } from '../campaign/oblivion'
+import { AGENDAS, challengers, claimTargets, missionAt, objectiveOf, sameSide, SCENARIO, siteOf } from '../campaign/oblivion'
 import OblivionBar from './OblivionBar'
+import OpenWarBar from './OpenWarBar'
 import { hasSeenHelp, markHelpSeen } from '../campaign/storage'
 import { TILES } from '../world/catalog'
 import type { WorldRenderer } from '../world/renderer'
@@ -17,7 +18,7 @@ import Gazette, { gazetteEntries } from './Gazette'
 import HowToPlay from './HowToPlay'
 import Menu from './Menu'
 import { HeraldryEditor, Shield } from './Heraldry'
-import { Furnace, Realms, RoundTrack, SeasonDial, Switch, Ticker, RailModel } from './Rail'
+import { Furnace, Switch, Ticker, RailModel } from './Rail'
 import type { FurnaceMood } from './Rail'
 import { loadTablePrefs, saveTablePrefs } from '../ui/prefs'
 import { audio, THUNDER } from '../audio'
@@ -270,7 +271,8 @@ export default function CampaignScreen({ campaign, dispatch, display }: Props) {
       lines = [campaign.oblivion ? 'Claim' : 'March', 'or hold']
       press = () => setHoldArmed(true)
     }
-    caption = `${activePlayer.name} to move`
+    // whose move it is is said once, in the readout beside the furnace
+    caption = ''
     hint = 'Pick a lit hex beside your army to march, or press the furnace twice to hold.'
     if (campaign.oblivion) {
       const next = objectiveOf(campaign, activePlayer.id)
@@ -282,13 +284,17 @@ export default function CampaignScreen({ campaign, dispatch, display }: Props) {
     }
   } else {
     lines = ['End', 'turn']
-    caption = `${activePlayer.name}'s turn`
+    caption = ''
     press = endTurn
     hint = campaign.oblivion ? 'The claim is settled. End the turn.' : 'The march is done. End the turn.'
   }
 
+  // the open war's month stands at the top against the campaign's length (OpenWarBar): here, the season
+  const seasonText = calendar.season === 'spring' ? 'Spring' : 'Summer'
   const dateText = calendar.month
-    ? `Month ${calendar.month} · ${calendar.season === 'spring' ? 'Spring' : 'Summer'}`
+    ? campaign.oblivion
+      ? `Month ${calendar.month} · ${seasonText}`
+      : seasonText
     : campaign.winter === 'autumn'
       ? 'Autumn Equinox'
       : 'Winter'
@@ -343,6 +349,7 @@ export default function CampaignScreen({ campaign, dispatch, display }: Props) {
       />
       <div className="table-lip" />
       {replay === null && <OblivionBar campaign={campaign} onShow={show} />}
+      {replay === null && <OpenWarBar campaign={campaign} onShow={show} />}
       {replay !== null && frames[replay] && (
         <div className="chronicle iron">
           <span className="plate brassm engrave">{frames[replay].date}</span>
@@ -418,17 +425,8 @@ export default function CampaignScreen({ campaign, dispatch, display }: Props) {
               {dateText}
               <small>Year {calendar.year}</small>
             </span>
-            {/* an Oblivion campaign's tier and realms are told once, at the top (OblivionBar) */}
-            {!campaign.oblivion && <RoundTrack campaign={campaign} />}
+            {/* the tier or the month, and the realms, are told once, at the top (OblivionBar, OpenWarBar) */}
           </div>
-          {!campaign.oblivion && (
-            <Realms
-              campaign={campaign}
-              onPick={(p) => {
-                if (p.capitalHexId) show(p.capitalHexId)
-              }}
-            />
-          )}
           <Readout
             campaign={campaign}
             hex={selectedHex}
@@ -580,11 +578,11 @@ function Readout({ campaign, hex, active, hint, canMarch, canFound, onMarch, onF
   if (!hex) {
     return (
       <div className="readout well idle">
-        {/* an Oblivion campaign's shields and Agendas stand at the top: here only whose move it is */}
-        {campaign.winter ? <span className="readout-frost">❄</span> : !campaign.oblivion && <Shield heraldry={active.heraldry} size={34} />}
+        {/* the shields stand at the top: here only whose move it is */}
+        {campaign.winter && <span className="readout-frost">❄</span>}
         <div>
           <h2>
-            {campaign.winter ? (campaign.winter === 'autumn' ? 'The Autumn Equinox' : 'The Winter') : campaign.oblivion ? `${active.name} to move` : active.name}
+            {campaign.winter ? (campaign.winter === 'autumn' ? 'The Autumn Equinox' : 'The Winter') : campaign.phase === 'capitals' ? `${active.name} to choose` : `${active.name} to move`}
           </h2>
           <p>{hint}</p>
         </div>

@@ -436,6 +436,13 @@ These are rulings on how the campaign is shown, not on its rules.
   against the unclaimed. The rail keeps one date, one prompt (whose move and what to do), the tape, two
   switches and the furnace, lettered on the wood. The season dial, tier lamps, realm shields, printer box
   and "press to read" caption are gone from it. Open war (three or more) keeps its round lamps and realms.
+- **The open war says how it stands, once** (Damon, 2026-12-19, "Do open war"). With three or more realms
+  the top of the table carries the month against the campaign's length, then the realms in the order the
+  engine already ranks them (`getStandings`: tiles held, then army points, then battles won), each with its
+  tiles and battles won, "capital lost" where its capital is in other hands, and one line of the land in
+  the realms' colours against the unclaimed ground (`OpenWarBar.tsx`). The rail loses its round lamps and
+  realm shields; its date gives only the season and year, and whose move it is is said in the readout
+  alone. Presentation only: nothing is scored or ranked that the engine did not rank before.
 - **No flat coast** (Damon, 2026-12-19: "3 coast lines in this map are long flat edges ... make this
   impossible and add extra tiles if needed to make it not look like a geometric shape"): a hard rule of the
   layer. A flat run is a row of shore tiles with open sea all along one side. Wherever one is longer than

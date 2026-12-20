@@ -3119,3 +3119,115 @@ button.st-scn:hover:not(:disabled) b {
   color: #ffe2b0;
   text-shadow: 0 0 12px rgba(255, 130, 40, 0.85), 0 2px 3px #000;
 }
+
+/* ------------------------------------------------------------------ how an open war stands
+ * Three or more realms: the month against the campaign's length, then the realms in the engine's ranking,
+ * each with the tiles it holds, over one line of the land. Same lettering as the Oblivion standing.
+ */
+.standing.open {
+  width: min(1320px, calc(100% - 48px));
+}
+.standing.open .st-row {
+  align-items: center;
+  justify-content: flex-start;
+  gap: 26px;
+}
+.st-month {
+  align-items: flex-start;
+  gap: 0;
+  padding: 0 26px 0 0;
+  border-right: 1px solid var(--gilt-line);
+}
+.st-month b {
+  font: 700 30px/1 var(--display);
+  white-space: nowrap;
+  color: #fff1cf;
+}
+.st-realms {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  gap: 44px;
+  justify-content: flex-start;
+}
+.standing.close .st-realms,
+.standing.crowd .st-realms {
+  justify-content: space-between;
+}
+.st-realm {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  text-align: left;
+  opacity: 0.74;
+  transition: opacity 0.4s;
+}
+.st-realm.to-move {
+  opacity: 1;
+}
+.st-realm .shield {
+  flex: none;
+  filter: drop-shadow(0 4px 10px #000);
+}
+.st-realm.to-move .shield {
+  filter: drop-shadow(0 0 14px rgba(255, 170, 70, 0.75)) drop-shadow(0 4px 10px #000);
+}
+.st-realm .st-who b {
+  font-size: 22px;
+}
+.st-realm i.fallen {
+  color: #ee8a70;
+}
+.st-realm i.fighting {
+  color: #ffc27a;
+}
+.st-tiles b {
+  font: 700 34px/1 var(--display);
+  color: #fff1cf;
+}
+.standing.close .st-realms {
+  gap: 14px;
+}
+.standing.close .st-realm .st-who b {
+  font-size: 17px;
+}
+.standing.close .st-realm .shield {
+  width: 30px;
+  height: auto;
+}
+.standing.close .st-tiles b {
+  font-size: 26px;
+}
+/* nine realms and more: the shield and its tiles; the name is on the shield's title */
+.standing.crowd .st-realms {
+  gap: 8px;
+}
+.standing.crowd .st-who {
+  display: none;
+}
+.standing.crowd .st-realm {
+  flex-direction: column;
+  gap: 2px;
+}
+.standing.crowd .st-realm .shield {
+  width: 28px;
+  height: auto;
+}
+.standing.crowd .st-tiles b {
+  font-size: 20px;
+}
+.standing.open .st-land span.free b {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+.table:has(.rim-sheet) .standing.open .st-who i {
+  display: none;
+}
+.standing.open .st-who i {
+  white-space: nowrap;
+}
+.standing.close .st-who i {
+  letter-spacing: 0.12em;
+}

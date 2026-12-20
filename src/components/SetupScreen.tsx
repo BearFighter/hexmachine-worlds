@@ -1,8 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { defaultHeraldry, FACTION_HERALDRY, FACTIONS } from '../campaign/data'
 import { AGENDAS, agendaSplitError, defaultAgenda, OBLIVION_MAX_PLAYERS, oblivionLand, type Agenda } from '../campaign/oblivion'
 import type { Heraldry, SetupConfig } from '../campaign/types'
 import { HeraldryEditor, Shield } from './Heraldry'
+import { Furnace, RailModel } from './Rail'
+import { asset } from '../campaign/assets'
+import { WorldRenderer } from '../world/renderer'
 
 interface Props {
   onStart: (config: SetupConfig) => void
@@ -85,8 +88,57 @@ export default function SetupScreen({ onStart }: Props) {
     })
   }
 
+  // The muster is taken at the table itself (docs/CRITIQUE-2.md, section c 1): the dark hall, the bare
+  // table with its working barely lit, the roll lying on it, and each player's shield set on the rim.
+  const stageRef = useRef<HTMLDivElement | null>(null)
+  const worldRef = useRef<WorldRenderer | null>(null)
+  useEffect(() => {
+    const el = stageRef.current
+    if (!el) return
+    const world = new WorldRenderer(el)
+    worldRef.current = world
+    world.bareTable()
+    const observer = new ResizeObserver(() => world.resize())
+    observer.observe(el)
+    world.resize()
+    return () => {
+      observer.disconnect()
+      world.dispose()
+      worldRef.current = null
+    }
+  }, [])
+
   return (
-    <div className="setup-screen">
+    <div className="table setup">
+      <div className="hex-world" ref={stageRef} />
+      <div className="table-lip" />
+      <RailModel world={worldRef} />
+      <div className="rail">
+        <div className="rail-top">
+          <span className="cap">The muster · {players.length} at the table</span>
+        </div>
+        <div className="rail-row">
+          <div className={`realms well${players.length > 8 ? ' many' : ''}`}>
+            {players.map((p, i) => (
+              <button
+                type="button"
+                key={i}
+                className="rs"
+                title={`${p.name || `Player ${i + 1}`} · ${p.faction} · colours and icon`}
+                onClick={() => setEditing(i)}
+                data-primary={p.heraldry.primary}
+                data-secondary={p.heraldry.secondary}
+                data-icon={asset(`game-icons/${p.heraldry.icon}.svg`)}
+              >
+                <Shield heraldry={p.heraldry} size={players.length > 8 ? 24 : 30} />
+                <b>{i + 1}</b>
+              </button>
+            ))}
+          </div>
+          <Furnace lines={['Begin', 'the war']} caption={splitError ? 'The roll is not ready' : 'Lay the map'} mood={splitError ? 'dark' : 'fire'} disabled={!!splitError} onPress={start} />
+        </div>
+      </div>
+      <div className="setup-screen">
       <div className="setup-card paper">
         <header className="setup-header">
           <div className="eyebrow">Warmachine MK4 · the muster roll</div>
@@ -216,15 +268,13 @@ export default function SetupScreen({ onStart }: Props) {
           />
         )}
 
-        <button className="btn btn-primary btn-start" onClick={start} disabled={!!splitError}>
-          Begin the Campaign
-        </button>
 
         <footer className="setup-footer muted">
           {oblivion
             ? 'Each scenario of the tree sets its own army size, from 20 points in the prologue to 100 an Agenda in the finale. Battles are played with the MK4 rules.'
             : 'Armies start at 30 points (Recon) and can grow to 100 (Grand Melee). Battles are played with the MK4 rules on the battlefield the hex provides.'}
         </footer>
+      </div>
       </div>
     </div>
   )

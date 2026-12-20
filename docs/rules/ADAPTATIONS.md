@@ -416,6 +416,11 @@ These are rulings on how the campaign is shown, not on its rules.
   shadows on the wood. Every word, hit target, tooltip and focus ring is still the DOM's, laid invisibly
   over the model; the scene reads each instrument's place and state from the DOM. Flat by choice: the
   readout's words, the date plate, the Menu plate and the paper tape.
+- **The muster is taken at the table** (docs/CRITIQUE-2.md, build order 7; `SetupScreen.tsx`,
+  `bareTable` in renderer.ts). Setup opens in the dark hall at the bare table, its working barely lit, with
+  the muster roll lying on it. Each player on the roll has a shield set down on the rail, one after the
+  other (press one for its colours and icon), and the furnace begins the campaign, which goes straight
+  into the conjuring. The form's fields and rules text are unchanged.
 - **No flat coast** (Damon, 2026-12-19: "3 coast lines in this map are long flat edges ... make this
   impossible and add extra tiles if needed to make it not look like a geometric shape"): a hard rule of the
   layer. A flat run is a row of shore tiles with open sea all along one side. Wherever one is longer than

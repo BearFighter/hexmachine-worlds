@@ -1752,6 +1752,37 @@ button.tape:hover {
     radial-gradient(ellipse at 50% 50%, transparent 40%, rgba(0, 0, 0, 0.75) 100%);
 }
 
+/* the muster roll lies on the bare table, in the hall (docs/CRITIQUE-2.md, section c 1) */
+.table.setup .setup-screen {
+  position: absolute;
+  inset: 0 0 var(--rail) 0;
+  z-index: 5;
+  padding: 26px 20px 18px;
+  overflow: hidden;
+  place-items: start center;
+  background: none;
+  pointer-events: none;
+  perspective: 1700px;
+  perspective-origin: 50% 20%;
+}
+.table.setup .setup-card {
+  pointer-events: auto;
+  max-height: 100%;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(60, 40, 20, 0.55) transparent;
+  padding: 22px 34px 20px;
+  transform: rotateX(3.5deg);
+  transform-origin: 50% 100%;
+  box-shadow: 0 26px 60px rgba(0, 0, 0, 0.9), 0 2px 0 rgba(0, 0, 0, 0.5), inset 0 0 70px rgba(110, 70, 20, 0.3);
+}
+.table.setup .rail-top {
+  justify-content: center;
+}
+.table.setup .setup-footer {
+  margin-top: 20px;
+}
+
 .setup-card,
 .victory-card {
   position: relative;

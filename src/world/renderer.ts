@@ -585,6 +585,7 @@ void main() {
   private sweep: { start: number; from: number; to: number } | null = null
   private flood: { mesh: THREE.Mesh; start: number } | null = null
   private battleAt: string | null = null
+  private bare = false
   private flashNow = 0
   private hoverHex: string | null = null
   private readonly sigilGold = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 1.0, 0.25), transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })
@@ -783,8 +784,31 @@ void main() {
    * the season, a little of the working's blue in it; returns the lightning flash, 0..1.
    */
   illusionLight(out: THREE.Color): number {
-    out.copy(this.lightNow.sun).lerp(RIM_BLUE, 0.08).multiplyScalar(this.lightNow.intensity / 2.4)
+    out.copy(this.lightNow.sun).lerp(RIM_BLUE, 0.08).multiplyScalar((this.lightNow.intensity / 2.4) * (this.bare ? 0.5 : 1))
     return Math.min(1, this.flashNow)
+  }
+
+  /**
+   * The bare table in the dark hall, before there is a world on it (docs/CRITIQUE-2.md, section c 1): the
+   * working on the oak barely lit, the lamps low. The setup screen stands at it.
+   */
+  bareTable(): void {
+    this.bare = true
+    const half = new THREE.Vector2(9, 8)
+    this.mapCentre.set(0, 0, 0)
+    this.placeSun()
+    this.chart.uniforms.uCentre.value.set(0, 0)
+    this.chart.uniforms.uHalf.value.copy(half)
+    if (this.hall) {
+      this.scene.remove(this.hall)
+      disposeHall(this.hall)
+    }
+    this.hall = buildHall(new THREE.Vector2(0, 0), half.x * Math.SQRT2 * TABLE_RIM, half.y * Math.SQRT2 * TABLE_RIM, -TABLE_DROP)
+    this.scene.add(this.hall)
+    this.frameBox = new THREE.Box3(new THREE.Vector3(-half.x, 0, -half.y), new THREE.Vector3(half.x, 0.8, half.y))
+    this.framed = true
+    this.fitCamera()
+    this.orbit = true
   }
 
   /** The tile under the pointer: its names show (HexWorld). */
@@ -1731,12 +1755,12 @@ void main() {
     this.chart.uniforms.uTime.value = t
     {
       // the working on the oak: it turns fast and flares while the world is being conjured
-      const working = !this.groups.size || !!this.lay
+      const working = !this.bare && (!this.groups.size || !!this.lay)
       const cu = this.chart.uniforms
       const lag = Math.min(0.1, Math.max(0, t - this.lastT))
       this.spinRate += ((working ? 0.55 : 0.02) - this.spinRate) * (1 - Math.exp(-lag / 1.2))
       cu.uSpin.value += this.spinRate * lag
-      const want = !this.groups.size ? 0.55 + 0.35 * Math.sin(t * 2.2) : this.lay ? 1.9 : 1
+      const want = this.bare ? 0.3 + 0.06 * Math.sin(t * 0.9) : !this.groups.size ? 0.55 + 0.35 * Math.sin(t * 2.2) : this.lay ? 1.9 : 1
       cu.uPower.value += (want - cu.uPower.value) * (1 - Math.exp(-lag / 0.6))
     }
     this.moteMat.uniforms.uTime.value = t

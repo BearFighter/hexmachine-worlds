@@ -199,6 +199,7 @@ export class RailScene {
   private h = 0
   private disposed = false
   private turnOn = false
+  private lastSet = 0
   private roundOn = false
 
   constructor(
@@ -220,7 +221,7 @@ export class RailScene {
     this.scene.environmentIntensity = 0.3
     pmrem.dispose()
 
-    this.scene.add(new THREE.HemisphereLight(0xffdcae, 0x160c06, 0.1))
+    this.scene.add(new THREE.HemisphereLight(0xffb878, 0x1a0c04, 0.3))
     this.key.castShadow = true
     this.key.shadow.mapSize.set(2048, 1024)
     this.key.shadow.bias = -0.0008
@@ -228,7 +229,7 @@ export class RailScene {
     this.key.shadow.radius = 5
     this.scene.add(this.key, this.key.target, this.furnaceLight, this.turnLight, this.roundLight)
 
-    this.board = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({ color: 0xc08a5c, map: this.wood, bumpMap: this.wood, bumpScale: 0.6, roughness: 0.5, metalness: 0, envMapIntensity: 0.35 }))
+    this.board = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({ color: 0xe0975a, map: this.wood, bumpMap: this.wood, bumpScale: 0.6, roughness: 0.55, metalness: 0, envMapIntensity: 0 }))
     this.board.receiveShadow = true
     // the brass edge where the rim meets the table top
     this.strip = new THREE.Mesh(new THREE.BoxGeometry(1, 5, 4), this.brass)
@@ -416,10 +417,15 @@ export class RailScene {
         const lampMat = new THREE.MeshStandardMaterial({ color: 0x2a221a, roughness: 0.3, emissive: new THREE.Color(1, 0.55, 0.2), emissiveIntensity: 0 })
         const lamp = new THREE.Mesh(lampGeo, lampMat)
         g.add(back, face, lamp)
-        return { obj: g, state: { canvas, tex, lamp, lampMat, key: '', glow: 0, lift: 0 } }
+        // it is set down on the rim: each a moment after the one before it
+        return { obj: g, state: { canvas, tex, lamp, lampMat, key: '', glow: 0, lift: 0, born: -1 } }
       },
       update: (item, el, at, dt, t) => {
-        const s = item.state as { canvas: HTMLCanvasElement; tex: THREE.CanvasTexture; lamp: THREE.Mesh; lampMat: THREE.MeshStandardMaterial; key: string; glow: number; lift: number }
+        const s = item.state as { canvas: HTMLCanvasElement; tex: THREE.CanvasTexture; lamp: THREE.Mesh; lampMat: THREE.MeshStandardMaterial; key: string; glow: number; lift: number; born: number }
+        if (s.born < 0) s.born = Math.max(t, this.lastSet + 0.22)
+        this.lastSet = Math.max(this.lastSet, s.born)
+        const u = THREE.MathUtils.clamp((t - s.born) / 0.38, 0, 1)
+        const fall = (1 - u * u) * 70
         const d = (el as HTMLElement).dataset
         const key = `${d.primary}|${d.secondary}|${d.icon}`
         if (key !== s.key) {
@@ -441,8 +447,9 @@ export class RailScene {
         const k = sw / 34
         const active = el.classList.contains('active')
         s.lift += ((active ? 1 : 0) - s.lift) * Math.min(1, dt * 4)
-        item.obj.position.set(at.x, at.y + at.h / 2 - (40 * k) / 2 - 1, 0.6 + s.lift * 2.2)
+        item.obj.position.set(at.x, at.y + at.h / 2 - (40 * k) / 2 - 1, 0.6 + s.lift * 2.2 + fall)
         item.obj.scale.setScalar(k)
+        item.obj.visible = t >= s.born
         // whose turn it is: a lamp burning over the shield, lighting it and the wood
         s.glow += ((active ? 3 + 0.4 * Math.sin(t * 2.6) : 0) - s.glow) * Math.min(1, dt * 4)
         s.lampMat.emissiveIntensity = s.glow

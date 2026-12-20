@@ -4,6 +4,7 @@
 // MK4 rules decide battles. With two players the campaign is Oblivion's scenario tree, played on the
 // map (campaign/oblivion.ts).
 import type { Pack, Special } from '../world/catalog'
+import type { IslandChainSettings } from '../world/islandgen'
 import type { Agenda, Mission, OblivionState } from './oblivion'
 
 /** Tile Type chart results (p13), plus the capital city. */
@@ -38,6 +39,23 @@ export interface SeaCell {
   r: number
   tile: string
   rot: number
+}
+
+/**
+ * A campaign hex of open sea, on an island-chain map (docs/rules/ISLAND-CHAIN-MAPS.md). It can be selected
+ * and held like a land hex, but it is never drawn as a tile: the one ocean sheet shows it, and the water
+ * shader draws its holder's colour, frontier and selection. What a sea hex does in the campaign (naval
+ * movement, fleets, Dystopian Wars battles) is UNDECIDED: open questions for Damon.
+ */
+export interface SeaHex {
+  /** Axial key "q,r", as a land hex. */
+  id: string
+  q: number
+  r: number
+  /** The catalogue tile it stands for: AO01, open sea. Ocean feature tiles (AO02-AO09) are unapproved (PROPOSALS P4). */
+  tile: string
+  rot: number
+  owner: string | null
 }
 
 /** A player's heraldry: flag field, charge colour and a game-icons.net icon ("author/name"). */
@@ -169,6 +187,8 @@ export interface Campaign {
   players: Player[]
   hexes: Hex[]
   sea: SeaCell[]
+  /** An island-chain map: its campaign sea hexes (left out on every other map). */
+  waters?: SeaHex[]
   armies: Army[]
   log: LogEntry[]
   nextLogId: number
@@ -207,5 +227,10 @@ export interface SetupConfig {
    * should be an option at 2 players as well"). More players always play the open war. Left out: Oblivion
    * where the player count allows it.
    */
-  mode?: 'oblivion' | 'open'
+  mode?: 'oblivion' | 'open' | 'islands'
+  /**
+   * PROTOTYPE, mode 'islands': an island-chain map (docs/rules/ISLAND-CHAIN-MAPS.md). Every number is the
+   * players' to give; none is decided. Land play runs the open war unchanged until Damon rules on the mode.
+   */
+  islandChain?: IslandChainSettings
 }

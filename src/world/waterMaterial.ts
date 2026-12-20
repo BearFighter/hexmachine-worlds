@@ -4,7 +4,55 @@
  * translucent sheet per hex at the right level shows the water without flooding roads.
  */
 import * as THREE from 'three'
-import { stage, STAGE_GLSL } from './terrainMaterial'
+import { political, stage, STAGE_GLSL } from './terrainMaterial'
+
+/**
+ * Campaign sea hexes on the ocean (island-chain maps, docs/rules/ISLAND-CHAIN-MAPS.md). A sea hex has no
+ * tile mesh, so its holder, frontier and selection are drawn by the water itself. The method is the cell
+ * data texture of Catlike Coding's Hex Map (part 20, "Cell Shader Data"): one texel per cell, written by
+ * the CPU when the campaign changes and read by the shader, so the water mesh is built once and stays one
+ * seamless sheet. Here the shader finds a fragment's cell from its world position (hexgrid.ts fromWorld,
+ * cube rounding) instead of from vertex data, because the sheet's triangles do not follow the cells.
+ *
+ * Texel (q - qMin, r - rMin), RGBA float: rgb the holder's colour (linear), a = flags + 16 * (holder + 1).
+ * Flags: 1 a campaign sea hex, 2 selected, 4 reachable or highlighted. Land hexes are written too (flag 0),
+ * holder only, so a realm's frontier is not drawn between its own sea and its own land.
+ */
+export const CELL_SEA = 1
+export const CELL_SELECTED = 2
+export const CELL_REACH = 4
+
+const CELLS = /* glsl */ `
+uniform sampler2D uCells;
+uniform vec4 uCellBox; // qMin, rMin, width, height
+uniform float uCellsOn;
+uniform float uPolitical;
+vec2 hxAxial(vec2 p) {
+  float q = p.x / 1.5;
+  float r = -p.y / 1.7320508 - q * 0.5;
+  vec3 c = vec3(q, r, -q - r);
+  vec3 rc = floor(c + 0.5);
+  vec3 d = abs(rc - c);
+  if (d.x > d.y && d.x > d.z) rc.x = -rc.y - rc.z;
+  else if (d.y > d.z) rc.y = -rc.x - rc.z;
+  return rc.xy;
+}
+vec4 hxCell(vec2 a) {
+  vec2 t = a - uCellBox.xy;
+  if (t.x < 0.0 || t.y < 0.0 || t.x >= uCellBox.z || t.y >= uCellBox.w) return vec4(0.0);
+  return texture2D(uCells, (t + 0.5) / uCellBox.zw);
+}
+float hxFlag(float a, float bit) { return mod(floor(mod(a, 16.0) / bit), 2.0); }
+float hxHolder(float a) { return floor(a / 16.0); }
+vec2 hxDir(int i) {
+  if (i == 0) return vec2(1.0, 0.0);
+  if (i == 1) return vec2(0.0, 1.0);
+  if (i == 2) return vec2(-1.0, 1.0);
+  if (i == 3) return vec2(-1.0, 0.0);
+  if (i == 4) return vec2(0.0, -1.0);
+  return vec2(1.0, -1.0);
+}
+`
 
 const NOISE = /* glsl */ `
 float w_hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -91,11 +139,14 @@ export function createWaterMaterial(): THREE.MeshStandardMaterial {
     uShoreOn: { value: 0 },
     uCentre: { value: new THREE.Vector2(0, 0) },
     uHalf: { value: new THREE.Vector2(20, 14) },
+    uCells: { value: null as THREE.Texture | null },
+    uCellBox: { value: new THREE.Vector4(0, 0, 1, 1) },
+    uCellsOn: { value: 0 },
   }
   mat.userData.uniforms = uniforms
-  mat.customProgramCacheKey = () => 'hexton-water-v15'
+  mat.customProgramCacheKey = () => 'hexton-water-v16'
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms, { uFocus: stage.focus, uFocusTint: stage.tint, uSweep: stage.sweep })
+    Object.assign(shader.uniforms, uniforms, { uFocus: stage.focus, uFocusTint: stage.tint, uSweep: stage.sweep, uPolitical: political })
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\nattribute vec2 aSea;\nvarying vec2 vSea;\nvarying vec3 vWP;\nvarying vec3 vRest;\n${WAVES}`)
       .replace(
@@ -114,7 +165,7 @@ vSea = aSea;
       )
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;')
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vWP;\nvarying vec3 vRest;\nvarying vec2 vSea;\nvec3 hxSurf;\nfloat hxFoam;\nfloat hxDim;\n${WAVES}\n${NOISE}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWP;\nvarying vec3 vRest;\nvarying vec2 vSea;\nvec3 hxSurf;\nfloat hxFoam;\nfloat hxDim;\n${WAVES}\n${NOISE}\n${CELLS}`)
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
@@ -198,6 +249,47 @@ vSea = aSea;
   hxFoam *= 1.0 - hxEdge * 0.8;
   hxDim = hxEdge;
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.700, 0.770, 0.790), hxFoam * 0.7);
+  // Campaign sea hexes (CELLS above): the same bands as a land tile's (terrainMaterial.ts), drawn on the
+  // water at the cell's rest position, so they lie still while the swell moves under them.
+  if (uCellsOn > 0.5) {
+    vec2 cq = hxAxial(vRest.xz);
+    vec4 me = hxCell(cq);
+    if (hxFlag(me.a, 1.0) > 0.5) {
+      vec2 centre = vec2(1.5 * cq.x, -1.7320508 * (cq.y + cq.x * 0.5));
+      vec2 local = vRest.xz - centre;
+      float holder = hxHolder(me.a);
+      float edge = 0.0, outer = 0.0, wash = 0.0, hair = 0.0;
+      for (int i = 0; i < 6; i++) {
+        float ang = radians(30.0 + 60.0 * float(i));
+        float d = dot(local, vec2(cos(ang), -sin(ang)));
+        edge = max(edge, d);
+        float on = holder > 0.5 && hxHolder(hxCell(cq + hxDir(i)).a) != holder ? 1.0 : 0.0;
+        outer = max(outer, on * smoothstep(0.755, 0.785, d));
+        wash = max(wash, on * smoothstep(0.42, 0.80, d));
+        hair = max(hair, (1.0 - on) * smoothstep(0.842, 0.850, d));
+      }
+      float held = step(0.5, holder) * (1.0 - hxFoam);
+      vec3 own = me.rgb;
+      diffuseColor.rgb = mix(diffuseColor.rgb, own, held * (uPolitical * 0.10 + wash * wash * 0.26 + hair * 0.10));
+      diffuseColor.rgb = mix(diffuseColor.rgb, own, held * outer * 0.94);
+      diffuseColor.a = mix(diffuseColor.a, 1.0, held * outer);
+      // every sea hex in play is outlined faintly, so the sea reads as a board of hexes (a hairline only)
+      float grid = smoothstep(0.835, 0.850, edge) * (1.0 - step(0.5, holder));
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.42, 0.46), grid * 0.35 * (1.0 - hxEdge));
+      vec3 gold = vec3(1.0, 0.62, 0.12);
+      float pulse = 0.65 + 0.35 * sin(uTime * 3.0);
+      if (hxFlag(me.a, 4.0) > 0.5) {
+        float ring = smoothstep(0.685, 0.70, edge) * (1.0 - smoothstep(0.715, 0.73, edge));
+        diffuseColor.rgb = mix(diffuseColor.rgb, gold * 1.3, ring * 0.85 * pulse);
+        diffuseColor.a = mix(diffuseColor.a, 1.0, ring);
+      }
+      if (hxFlag(me.a, 2.0) > 0.5) {
+        float band = smoothstep(0.775, 0.80, edge) * (1.0 - smoothstep(0.85, 0.862, edge));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.95, 0.85) * 1.5, band);
+        diffuseColor.a = mix(diffuseColor.a, 1.0, band);
+      }
+    }
+  }
   diffuseColor.rgb = hxStage(diffuseColor.rgb, vRest.xz);
   diffuseColor.a = mix(diffuseColor.a, 1.0, hxFoam);
   // the sea thins to nothing where it meets the land, so it lies on the beach and is not cut off by it

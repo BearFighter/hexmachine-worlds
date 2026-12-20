@@ -20,7 +20,7 @@ import { buildHall, disposeHall } from './hall'
 import { climate, createTerrainMaterial, FAMILY, MM, political, season, stage } from './terrainMaterial'
 import { flagTime, makeClothFlag } from './flags'
 import { WeatherLayer } from './weatherLayer'
-import { createWaterMaterial, hexSheet } from './waterMaterial'
+import { CELL_REACH, CELL_SEA, CELL_SELECTED, createWaterMaterial, hexSheet } from './waterMaterial'
 
 /** Water levels in print mm (see waterMaterial.ts). */
 /** Open ocean in the tile catalogue: kept in the campaign's data, never drawn. */
@@ -931,9 +931,69 @@ void main() {
       point = new THREE.Vector3()
       if (!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.05), point)) return null
     }
-    const a = fromWorld(point.x, point.z)
-    const id = key(a.q, a.r)
-    return this.view?.campaign.hexes.some((h) => h.id === id) ? id : null
+    const c = this.view?.campaign
+    const idAt = (p: THREE.Vector3) => {
+      const a = fromWorld(p.x, p.z)
+      return key(a.q, a.r)
+    }
+    // Island chains: where the ray meets no land hex (open water, or the sea bed of a coast tile), it meets
+    // the sea surface, and the sea hex is the cell there
+    if (c?.waters && (!hit || !c.hexes.some((h) => h.id === idAt(point!)))) {
+      const sea = new THREE.Vector3()
+      if (ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -SEA_WATER_MM * MM), sea) && (!hit || sea.distanceTo(ray.ray.origin) < hit.distance))
+        point = sea
+    }
+    const id = idAt(point)
+    return c?.hexes.some((h) => h.id === id) || c?.waters?.some((w) => w.id === id) ? id : null
+  }
+
+  /**
+   * Island-chain maps (docs/rules/ISLAND-CHAIN-MAPS.md): the campaign sea hexes are cells of the one ocean
+   * sheet, not tiles. Their holder, selection and reach go to the water shader through a cell data texture
+   * (waterMaterial.ts, CELLS); land hexes are written too, holder only, so frontiers stop at a realm's own
+   * coast. Rebuilt whenever the view changes; a few hundred texels.
+   */
+  private seaCells: { tex: THREE.DataTexture; q0: number; r0: number; w: number; h: number } | null = null
+  private updateSeaCells(): void {
+    const v = this.view
+    const u = this.water.userData.uniforms
+    const waters = v?.campaign.waters
+    if (!v || !waters?.length) {
+      u.uCellsOn.value = 0
+      return
+    }
+    const c = v.campaign
+    const cells = [...c.hexes, ...waters]
+    // one texel of margin all round, so a sea hex at the edge reads its empty neighbour
+    const q0 = Math.min(...cells.map((h) => h.q)) - 1
+    const r0 = Math.min(...cells.map((h) => h.r)) - 1
+    const w = Math.max(...cells.map((h) => h.q)) - q0 + 2
+    const h = Math.max(...cells.map((h) => h.r)) - r0 + 2
+    if (!this.seaCells || this.seaCells.w !== w || this.seaCells.h !== h || this.seaCells.q0 !== q0 || this.seaCells.r0 !== r0) {
+      this.seaCells?.tex.dispose()
+      const tex = new THREE.DataTexture(new Float32Array(w * h * 4), w, h, THREE.RGBAFormat, THREE.FloatType)
+      tex.minFilter = tex.magFilter = THREE.NearestFilter
+      tex.generateMipmaps = false
+      this.seaCells = { tex, q0, r0, w, h }
+    }
+    const data = this.seaCells.tex.image.data as Float32Array
+    data.fill(0)
+    const index = new Map(c.players.map((p, i) => [p.id, i]))
+    const color = new THREE.Color()
+    const put = (hx: { id: string; q: number; r: number; owner: string | null }, flags: number) => {
+      const o = (hx.r - r0) * w + (hx.q - q0)
+      const p = hx.owner ? c.players[index.get(hx.owner)!] : undefined
+      if (p) color.set(p.heraldry.primary).offsetHSL(0, 0.15, 0.1).convertSRGBToLinear()
+      else color.setRGB(0, 0, 0)
+      data.set([color.r, color.g, color.b, flags + 16 * (p ? index.get(hx.owner!)! + 1 : 0)], o * 4)
+    }
+    for (const hx of c.hexes) put(hx, 0)
+    for (const hx of waters)
+      put(hx, CELL_SEA | (hx.id === v.selectedHexId ? CELL_SELECTED : 0) | (v.reachable.has(hx.id) || v.highlight.has(hx.id) ? CELL_REACH : 0))
+    this.seaCells.tex.needsUpdate = true
+    u.uCells.value = this.seaCells.tex
+    u.uCellBox.value.set(q0, r0, w, h)
+    u.uCellsOn.value = 1
   }
 
   setView(view: WorldView): void {
@@ -1237,7 +1297,7 @@ void main() {
 
   private bounds(c: Campaign): THREE.Box3 {
     const box = new THREE.Box3()
-    for (const h of [...c.hexes, ...c.sea]) {
+    for (const h of [...c.hexes, ...c.sea, ...(c.waters ?? [])]) {
       const w = toWorld(h)
       box.expandByPoint(new THREE.Vector3(w.x - 1, 0, w.z - 1))
       box.expandByPoint(new THREE.Vector3(w.x + 1, 1, w.z + 1))
@@ -1285,9 +1345,9 @@ void main() {
       this.frameBox.expandByPoint(new THREE.Vector3(w.x - 1, 0, w.z - 1))
       this.frameBox.expandByPoint(new THREE.Vector3(w.x + 1, 0.8, w.z + 1))
     }
-    // ...and its shore: the coast tiles round the board are part of the picture, the open ocean is not
-    for (const t of c.sea) {
-      if (t.tile === 'AO01') continue
+    // ...and its shore: the coast tiles round the board are part of the picture, the open ocean is not,
+    // except the sea hexes of an island chain, which are in play
+    for (const t of [...c.sea.filter((s) => s.tile !== OCEAN_TILE), ...(c.waters ?? [])]) {
       const w = toWorld(t)
       this.frameBox.expandByPoint(new THREE.Vector3(w.x - 1, 0, w.z - 1))
       this.frameBox.expandByPoint(new THREE.Vector3(w.x + 1, 0.8, w.z + 1))
@@ -1389,6 +1449,7 @@ void main() {
       this.fillMesh(g, g.lo, g.loSlots)
       if (g.hi) this.fillMesh(g, g.hi, g.hiSlots)
     }
+    this.updateSeaCells()
   }
 
   /** The time of year and this turn's weather: shader uniforms, light, rain, snow and clouds. */

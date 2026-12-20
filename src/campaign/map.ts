@@ -1,4 +1,5 @@
-import type { Hex, SeaCell, Settlement } from './types'
+import type { Hex, SeaCell, SeaHex, Settlement } from './types'
+import { layIslandChain, OPEN_SEA_TILE, type IslandChainSettings } from '../world/islandgen'
 import { edgeAt, edgeClass, TILES, type SettlementKind } from '../world/catalog'
 import { distance, key, neighbor, neighbors, opposite, type Axial } from '../world/hexgrid'
 import { edgesFit, layMap, DEFAULT_MAPGEN } from '../world/mapgen'
@@ -86,6 +87,41 @@ export function generateMap(
   const sea = laid.sea.map((s) => ({ q: s.q, r: s.r, tile: s.tile, rot: s.rot }))
   if (legendaries) placeLegendaries(hexes, sea, sets, seed)
   return { hexes, sea }
+}
+
+/**
+ * PROTOTYPE: an island-chain map (docs/rules/ISLAND-CHAIN-MAPS.md). The islands' inland tiles are the
+ * campaign's land hexes, exactly as on the contained map; their coast rings are scenery in `sea`; the open
+ * water between and round them is `waters`, campaign sea hexes. Every shape number comes from `settings`;
+ * none is decided. Returns null when no chain can be laid for this seed.
+ */
+export function generateIslandChainMap(seed: number, sets: number, players: number, settings: IslandChainSettings): (GeneratedMap & { waters: SeaHex[] }) | null {
+  // as the contained map: a spare copy of the packs for each island to draw on
+  const laid = layIslandChain(seed, settings, sets + 1, players)
+  if (!laid) return null
+  const sites = new Set(laid.capitalSites)
+  const hexes: Hex[] = laid.land.map((t) => {
+    const def = TILES[t.tile]
+    return {
+      id: key(t.q, t.r),
+      q: t.q,
+      r: t.r,
+      tile: t.tile,
+      rot: t.rot,
+      pack: def.pack as Hex['pack'],
+      special: def.special,
+      settlement: 'none',
+      showTile: t.tile,
+      showRot: t.rot,
+      owner: null,
+      capitalSite: sites.has(key(t.q, t.r)),
+    }
+  })
+  const sea = laid.coast.map((s) => ({ q: s.q, r: s.r, tile: s.tile, rot: s.rot }))
+  const waters: SeaHex[] = laid.waters.map((w) => ({ id: key(w.q, w.r), q: w.q, r: w.r, tile: OPEN_SEA_TILE, rot: 0, owner: null }))
+  // P1 (approved): one legendary site per set, on land, as on every open-war map
+  placeLegendaries(hexes, sea, sets, seed)
+  return { hexes, sea, waters }
 }
 
 /**

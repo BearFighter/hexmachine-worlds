@@ -15,8 +15,8 @@ import { asset } from '../campaign/assets'
 import { allSites, objectiveOf } from '../campaign/oblivion'
 import { TILES } from './catalog'
 import { DIRECTIONS, fromWorld, key, toWorld } from './hexgrid'
-import { createTableMaterial, TABLE_RIM } from './tableMaterial'
-import { buildHall, disposeHall, hallReach, tickHall } from './hall'
+import { createTableMaterial, createWorkingMaterial, TABLE_RIM, WATER_EDGE } from './tableMaterial'
+import { buildHall, disposeHall, hallReach, tickHall, type TableEdge } from './hall'
 import { climate, createTerrainMaterial, FAMILY, MM, political, season, stage } from './terrainMaterial'
 import { flagTime, makeClothFlag } from './flags'
 import { WeatherLayer } from './weatherLayer'
@@ -317,6 +317,9 @@ void main() {
     const table = new THREE.Mesh(new THREE.PlaneGeometry(900, 900).rotateX(-Math.PI / 2), this.chart)
     table.position.y = -TABLE_DROP
     this.scene.add(table)
+    // the working itself stands just above the water, inside its edge
+    this.working.renderOrder = 5
+    this.scene.add(this.working)
   }
 
   /** Put the sun at the season's height over the map; it always shines from the same side. */
@@ -597,8 +600,10 @@ void main() {
   /** The hall round the table (hall.ts). */
   private hall: THREE.Group | null = null
   /** What the hall is built round; it is (re)built once the camera's path is known (fitCamera). */
-  private hallArgs: { centre: THREE.Vector2; a: number; b: number; tableY: number } | null = null
+  private hallArgs: { centre: THREE.Vector2; a: number; b: number; tableY: number; edge: TableEdge } | null = null
   private readonly hallGlow = new THREE.Color()
+  /** The rings and script of the working, above the water inside its edge (tableMaterial.ts). */
+  private readonly working = new THREE.Mesh(new THREE.RingGeometry(0.72, WATER_EDGE + 0.005, 256, 1).rotateX(-Math.PI / 2), createWorkingMaterial(this.chart))
   /** The season out of the hall's windows: spring, summer, autumn, winter weights. Spring until a campaign says. */
   private readonly hallSeason = new THREE.Vector4(1, 0, 0, 0)
   private shoreTex: THREE.DataTexture | null = null
@@ -804,7 +809,7 @@ void main() {
     this.placeSun()
     this.chart.uniforms.uCentre.value.set(0, 0)
     this.chart.uniforms.uHalf.value.copy(half)
-    this.setHall(new THREE.Vector2(0, 0), half.x * Math.SQRT2 * TABLE_RIM, half.y * Math.SQRT2 * TABLE_RIM, -TABLE_DROP)
+    this.setHall(new THREE.Vector2(0, 0), half.x, half.y, -TABLE_DROP)
     this.frameBox = new THREE.Box3(new THREE.Vector3(-half.x, 0, -half.y), new THREE.Vector3(half.x, 0.8, half.y))
     this.framed = true
     this.fitCamera()
@@ -1122,7 +1127,7 @@ void main() {
     const inlandCells = c.hexes.filter((h) => waterMm(h.showTile) > 0).map((h) => ({ ...toWorld(h), y: waterMm(h.showTile) * MM }))
     const box = this.bounds(c)
     const mid = box.getCenter(new THREE.Vector3())
-    const half = box.getSize(new THREE.Vector3()).multiplyScalar(0.5 * 1.4142 * 0.9)
+    const half = box.getSize(new THREE.Vector3()).multiplyScalar(0.5 * 1.4142 * WATER_EDGE)
     // the ocean's shore against the table is a clean curve, not a saw of hex corners
     const rounded = (g: THREE.BufferGeometry) => {
       const p = g.getAttribute('position')
@@ -1328,7 +1333,7 @@ void main() {
     wu.uCentre.value.set(centre.x, centre.z)
     wu.uHalf.value.set(size.x * 0.5, size.z * 0.5)
     // the hall stands round the table, whatever size the map makes it
-    this.setHall(new THREE.Vector2(centre.x, centre.z), size.x * 0.5 * Math.SQRT2 * TABLE_RIM, size.z * 0.5 * Math.SQRT2 * TABLE_RIM, -TABLE_DROP)
+    this.setHall(new THREE.Vector2(centre.x, centre.z), size.x * 0.5, size.z * 0.5, -TABLE_DROP)
   }
 
   private frame(c: Campaign): void {
@@ -1354,8 +1359,14 @@ void main() {
    * The hall round a table of these half-axes. Its walls stand outside the camera's path, so they wait for
    * fitCamera to say how far out that is; until then a first guess stands (three table-widths out).
    */
-  private setHall(centre: THREE.Vector2, a: number, b: number, tableY: number): void {
-    this.hallArgs = { centre, a, b, tableY }
+  private setHall(centre: THREE.Vector2, hx: number, hz: number, tableY: number): void {
+    const a = hx * Math.SQRT2 * TABLE_RIM
+    const b = hz * Math.SQRT2 * TABLE_RIM
+    // the table's wooden edge closes round the water's edge, its top just above the water
+    const edge = { a: hx * Math.SQRT2 * WATER_EDGE, b: hz * Math.SQRT2 * WATER_EDGE, top: SEA_WATER_MM * MM + 0.1 }
+    this.hallArgs = { centre, a, b, tableY, edge }
+    this.working.position.set(centre.x, SEA_WATER_MM * MM + 0.06, centre.y)
+    this.working.scale.set(hx * Math.SQRT2, 1, hz * Math.SQRT2)
     // once the map has been framed the camera's path is known; before, a first guess
     this.placeHall(this.framed ? this.controls.maxDistance : Math.max(a, b) * 3)
   }
@@ -1376,7 +1387,7 @@ void main() {
       this.scene.remove(this.hall)
       disposeHall(this.hall)
     }
-    this.hall = buildHall(h.centre, h.a, h.b, h.tableY, reach)
+    this.hall = buildHall(h.centre, h.a, h.b, h.tableY, reach, h.edge)
     this.hall.userData.args = h
     this.scene.add(this.hall)
   }
@@ -1972,6 +1983,8 @@ void main() {
     this.moteMat.dispose()
     this.smokeMat.dispose()
     this.motes?.geometry.dispose()
+    this.working.geometry.dispose()
+    ;(this.working.material as THREE.Material).dispose()
     this.composer.dispose()
     this.weatherLayer.dispose()
     this.renderer.dispose()

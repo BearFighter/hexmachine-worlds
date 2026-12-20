@@ -312,14 +312,24 @@ const TORCH_CUP = new THREE.Vector3(0, 0.33, 0.276)
  * `reach` (the camera's path round the table). The caller owns the group: call `tickHall` each frame and
  * `disposeHall` when done.
  */
-export function buildHall(centre: THREE.Vector2, a: number, b: number, tableY: number, reach: number): THREE.Group {
+/** The table's wooden edge: the ellipse it closes round (world x and z radii) and the height of its top. */
+export interface TableEdge {
+  a: number
+  b: number
+  top: number
+}
+
+export function buildHall(centre: THREE.Vector2, a: number, b: number, tableY: number, reach: number, edge: TableEdge): THREE.Group {
   const hall = new THREE.Group()
   hall.name = 'hall'
   const M = Math.max(a, b) / TABLE_RADIUS_M
 
   // The table's edge: a raised rim, its skirt, and a brass binding, in oiled oak (Poly Haven, Dark Wood).
+  // It closes round the water's edge and stands just above the water (Damon, 2026-12-20: "make the wooden
+  // edge of the table match the edge of the water"), so the sea lies in the table like a basin.
+  const H = edge.top - tableY
   const rimProfile = [
-    [1.0, 0.0], [1.0, 0.1], [1.01, 0.145], [1.05, 0.145], [1.062, 0.1], [1.062, -1.0], [1.045, -1.25], [0.9, -1.25],
+    [1.0, 0.0], [1.0, H - 0.045], [1.01, H], [1.05, H], [1.062, H - 0.045], [1.062, -1.0], [1.045, -1.25], [0.9, -1.25],
   ].map(([r, y]) => new THREE.Vector2(r, y))
   const tl = new THREE.TextureLoader()
   const wood = (f: string, srgb: boolean) => {
@@ -339,12 +349,12 @@ export function buildHall(centre: THREE.Vector2, a: number, b: number, tableY: n
     metalness: 0,
   })
   const rim = new THREE.Mesh(new THREE.LatheGeometry(rimProfile, 128), oak)
-  rim.scale.set(a, 1, b)
+  rim.scale.set(edge.a, 1, edge.b)
   rim.position.set(centre.x, tableY, centre.y)
   rim.receiveShadow = true
   hall.add(rim)
   const brass = new THREE.MeshStandardMaterial({ color: 0x9a7430, roughness: 0.32, metalness: 1.0 })
-  for (const [y0, y1] of [[-0.12, -0.02], [-0.98, -0.88]]) {
+  for (const [y0, y1] of [[H - 0.12, H - 0.02], [-0.98, -0.88]]) {
     const band = new THREE.Mesh(new THREE.LatheGeometry([new THREE.Vector2(1.0655, y0), new THREE.Vector2(1.0655, y1)], 128), brass)
     band.scale.copy(rim.scale)
     band.position.copy(rim.position)
@@ -354,7 +364,7 @@ export function buildHall(centre: THREE.Vector2, a: number, b: number, tableY: n
   const m4 = new THREE.Matrix4()
   for (let i = 0; i < 48; i++) {
     const t = (i / 48) * Math.PI * 2
-    m4.makeTranslation(centre.x + Math.cos(t) * a * 1.068, tableY - 0.07, centre.y + Math.sin(t) * b * 1.068)
+    m4.makeTranslation(centre.x + Math.cos(t) * edge.a * 1.068, tableY + H - 0.07, centre.y + Math.sin(t) * edge.b * 1.068)
     studs.setMatrixAt(i, m4)
   }
   hall.add(studs)

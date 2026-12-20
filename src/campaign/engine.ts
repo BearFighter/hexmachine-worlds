@@ -1,5 +1,5 @@
 import type { Army, BattleRecord, Campaign, Heraldry, Hex, LogEntry, LogKind, Player, SetupConfig } from './types'
-import { generateMap, hexDistance, landNeighbors, legendaryOf, pickSettlementTile, placePortal, portalSites, setsForPlayers } from './map'
+import { generateIslandChainMap, generateMap, hexDistance, landNeighbors, legendaryOf, pickSettlementTile, placePortal, portalSites, setsForPlayers } from './map'
 import {
   AGENDAS,
   agendaSplitError,
@@ -158,11 +158,27 @@ export function createCampaign(config: SetupConfig, perPlayer?: number): Campaig
   let seed = config.seed ?? Math.floor(Math.random() * 0x7fffffff)
   // Two players: an Oblivion campaign (Damon, 2026-12-19), on a map of one tile for every scenario of
   // its tree and a capital each, or the open war if they choose it. More players: the open war over territory.
-  const oblivion = count <= OBLIVION_MAX_PLAYERS && config.mode !== 'open'
+  // PROTOTYPE (docs/rules/ISLAND-CHAIN-MAPS.md): an island-chain map. Its sea hexes have no rules yet;
+  // on land the open war runs unchanged.
+  const chain = config.mode === 'islands' ? config.islandChain : undefined
+  if (config.mode === 'islands' && !chain) throw new Error('An island-chain campaign needs its map settings (islandChain)')
+  const oblivion = !chain && count <= OBLIVION_MAX_PLAYERS && config.mode !== 'open'
   let agendas: Agenda[] = config.players.map((p, i) => p.agenda ?? defaultAgenda(i))
   if (agendaSplitError(agendas)) agendas = config.players.map((_, i) => defaultAgenda(i))
   const size = oblivion ? oblivionLand(count) / count : perPlayer
-  let { hexes, sea } = generateMap(seed, sets, count, size, !oblivion)
+  let laidChain: ReturnType<typeof generateIslandChainMap> = null
+  if (chain) {
+    // every player needs a capital tile (p12 rule 14): lay the chain again until there are enough
+    for (let tries = 0; tries < 40; tries++, seed = (seed + 1) % 0x7fffffff) {
+      const laid = generateIslandChainMap(seed, sets, count, chain)
+      if (laid && laid.hexes.filter((h) => h.capitalSite).length >= count) {
+        laidChain = laid
+        break
+      }
+    }
+    if (!laidChain) throw new Error('No island chain could be laid with these settings')
+  }
+  let { hexes, sea } = laidChain ?? generateMap(seed, sets, count, size, !oblivion)
   const setOut = (m: { hexes: Hex[]; sea: Campaign['sea'] }, s: number) =>
     layOutOblivion(
       m.hexes,
@@ -218,6 +234,7 @@ export function createCampaign(config: SetupConfig, perPlayer?: number): Campaig
     players,
     hexes,
     sea,
+    ...(laidChain ? { waters: laidChain.waters } : {}),
     armies: [],
     log: [],
     nextLogId: 1,
@@ -230,7 +247,9 @@ export function createCampaign(config: SetupConfig, perPlayer?: number): Campaig
   addLog(
     campaign,
     'system',
-    `The map is laid for ${count} players: ${land} tiles from the highland, lowland, river valley and coastal packs, with ${hexes.filter((h) => h.capitalSite).length} capital tiles set evenly round it.`,
+    laidChain
+      ? `An island chain is laid for ${count} players (prototype): ${land} land tiles on ${chain!.islands} islands, ${laidChain.waters.length} sea hexes between and round them, with ${hexes.filter((h) => h.capitalSite).length} capital tiles set evenly over the land.`
+      : `The map is laid for ${count} players: ${land} tiles from the highland, lowland, river valley and coastal packs, with ${hexes.filter((h) => h.capitalSite).length} capital tiles set evenly round it.`,
   )
   // Damon, 2026-12-19: capitals are evenly spaced and assigned, not chosen, so everyone starts on an
   // equal footing (this replaces p13 rule 4, the dice roll for first choice). Who gets which site is

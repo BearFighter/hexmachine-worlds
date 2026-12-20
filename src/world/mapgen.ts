@@ -164,7 +164,7 @@ const COAST_TOLERANCE_MM = 1.0
  * Hexton coast edges, cliffs never come within 1 mm of beaches or river mouths, so without this the
  * coastline breaks into a cliff wall standing over a beach.
  */
-function coastFits(t: TileDef, rot: number, dir: number, n: PlacedTile): boolean {
+export function coastFits(t: TileDef, rot: number, dir: number, n: PlacedTile): boolean {
   const mine = t.coastProfile?.[(((dir - rot) % 6) + 6) % 6]
   const nt = TILES[n.tile]
   const theirs = nt.coastProfile?.[(((opposite(dir) - n.rot) % 6) + 6) % 6]
@@ -828,7 +828,7 @@ function fillSea(placed: Map<string, PlacedTile>, rand: () => number): PlacedTil
  * every site sits in the centre of an equal patch. On a map this small capitals can be two tiles apart,
  * so p12 rule 12 (capital tiles at least two tiles apart) is not kept.
  */
-function evenCapitalSites(land: PlacedTile[], count: number, rand: () => number): string[] {
+export function evenCapitalSites(land: PlacedTile[], count: number, rand: () => number): string[] {
   // Several tries from different starts. No two capitals may touch if that can be had; after that the
   // most equal footing wins: every player the same distance from the nearest rival, and the same amount
   // of land beside the capital to grow into.
@@ -946,4 +946,12 @@ function pickCapitalSites(land: PlacedTile[], count: number, rand: () => number)
     if (sites.every((s) => distance(s, t) >= 3)) sites.push(t)
   }
   return sites.map((s) => key(s.q, s.r))
+}
+
+/**
+ * Whether a contained board of `area` hexes has a shape at all (islandShapes: a convex hexagon of the grid
+ * with no cell more than three sides to the sea). Not every size does: 8, 9 and 11 have none, for one.
+ */
+export function boardShapeExists(area: number): boolean {
+  return area >= 1 && islandShapes(area).length > 0
 }

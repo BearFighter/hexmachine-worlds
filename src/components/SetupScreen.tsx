@@ -6,6 +6,8 @@ import { HeraldryEditor, Shield } from './Heraldry'
 import { Furnace, RailModel } from './Rail'
 import { asset } from '../campaign/assets'
 import { WorldRenderer } from '../world/renderer'
+import { boardShapeExists } from '../world/mapgen'
+import type { IslandChainSettings } from '../world/islandgen'
 
 interface Props {
   onStart: (config: SetupConfig) => void
@@ -49,7 +51,12 @@ export default function SetupScreen({ onStart }: Props) {
   })
   const [rounds, setRounds] = useState(10)
   /** Two players only: Oblivion or the open war. */
-  const [mode, setMode] = useState<'oblivion' | 'open'>('oblivion')
+  const [mode, setMode] = useState<'oblivion' | 'open' | 'islands'>('oblivion')
+  /**
+   * PROTOTYPE island chain (docs/rules/ISLAND-CHAIN-MAPS.md). Every number is undecided, so every field
+   * starts blank and the players fill it in; nothing is assumed.
+   */
+  const [chain, setChain] = useState<Record<keyof IslandChainSettings, string>>({ islands: '', landPerIsland: '', seaGap: '', seaReach: '', coastIsSea: '' })
   const [seed, setSeed] = useState('')
   const [editing, setEditing] = useState<number | null>(null)
 
@@ -71,7 +78,22 @@ export default function SetupScreen({ onStart }: Props) {
     )
   }
   const oblivion = players.length <= OBLIVION_MAX_PLAYERS && mode === 'oblivion'
-  const splitError = oblivion ? agendaSplitError(players.map((p) => p.agenda)) : null
+  const islands = mode === 'islands'
+  const whole = (v: string, min: number) => (/^\d+$/.test(v.trim()) && Number(v) >= min ? Number(v) : null)
+  const chainSettings: IslandChainSettings | null =
+    whole(chain.islands, 1) !== null && whole(chain.landPerIsland, 1) !== null && whole(chain.seaGap, 0) !== null && whole(chain.seaReach, 0) !== null && chain.coastIsSea !== ''
+      ? { islands: Number(chain.islands), landPerIsland: Number(chain.landPerIsland), seaGap: Number(chain.seaGap), seaReach: Number(chain.seaReach), coastIsSea: chain.coastIsSea === 'yes' }
+      : null
+  const chainError = !islands
+    ? null
+    : !chainSettings
+      ? 'Fill in every island-chain setting: none is decided yet.'
+      : !boardShapeExists(chainSettings.landPerIsland)
+        ? `No compact island has ${chainSettings.landPerIsland} land tiles. Possible: 7, 10, 12, 13, 14, 16, or 18 and up.`
+        : chainSettings.islands * chainSettings.landPerIsland < players.length
+          ? 'Fewer land tiles than players: every player needs a capital.'
+          : null
+  const splitError = oblivion ? agendaSplitError(players.map((p) => p.agenda)) : chainError
 
   function start() {
     if (splitError) return
@@ -86,7 +108,8 @@ export default function SetupScreen({ onStart }: Props) {
       rounds,
       // every capital tile is assigned to a player now, so none is left over
       unusedCapitals: 'unexplored',
-      mode: oblivion ? 'oblivion' : 'open',
+      mode: oblivion ? 'oblivion' : islands ? 'islands' : 'open',
+      islandChain: islands && chainSettings ? chainSettings : undefined,
       seed: parsedSeed !== undefined && Number.isFinite(parsedSeed) ? parsedSeed : undefined,
     })
   }
@@ -217,6 +240,11 @@ export default function SetupScreen({ onStart }: Props) {
               player may field any Faction. Map: {oblivionLand(players.length)} tiles. Each realm starts as four tiles round a
               neutral centre tile; nobody marches, tiles are claimed and contested.
             </p>
+          ) : islands ? (
+            <p className="muted setup-sets">
+              Island chain (prototype): a map of islands with campaign sea hexes between them, for the planned
+              Dystopian Wars and Warmachine campaign. The sea has no rules yet; on land the open war is played.
+            </p>
           ) : (
             <p className="muted setup-sets">
               Open war: realms fight over territory. Map: {4 * players.length} tiles, a capital each.
@@ -227,14 +255,30 @@ export default function SetupScreen({ onStart }: Props) {
 
         <section className="panel setup-options">
           <h2 className="panel-title">Campaign</h2>
-          {players.length <= OBLIVION_MAX_PLAYERS && (
-            <label className="field">
-              <span>Campaign</span>
-              <select aria-label="Campaign" value={mode} onChange={(e) => setMode(e.target.value as 'oblivion' | 'open')}>
-                <option value="oblivion">Oblivion · the scenario tree</option>
-                <option value="open">Open war · fight over territory</option>
-              </select>
-            </label>
+          <label className="field">
+            <span>Campaign</span>
+            <select aria-label="Campaign" value={mode === 'oblivion' && players.length > OBLIVION_MAX_PLAYERS ? 'open' : mode} onChange={(e) => setMode(e.target.value as 'oblivion' | 'open' | 'islands')}>
+              {players.length <= OBLIVION_MAX_PLAYERS && <option value="oblivion">Oblivion · the scenario tree</option>}
+              <option value="open">Open war · fight over territory</option>
+              <option value="islands">Island chain · prototype map</option>
+            </select>
+          </label>
+          {islands && (
+            <div className="field island-chain-fields">
+              <span>Island chain map (undecided: enter every number)</span>
+              <label className="field field-inline"><span>Islands</span><input aria-label="Islands" inputMode="numeric" value={chain.islands} onChange={(e) => setChain({ ...chain, islands: e.target.value })} /></label>
+              <label className="field field-inline"><span>Land tiles an island</span><input aria-label="Land tiles an island" inputMode="numeric" value={chain.landPerIsland} onChange={(e) => setChain({ ...chain, landPerIsland: e.target.value })} /></label>
+              <label className="field field-inline"><span>Sea between islands (tiles)</span><input aria-label="Sea between islands" inputMode="numeric" value={chain.seaGap} onChange={(e) => setChain({ ...chain, seaGap: e.target.value })} /></label>
+              <label className="field field-inline"><span>Sea in play past the coast (tiles)</span><input aria-label="Sea in play past the coast" inputMode="numeric" value={chain.seaReach} onChange={(e) => setChain({ ...chain, seaReach: e.target.value })} /></label>
+              <label className="field field-inline">
+                <span>Coast tiles are sea hexes too</span>
+                <select aria-label="Coast tiles are sea hexes too" value={chain.coastIsSea} onChange={(e) => setChain({ ...chain, coastIsSea: e.target.value })}>
+                  <option value="">Choose</option>
+                  <option value="yes">Yes</option>
+                  <option value="no">No</option>
+                </select>
+              </label>
+            </div>
           )}
           {oblivion ? (
             <div className="field">

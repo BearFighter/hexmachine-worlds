@@ -4,6 +4,8 @@ import { clearCampaign, loadCampaign, saveCampaign } from './campaign/storage'
 import SetupScreen from './components/SetupScreen'
 import CampaignScreen from './components/CampaignScreen'
 import VictoryScreen from './components/VictoryScreen'
+import LoadingScreen from './components/LoadingScreen'
+import type { SetupConfig } from './campaign/types'
 
 /** `?display=1`: the War Room display, a second layout of the same map for a TV at the gaming table. */
 const DISPLAY = new URLSearchParams(location.search).has('display')
@@ -27,14 +29,28 @@ function WarRoom() {
 
 function Table() {
   const [campaign, dispatch] = useReducer(campaignReducer, null, () => loadCampaign())
+  // "Begin the war": the loading screen goes up first, and the map is drawn once it has been painted
+  // (drawing it takes up to a second or more, and the page would stand frozen on the muster roll)
+  const [starting, setStarting] = useState<SetupConfig | null>(null)
+  useEffect(() => {
+    if (!starting) return
+    let raf = requestAnimationFrame(() => {
+      raf = requestAnimationFrame(() => {
+        dispatch({ type: 'START', config: starting })
+        setStarting(null)
+      })
+    })
+    return () => cancelAnimationFrame(raf)
+  }, [starting])
 
   useEffect(() => {
     if (campaign) saveCampaign(campaign)
     else clearCampaign()
   }, [campaign])
 
+  if (starting) return <LoadingScreen stage="map" />
   if (!campaign) {
-    return <SetupScreen onStart={(config) => dispatch({ type: 'START', config })} />
+    return <SetupScreen onStart={(config) => setStarting(config)} />
   }
   if (campaign.status === 'finished') {
     return (

@@ -330,7 +330,11 @@ export function buildHall(centre: THREE.Vector2, a: number, b: number, tableY: n
   const H = edge.top - tableY
   const rimProfile = [
     [1.0, 0.0], [1.0, H - 0.045], [1.01, H], [1.05, H], [1.062, H - 0.045], [1.062, -1.0], [1.045, -1.25], [0.9, -1.25],
-  ].map(([r, y]) => new THREE.Vector2(r, y))
+  ]
+    .map(([r, y]) => new THREE.Vector2(r, y))
+    // the lathe turns its faces and normals by the order of the points: from the skirt's foot round to the
+    // inner face, they look out of the wood (the other way the top faced down and went black from above)
+    .reverse()
   const tl = new THREE.TextureLoader()
   const wood = (f: string, srgb: boolean) => {
     const t = tl.load(asset(`hall/wood_${f}.jpg`))
@@ -407,7 +411,8 @@ export function buildHall(centre: THREE.Vector2, a: number, b: number, tableY: n
   fall.renderOrder = 4
   hall.add(fall)
   hall.userData.outside = outside
-  void loadKit().then((models) => {
+  // furnished once the kit has loaded; the loading screen waits on this (renderer.ts, prepare)
+  hall.userData.ready = loadKit().then((models) => {
     if (hall.userData.disposed) return
     const shared = new Map<string, THREE.MeshStandardMaterial>()
     const place = (name: Model, x: number, y: number, z: number, rotY: number, scale = 1): THREE.Object3D => {

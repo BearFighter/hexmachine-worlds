@@ -5,7 +5,8 @@ import { legendaryOf } from '../campaign/map'
 import { siteOf } from '../campaign/oblivion'
 import { weatherMap } from '../campaign/weather'
 import { WorldRenderer } from '../world/renderer'
-import type { WorldOptions } from '../world/renderer'
+import type { LoadStage, WorldOptions } from '../world/renderer'
+import LoadingScreen from './LoadingScreen'
 
 interface Props {
   campaign: Campaign
@@ -34,7 +35,9 @@ export default function HexWorld({ campaign, selectedHexId, reachable, highlight
   activateRef.current = onActivateHex
   const worldCb = useRef(onWorld)
   worldCb.current = onWorld
-  const [loading, setLoading] = useState(true)
+  // the loading screen: up until the world is ready, then it fades (LoadingScreen.tsx)
+  const [loading, setLoading] = useState<{ stage: LoadStage; done: number; total: number } | null>({ stage: 'tiles', done: 0, total: 0 })
+  const [leaving, setLeaving] = useState(false)
   const campaignRef = useRef(campaign)
   campaignRef.current = campaign
   const [hover, setHover] = useState<{ id: string; x: number; y: number } | null>(null)
@@ -44,7 +47,11 @@ export default function HexWorld({ campaign, selectedHexId, reachable, highlight
     const world = new WorldRenderer(container)
     worldRef.current = world
     worldCb.current?.(world)
-    world.onReady = () => setLoading(false)
+    world.onProgress = (stage, done, total) => setLoading({ stage, done, total })
+    world.onReady = () => {
+      setLeaving(true)
+      window.setTimeout(() => setLoading(null), 800)
+    }
     if (lay) world.layOnBuild()
     if (orbit) world.setOrbit(true)
     ;(window as unknown as { __hexWorld?: WorldRenderer }).__hexWorld = world
@@ -120,11 +127,7 @@ export default function HexWorld({ campaign, selectedHexId, reachable, highlight
 
   return (
     <div className="hex-world" ref={containerRef}>
-      {loading && (
-        <div className="hex-world-loading" role="status">
-          <span className="sr-only">The world is being conjured</span>
-        </div>
-      )}
+      {loading && <LoadingScreen stage={loading.stage} done={loading.done} total={loading.total} leaving={leaving} />}
       {hover && <HoverPlate campaign={campaign} hexId={hover.id} x={hover.x} y={hover.y} />}
     </div>
   )

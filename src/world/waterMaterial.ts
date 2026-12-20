@@ -266,7 +266,10 @@ vSea = aSea;
         float on = holder > 0.5 && hxHolder(hxCell(cq + hxDir(i)).a) != holder ? 1.0 : 0.0;
         outer = max(outer, on * smoothstep(0.755, 0.785, d));
         wash = max(wash, on * smoothstep(0.42, 0.80, d));
-        hair = max(hair, (1.0 - on) * smoothstep(0.842, 0.850, d));
+        // the grid only where two sea hexes meet: drawn round the coast it rings every island in a hex
+        // wall (Damon, 2026-12-20: "surrounded by hex shaped breakwaters")
+        float sea = hxFlag(hxCell(cq + hxDir(i)).a, 1.0);
+        hair = max(hair, (1.0 - on) * sea * smoothstep(0.842, 0.850, d));
       }
       float held = step(0.5, holder) * (1.0 - hxFoam);
       vec3 own = me.rgb;

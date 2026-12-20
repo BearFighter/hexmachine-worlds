@@ -80,6 +80,10 @@ function waterMm(code: string): number {
 
 /** How far the illusion of the world floats above the table (tile radii). */
 const TABLE_DROP = 0.9
+
+/** What the loading screen says is being done (LoadingScreen.tsx). */
+export type LoadStage = 'map' | 'tiles' | 'shore' | 'light'
+const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()))
 /** How long a tile takes to fall onto the table while the map is laid. */
 const LAND_MS = 420
 const RIM_BLUE = new THREE.Color(0.45, 0.72, 1.0)
@@ -210,6 +214,8 @@ void main() {
   private frameBox: THREE.Box3 | null = null
   private userMoved = false
   onReady: (() => void) | null = null
+  /** How far the world is from ready, for the loading screen (LoadingScreen.tsx). */
+  onProgress: ((stage: LoadStage, done: number, total: number) => void) | null = null
   /** Lightning has just struck somewhere on the map. */
   onLightning: (() => void) | null = null
   /** A tile has just been set down in the laying of the map. */
@@ -556,6 +562,7 @@ void main() {
     // the conjuring (docs/CRITIQUE-2.md, section c 2): given time, since it happens once a campaign
     const step = Math.min(220, 11500 / Math.max(total, 1))
     this.lay = { start: performance.now() + 900, step, total, last: -1 }
+    this.updateLod(true)
     // the camera starts close and low to one side, and comes round to the resting view as the last tile seats
     this.fitCamera()
     this.layCam = { target: this.controls.target.clone(), offset: this.camera.position.clone().sub(this.controls.target) }
@@ -765,7 +772,8 @@ void main() {
     this.fly = null
     this.fitCamera()
     this.updateLod(true)
-    this.buildMarkers()
+    // the markers were built behind the loading screen and only hidden while the tiles fell: shown, not
+    // built again (rebuilt here, the flags' new textures stalled the frame the drop ended on)
     void this.loadHi(this.builtFor)
   }
 
@@ -1071,11 +1079,19 @@ void main() {
     climate.value.set(rnd(17) * 500, rnd(91) * 500, Math.min(...northness) - 1, Math.max(...northness) + 1)
 
     const codes = [...groups.keys()]
+    // both levels of detail, behind the loading screen: read after the map is laid, the full-detail tiles
+    // stalled the frames that followed the drop (each is parsed on the main thread)
+    const fetch = [
+      ...codes.filter((code) => !this.loGeo.has(code)).map((code) => [code, 'lo'] as const),
+      ...codes.filter((code) => !this.hiGeo.has(code)).map((code) => [code, 'hi'] as const),
+    ]
+    let got = 0
+    this.onProgress?.('tiles', 0, fetch.length)
     await Promise.all(
-      codes.map(async (code) => {
-        if (this.loGeo.has(code)) return
-        const geo = await this.loadTile(code, 'lo')
-        if (geo) this.loGeo.set(code, geo)
+      fetch.map(async ([code, level]) => {
+        const geo = await this.loadTile(code, level)
+        if (geo) (level === 'lo' ? this.loGeo : this.hiGeo).set(code, geo)
+        this.onProgress?.('tiles', ++got, fetch.length)
       }),
     )
     if (this.disposed || sig !== this.builtFor) return
@@ -1205,9 +1221,53 @@ void main() {
     this.updateStates()
     this.updateLod(true)
     this.buildMarkers()
+    await this.prepare(c)
+    if (this.disposed || sig !== this.builtFor) return
     this.onReady?.()
     if (this.layWanted) this.beginLaying(c.hexes.length + c.sea.filter((t) => t.tile !== OCEAN_TILE).length)
     else void this.loadHi(sig)
+  }
+
+  /**
+   * Everything the first frames of the map need, done behind the loading screen so the tiles can fall
+   * without a stall: the shore read from the tiles as they will stand, the hall furnished, every shader
+   * compiled (three.js WebGLRenderer.compileAsync: "resolves when the given scene can be rendered without
+   * unnecessary stalling due to shader compilation") and every texture sent to the GPU (initTexture).
+   */
+  private async prepare(c: Campaign): Promise<void> {
+    this.onProgress?.('shore', 0, 1)
+    await nextFrame()
+    if (this.tileMeshes().length) {
+      this.bakeShore(c)
+      this.shoreFor = c.id
+    }
+    this.onProgress?.('light', 0, 1)
+    await nextFrame()
+    // the full-detail meshes, made now (their geometry is loaded) and sent to the GPU in the frames below
+    await this.loadHi(this.builtFor)
+    // the tiles stay out of the frames drawn meanwhile, so nothing compiles them the slow way
+    this.terrain.visible = false
+    await (this.hall?.userData.ready as Promise<void> | undefined)
+    await this.renderer.compileAsync(this.scene, this.camera)
+    const sent = new Set<THREE.Texture>()
+    const send = (v: unknown) => {
+      if (v instanceof THREE.Texture && !sent.has(v)) {
+        sent.add(v)
+        if (v.image) this.renderer.initTexture(v)
+      }
+    }
+    this.scene.traverse((o) => {
+      const mats = (o as THREE.Mesh).material
+      for (const m of Array.isArray(mats) ? mats : mats ? [mats] : []) {
+        Object.values(m).forEach(send)
+        const u = (m as THREE.ShaderMaterial).uniforms
+        if (u) Object.values(u).forEach((x) => send(x?.value))
+      }
+    })
+    this.terrain.visible = true
+    // two frames drawn behind the screen: the shadow pass and the glow have met everything too
+    await nextFrame()
+    await nextFrame()
   }
 
   private makeTileMesh(code: string, geo: THREE.BufferGeometry, n: number): THREE.InstancedMesh {
@@ -1269,7 +1329,8 @@ void main() {
     for (const g of only ? [only] : this.groups.values()) {
       const lo: number[] = []
       const hi: number[] = []
-      g.centres.forEach((c, i) => (g.hi && c.distanceTo(cam) < HI_RANGE ? hi : lo).push(i))
+      // while the map is laid every tile falls as its light mesh (the drop moves those)
+      g.centres.forEach((c, i) => (g.hi && !this.lay && c.distanceTo(cam) < HI_RANGE ? hi : lo).push(i))
       g.loSlots = lo
       g.hiSlots = hi
       this.fillMesh(g, g.lo, lo)
@@ -1364,7 +1425,9 @@ void main() {
     const b = hz * Math.SQRT2 * TABLE_RIM
     // the table's wooden edge closes round the water's edge, its top just above the water
     const edge = { a: hx * Math.SQRT2 * WATER_EDGE, b: hz * Math.SQRT2 * WATER_EDGE, top: SEA_WATER_MM * MM + 0.1 }
-    this.hallArgs = { centre, a, b, tableY, edge }
+    // the same table again (framing is done more than once): keep the hall standing
+    const was = this.hallArgs
+    if (!(was && was.centre.equals(centre) && was.a === a && was.b === b && was.tableY === tableY)) this.hallArgs = { centre, a, b, tableY, edge }
     this.working.position.set(centre.x, SEA_WATER_MM * MM + 0.06, centre.y)
     this.working.scale.set(hx * Math.SQRT2, 1, hz * Math.SQRT2)
     // once the map has been framed the camera's path is known; before, a first guess
@@ -1852,7 +1915,7 @@ void main() {
         this.bakeShore(c)
         this.shoreFor = c.id
       }
-      const want = c && this.shoreFor === c.id ? 1 : 0
+      const want = c && this.shoreFor === c.id && !this.lay ? 1 : 0
       su.value = want ? Math.min(1, su.value + 0.02) : 0
     }
     this.chart.uniforms.uTime.value = t

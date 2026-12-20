@@ -17,7 +17,7 @@ import Gazette, { gazetteEntries } from './Gazette'
 import HowToPlay from './HowToPlay'
 import Menu from './Menu'
 import { HeraldryEditor, Shield } from './Heraldry'
-import { Furnace, Realms, RoundTrack, SeasonDial, Switch, Ticker } from './Rail'
+import { Furnace, Realms, RoundTrack, SeasonDial, Switch, Ticker, RailModel } from './Rail'
 import type { FurnaceMood } from './Rail'
 import { loadTablePrefs, saveTablePrefs } from '../ui/prefs'
 import { audio, THUNDER } from '../audio'
@@ -381,6 +381,7 @@ export default function CampaignScreen({ campaign, dispatch, display }: Props) {
         </div>
       )}
 
+      <RailModel world={worldRef} />
       <div className="rail">
         <div className="rail-top">
           <Ticker entries={stories} open={gazetteOpen} onToggle={() => setGazetteOpen((o) => !o)} notice={battleNotice} />

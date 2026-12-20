@@ -2,13 +2,17 @@
  * The instruments set into the war table's front rail: season dial, round track, the realms' shields,
  * the gazette ticker, the hex readout and the furnace that ends the turn.
  */
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
+import * as THREE from 'three'
 import type { ReactNode } from 'react'
 import type { Campaign, LogEntry, Player } from '../campaign/types'
 import { MONTHS_PER_SEASON } from '../campaign/weather'
 import type { Calendar } from '../campaign/weather'
 import { gearPath } from '../ui/materials'
 import { Shield } from './Heraldry'
+import { asset } from '../campaign/assets'
+import { RailScene } from '../world/railScene'
+import type { WorldRenderer } from '../world/renderer'
 
 const SEASONS: [string, string][] = [
   ['#5f8a3c', 'SPR'],
@@ -22,7 +26,7 @@ export function SeasonDial({ calendar }: { calendar: Calendar }) {
   const bezel = useMemo(() => gearPath(28, 55, 61), [])
   const R = 45
   return (
-    <svg className="dial" viewBox="-62 -62 124 124" role="img" aria-label={calendar.label}>
+    <svg className="dial" viewBox="-62 -62 124 124" role="img" aria-label={calendar.label} data-phase={calendar.phase}>
       <title>{calendar.label}</title>
       <path d={bezel} fill="url(#gBrass)" stroke="#2a1c08" filter="url(#fRough)" />
       <circle r="53" fill="url(#gBrass)" stroke="#2a1c08" />
@@ -130,6 +134,9 @@ export function Realms({ campaign, onPick }: RealmsProps) {
             className={`rs${active ? ' active' : ''}`}
             title={`${p.name} · ${p.faction} · ${held.get(p.id) ?? 0} hexes${fighting ? ' · in battle' : ''}`}
             onClick={() => onPick(p)}
+            data-primary={p.heraldry.primary}
+            data-secondary={p.heraldry.secondary}
+            data-icon={asset(`game-icons/${p.heraldry.icon}.svg`)}
             ref={active ? (el) => el?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) : undefined}
           >
             <Shield heraldry={p.heraldry} size={many ? 24 : 30} />
@@ -240,4 +247,20 @@ export function Switch({ label, on, onChange }: { label: string; on: boolean; on
       <span className="cap">{label}</span>
     </button>
   )
+}
+
+/**
+ * The rail as modelled instruments (world/railScene.ts): a canvas behind the rail's DOM, which keeps every
+ * word and hit target. `world` gives the illusion's light, so the rim is lit by the same season and storm.
+ */
+export function RailModel({ world }: { world: { current: WorldRenderer | null } }) {
+  const ref = useRef<HTMLCanvasElement | null>(null)
+  useEffect(() => {
+    const canvas = ref.current
+    const rail = canvas?.parentElement?.querySelector<HTMLElement>('.rail')
+    if (!canvas || !rail) return
+    const scene = new RailScene(canvas, rail, (out: THREE.Color) => world.current?.illusionLight(out) ?? (out.set(0xffe2b8), 0))
+    return () => scene.dispose()
+  }, [world])
+  return <canvas className="rail-model" ref={ref} aria-hidden="true" />
 }

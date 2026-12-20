@@ -406,6 +406,16 @@ These are rulings on how the campaign is shown, not on its rules.
   standings arrive last as a sheet on the rim. Not built: the rising drone (no such sound in the set);
   the sea is not flooded out from the centre, since Damon asked for the map to come down into an
   existing ocean.
+- **The rail is modelled** (docs/CRITIQUE-2.md, build order 6; `src/world/railScene.ts`). The near rim
+  is a second small scene drawn behind the rail's DOM: an oak board with a brass edge, the season dial
+  (toothed bezel, enamel face, a needle that swings on a spring, glass), the round lamps, the realms'
+  shields in a brass-framed well with a lamp over the one to move, the toggle switches with real levers,
+  the gazette printer with its wheel, and the furnace (turning toothed ring, bolted iron door, fire behind
+  glass that gives under the hand). They are lit by the illusion's light for the season and its lightning
+  (`illusionLight` in renderer.ts), by the furnace, and by the round and turn lamps, and they throw
+  shadows on the wood. Every word, hit target, tooltip and focus ring is still the DOM's, laid invisibly
+  over the model; the scene reads each instrument's place and state from the DOM. Flat by choice: the
+  readout's words, the date plate, the Menu plate and the paper tape.
 - **No flat coast** (Damon, 2026-12-19: "3 coast lines in this map are long flat edges ... make this
   impossible and add extra tiles if needed to make it not look like a geometric shape"): a hard rule of the
   layer. A flat run is a row of shore tiles with open sea all along one side. Wherever one is longer than

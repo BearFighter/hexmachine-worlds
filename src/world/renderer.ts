@@ -82,6 +82,7 @@ function waterMm(code: string): number {
 const TABLE_DROP = 0.9
 /** How long a tile takes to fall onto the table while the map is laid. */
 const LAND_MS = 420
+const RIM_BLUE = new THREE.Color(0.45, 0.72, 1.0)
 /**
  * The resting view (docs/CRITIQUE-2.md, problem 2): low and oblique, looking across the world to the far
  * rim of the table and the dark hall behind it, not down on it like a surveyor. The plan view is something
@@ -584,6 +585,7 @@ void main() {
   private sweep: { start: number; from: number; to: number } | null = null
   private flood: { mesh: THREE.Mesh; start: number } | null = null
   private battleAt: string | null = null
+  private flashNow = 0
   private hoverHex: string | null = null
   private readonly sigilGold = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 1.0, 0.25), transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })
   private readonly sigilBlue = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 1.1, 1.6), transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })
@@ -774,6 +776,15 @@ void main() {
     this.dockSig = sig
     if (this.dockNow < 0.5) this.camera.clearViewOffset()
     else this.camera.setViewOffset(w, h, this.dockNow / 2, 0, w, h)
+  }
+
+  /**
+   * The light the illusion throws on the table's near rim (railScene.ts): fills `out` with its colour for
+   * the season, a little of the working's blue in it; returns the lightning flash, 0..1.
+   */
+  illusionLight(out: THREE.Color): number {
+    out.copy(this.lightNow.sun).lerp(RIM_BLUE, 0.08).multiplyScalar(this.lightNow.intensity / 2.4)
+    return Math.min(1, this.flashNow)
   }
 
   /** The tile under the pointer: its names show (HexWorld). */
@@ -1784,6 +1795,7 @@ void main() {
     const flash = this.weatherLayer.tick(t, this.camera, this.renderer.domElement.height, this.controls.target)
     if (flash > 0 && !this.wasFlash) this.onLightning?.()
     this.wasFlash = flash > 0
+    this.flashNow = flash
     // the light follows the season's key
     const dt = Math.min(0.1, Math.max(0, t - this.lastT))
     this.lastT = t

@@ -347,6 +347,42 @@ button.plate:active {
 
 /* ---------- the rail ---------- */
 
+/* The rail's instruments are modelled (world/railScene.ts): a canvas behind the rail's DOM. While it is
+   up, the DOM's painted instruments are invisible; their words, hit targets and focus stay. */
+.rail-model {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: calc(var(--rail) + 44px);
+  z-index: 9;
+  pointer-events: none;
+}
+.rail.modelled {
+  background: none;
+  box-shadow: none;
+}
+.rail.modelled .dial,
+.rail.modelled .bulb,
+.rail.modelled .rs .shield,
+.rail.modelled .sw,
+.rail.modelled .furnace svg,
+.rail.modelled .printer svg {
+  opacity: 0;
+}
+.rail.modelled .rs.active::before,
+.rail.modelled .rs.active::after,
+.rail.modelled .printer::before {
+  display: none;
+}
+.rail.modelled .track.well,
+.rail.modelled .realms.well,
+.rail.modelled .printer {
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+}
+
 .rail {
   position: absolute;
   left: 0;

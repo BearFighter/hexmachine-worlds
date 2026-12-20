@@ -2851,3 +2851,271 @@ button.tape:hover {
   transform: none;
   max-width: calc(100% - min(40vw, 500px) - 80px);
 }
+
+/* ------------------------------------------------------------------ how the campaign stands
+ * Damon, 2026-12-19: the top "showed the same information for both players", the bottom repeated it,
+ * and "rounded boxes for everything" read as a cheap digital game. The top now states the campaign once,
+ * lettered on the dark with no box: land, victories, omens, tier, scenario. The rail keeps one date, one
+ * prompt, the tape and the furnace, lettered on the wood.
+ */
+.standing {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  width: min(1040px, calc(100% - 48px));
+  padding: 14px 0 0;
+  color: var(--gilt);
+  text-shadow: 0 2px 6px #000, 0 0 18px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
+}
+.standing button {
+  pointer-events: auto;
+}
+.st-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+}
+.st-side {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: 1 1 0;
+  min-width: 0;
+  text-align: left;
+  opacity: 0.78;
+  transition: opacity 0.4s;
+}
+.st-side.right {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+.st-side.to-move {
+  opacity: 1;
+}
+.st-side .shield {
+  flex: none;
+  filter: drop-shadow(0 4px 10px #000);
+}
+.st-side.to-move .shield {
+  filter: drop-shadow(0 0 14px rgba(255, 170, 70, 0.75)) drop-shadow(0 4px 10px #000);
+}
+.st-who,
+.st-tally > span,
+.st-branch {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.st-who b {
+  font: 700 30px/1 var(--display);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.standing i {
+  font: 500 9.5px/1.2 var(--label);
+  font-style: normal;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: #b9a476;
+  margin-top: 4px;
+}
+.st-who i.guardian {
+  color: #8cc0ee;
+}
+.st-who i.corruptor {
+  color: #ee8a70;
+}
+.st-tally {
+  display: flex;
+  gap: 18px;
+  padding: 0 4px;
+}
+.st-tally > span {
+  align-items: center;
+}
+.st-tally b {
+  font: 700 28px/1 var(--display);
+  color: #fff1cf;
+}
+.st-branch {
+  padding: 0 14px;
+  border-left: 1px solid rgba(214, 172, 92, 0.35);
+}
+.st-side.right .st-branch {
+  border-left: 0;
+  border-right: 1px solid rgba(214, 172, 92, 0.35);
+}
+.st-branch b,
+.st-scn b {
+  font: 700 19px/1.05 var(--display);
+  white-space: nowrap;
+}
+.st-mid {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding-top: 2px;
+}
+.st-tiers {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  font: 600 15px/1 var(--fell);
+  color: #7d6c4a;
+}
+.st-tiers span {
+  min-width: 18px;
+  text-align: center;
+}
+.st-tiers .past {
+  color: #b9a476;
+}
+.st-tiers .now {
+  font-size: 26px;
+  color: #fff1cf;
+  text-shadow: 0 0 14px rgba(255, 160, 60, 0.9), 0 2px 6px #000;
+}
+.st-scn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: inherit;
+  text-shadow: inherit;
+}
+button.st-scn:hover:not(:disabled) b {
+  color: #fff1cf;
+}
+.st-scn:disabled {
+  cursor: default;
+}
+/* the land: each realm's colour against the unclaimed ground, an enamel line let into gold */
+.st-land {
+  display: flex;
+  height: 10px;
+  margin-top: 12px;
+  border: 1px solid #000;
+  box-shadow: 0 0 0 1px var(--gilt-line), 0 4px 12px rgba(0, 0, 0, 0.8);
+  background: #0b0907;
+}
+.st-land span {
+  position: relative;
+  flex-basis: 0;
+  min-width: 0;
+  transition: flex-grow 1.2s cubic-bezier(0.2, 0.7, 0.3, 1);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), inset 0 -2px 0 rgba(0, 0, 0, 0.3), 0 0 12px rgba(255, 220, 160, 0.25);
+  filter: saturate(1.25) brightness(1.2);
+}
+.st-land span.free {
+  box-shadow: none;
+}
+.st-land b {
+  position: absolute;
+  top: 16px;
+  left: 0;
+  font: 600 10px/1 var(--label);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #b9a476;
+  white-space: nowrap;
+}
+.st-land span.free b {
+  left: 50%;
+  transform: translateX(-50%);
+  color: #7d6c4a;
+}
+.st-land span:last-child b {
+  left: auto;
+  right: 0;
+}
+.table:has(.rim-sheet) .standing {
+  left: 24px;
+  transform: none;
+  width: calc(100% - min(40vw, 500px) - 96px);
+}
+.table:has(.rim-sheet) .st-tally,
+.table:has(.rim-sheet) .st-branch {
+  display: none;
+}
+
+/* the rail: lettered on the wood, no boxes */
+.rail .printer {
+  display: none;
+}
+.rail .tape-slot {
+  margin-left: 0;
+}
+.rail .tape {
+  clip-path: polygon(0 12%, 6px 0, calc(100% - 9px) 0, 100% 18%, calc(100% - 6px) 36%, 100% 55%, calc(100% - 8px) 74%, 100% 100%, 5px 100%, 0 82%, 4px 50%);
+}
+.rail .plate.rail-menu,
+.rail .date-plate {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  border-radius: 0;
+}
+.rail .plate.rail-menu::before,
+.rail .plate.rail-menu::after {
+  display: none;
+}
+.rail .plate.rail-menu {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--gilt-line);
+}
+.rail .plate.rail-menu:hover {
+  color: #fff1cf;
+}
+.rail .date-plate {
+  padding: 0 6px 0 0;
+  font-size: 28px;
+  text-align: left;
+}
+.rail .date-plate small {
+  text-align: left;
+  margin-top: 6px;
+}
+.rail .readout.well {
+  background: none;
+  border: 0;
+  border-left: 1px solid var(--gilt-line);
+  border-radius: 0;
+  box-shadow: none;
+  padding-left: 22px;
+  max-width: none;
+  flex: 1 1 320px;
+}
+.rail .readout p {
+  font: 400 15px/1.3 var(--body);
+  letter-spacing: 0.01em;
+  color: #cdbf9f;
+}
+.rail .readout h2 {
+  font-size: 26px;
+}
+/* an order: words in ember light with a rule under them, not an orange button */
+.rail .order {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid #ff9a3c;
+  box-shadow: 0 10px 14px -10px rgba(255, 120, 40, 0.8);
+  padding: 0;
+}
+.rail .order span {
+  background: none;
+  box-shadow: none;
+  padding: 6px 8px 5px;
+  font: 700 19px/1.1 var(--display);
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: #ffe2b0;
+  text-shadow: 0 0 12px rgba(255, 130, 40, 0.85), 0 2px 3px #000;
+}

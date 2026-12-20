@@ -427,6 +427,15 @@ These are rulings on how the campaign is shown, not on its rules.
   shadow closes the picture. The rail is dark walnut lit in pools by the furnace and its lamps; its cast
   pieces are tarnished bronze; the season dial is dark enamel lettered in gilt; the furnace's words burn
   in the fire. Paper is browned vellum. The top strip moves aside when a sheet lies on the rim.
+- **The table says how the campaign stands, once** (Damon, 2026-12-19: the top "showed the same
+  information for both players", the bottom repeated it, two things said it was spring, and "rounded
+  boxes for everything" read as a cheap digital game). In an Oblivion campaign the top is the standing,
+  lettered on the dark with no box: each realm's shield, name and Agenda, battles won and Omen draws held;
+  the tree's five tiers with the present one lit; the scenario to be played, named once when both share it
+  and on each side when their branches differ (tiers 2 to 4); and a line of land, each realm's tiles
+  against the unclaimed. The rail keeps one date, one prompt (whose move and what to do), the tape, two
+  switches and the furnace, lettered on the wood. The season dial, tier lamps, realm shields, printer box
+  and "press to read" caption are gone from it. Open war (three or more) keeps its round lamps and realms.
 - **No flat coast** (Damon, 2026-12-19: "3 coast lines in this map are long flat edges ... make this
   impossible and add extra tiles if needed to make it not look like a geometric shape"): a hard rule of the
   layer. A flat run is a row of shore tiles with open sea all along one side. Wherever one is longer than

@@ -277,8 +277,8 @@ export default function CampaignScreen({ campaign, dispatch, display }: Props) {
       hint = !next
         ? 'Your scenario for this tier is played. Declare a claim on a lit tile beside your land, or press the furnace twice to hold.'
         : next.hexId
-          ? `${next.scenario.name} (Oblivion ${next.scenario.page}) is yours to play: declare your claim on its tile, under the light.`
-          : `${next.scenario.name} (Oblivion ${next.scenario.page}) is yours to play. Declare a claim on a lit tile beside your land: it is fought if a player of the other Agenda stops you there.`
+          ? 'Declare your claim on the tile under the light, or press the furnace twice to hold.'
+          : 'Declare a claim on a lit tile beside your land: your scenario is fought if the other Agenda stops you there.'
     }
   } else {
     lines = ['End', 'turn']
@@ -385,7 +385,6 @@ export default function CampaignScreen({ campaign, dispatch, display }: Props) {
       <div className="rail">
         <div className="rail-top">
           <Ticker entries={stories} open={gazetteOpen} onToggle={() => setGazetteOpen((o) => !o)} notice={battleNotice} />
-          <span className="cap rail-gazette-cap">{gazetteOpen ? 'Gazette · press to put away' : 'Gazette · press to read'}</span>
           {frames.length > 1 && (
             <button
               type="button"
@@ -411,7 +410,6 @@ export default function CampaignScreen({ campaign, dispatch, display }: Props) {
           </button>
         </div>
         <div className="rail-row">
-          <SeasonDial calendar={calendar} />
           <div className="dateblock">
             <span
               className="date-plate brassm engrave"
@@ -420,14 +418,17 @@ export default function CampaignScreen({ campaign, dispatch, display }: Props) {
               {dateText}
               <small>Year {calendar.year}</small>
             </span>
-            <RoundTrack campaign={campaign} />
+            {/* an Oblivion campaign's tier and realms are told once, at the top (OblivionBar) */}
+            {!campaign.oblivion && <RoundTrack campaign={campaign} />}
           </div>
-          <Realms
-            campaign={campaign}
-            onPick={(p) => {
-              if (p.capitalHexId) show(p.capitalHexId)
-            }}
-          />
+          {!campaign.oblivion && (
+            <Realms
+              campaign={campaign}
+              onPick={(p) => {
+                if (p.capitalHexId) show(p.capitalHexId)
+              }}
+            />
+          )}
           <Readout
             campaign={campaign}
             hex={selectedHex}
@@ -579,11 +580,11 @@ function Readout({ campaign, hex, active, hint, canMarch, canFound, onMarch, onF
   if (!hex) {
     return (
       <div className="readout well idle">
-        {campaign.winter ? <span className="readout-frost">❄</span> : <Shield heraldry={active.heraldry} size={34} />}
+        {/* an Oblivion campaign's shields and Agendas stand at the top: here only whose move it is */}
+        {campaign.winter ? <span className="readout-frost">❄</span> : !campaign.oblivion && <Shield heraldry={active.heraldry} size={34} />}
         <div>
           <h2>
-            {campaign.winter ? (campaign.winter === 'autumn' ? 'The Autumn Equinox' : 'The Winter') : active.name}
-            {!campaign.winter && agendaOf(campaign, active.id) && <small>{AGENDAS[agendaOf(campaign, active.id)!].label}</small>}
+            {campaign.winter ? (campaign.winter === 'autumn' ? 'The Autumn Equinox' : 'The Winter') : campaign.oblivion ? `${active.name} to move` : active.name}
           </h2>
           <p>{hint}</p>
         </div>

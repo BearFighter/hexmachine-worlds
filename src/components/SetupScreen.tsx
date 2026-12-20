@@ -256,17 +256,6 @@ export default function SetupScreen({ onStart }: Props) {
           </label>
         </section>
 
-        <section className="panel setup-battle-entry">
-          <h2 className="panel-title">Learn MkIV on the table</h2>
-          <p className="muted">
-            Two-player learning battles with 3D models: Mk3 Battlegroup Boxes and Legacy armies
-            played by the MkIV rules, passed between players with a copy-paste battle code.
-          </p>
-          <a className="setup-battle-link" href="?battle=1">
-            Open the 2-player MkIV battle trainer
-          </a>
-        </section>
-
         {editing !== null && (
           <HeraldryEditor
             title={players[editing].name || `Player ${editing + 1}`}

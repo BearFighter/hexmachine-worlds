@@ -10,7 +10,6 @@ Every rule in the app comes from one of these files. Page numbers are the printe
 | mighty-empires-1990-p51-64.md | Tabletop Battles, Casualty Recovery, Campaign World, Names, Chronicles, Scouting Charts |
 | mighty-empires-white-dwarf-extras.md | White Dwarf articles: pirates, bridges, wilderness locations, mines, siege train, temples, agents, errata |
 | oblivion-campaign.md | WARMACHINE: Oblivion (PP 2018): campaign system, Stygian Prophecies scenario tree and scenarios |
-| warmachine-mkiv/README.md | WARMACHINE MkIV (PP/Steamforged) + Warmachine Academy MkIV unit cards: sources for the `?battle=1` 2-player learning trainer (turn structure, focus, movement, attacks; Mk3 battlegroup box contents; legacy presets) |
 
 ## Errata in force
 - **p39 Winter Quarters, first paragraph**: the handwritten replacement on the scanned rulebook page is the

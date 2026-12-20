@@ -5,3 +5,7 @@ dist/
 source_assets/
 tools/tile_pipeline/out/
 assets/tiles/
+
+# Ripped Warmachine Tactics assets (multi-GB, local only; see Warmachine Tactics/README.md)
+Warmachine Tactics/*
+!Warmachine Tactics/README.md

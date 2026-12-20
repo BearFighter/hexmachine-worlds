@@ -1,0 +1,40 @@
+# Warmachine MkIV — battle trainer rules sources
+
+The 2-player learning trainer (`?battle=1`, `src/battle/`) implements only the
+fundamentals below. Spells, feats, power attacks, special abilities and AoE
+blast damage are shown on unit cards for reference and are **not** automated.
+Where this trainer simplifies (movement measured centre-to-centre; fixed 8"
+deployment zones), the UI says so.
+
+## Sources
+
+| Topic | Source |
+|---|---|
+| Turn structure (Maintenance → Control → Activation), focus replenish/power-up/allocation, movement options (Advance/Run/Charge/Aim), charge rules, attack/damage rolls, distances | WARMACHINE MkIV Core Rules summary reproduced at <https://threemountaingames.com/warmachine-rules> (wording follows the official MkIV rulebook, Privateer Press / Steamforged) |
+| Boosted rolls roll one extra die and drop the lowest | Same rules summary (Additional Dice and Boosted Rolls); cross-checked against multiple MkIV references |
+| Deployment zone 8" | Standard MkIV deployment (trainer setting `DEPLOY_IN = 8` in `src/battle/engine.ts`); official scenarios vary — change there if your scenario differs |
+| Table 48" × 48" | MkIV core rules ("typically 4' × 4'") |
+| Unit stats, weapons, abilities, base sizes (all 41 roster units) | Warmachine Academy MkIV model pages, <https://warmachineacademy.miraheze.org> — harvested 2026-12-20 by `Warmachine Tactics/tools/harvest_academy_stats.py` into `src/battle/roster.json` (each unit records its Academy page title) |
+| Mk3 Battlegroup Box contents | Retail box listings: Cygnar (Maddox/Firefly/Lancer/Ironclad), Khador (Kozlov/Juggernaut/Decimator), Cryx (Agathia/Deathripper/Slayer/Reaper), Protectorate (Malekus/Repenter/Revenger/Castigator), Retribution (Helynna/Chimera/Griffon/Manticore) — Firestorm Games / Abyss Game Store / Privateer Press box sheets |
+| Legacy battlegroup presets | Built from the same published MkIV cards (Warmachine Academy Legacy faction pages) |
+
+## Known substitutions (no published MkIV card found on Academy)
+
+These are labeled in the app roster (`proxyNote`) — nothing here is invented stats:
+
+- **Haley** and **Coleman Stryker (caster)** have no Academy pages → Cygnar legacy caster is
+  **Lieutenant Allister Caine (Caine1)**; Maddox's proxy model is the Haley model.
+- **Lord Kozlov** (Khador Mk3 box caster) has no Academy page → both Khador presets field
+  **Kommandant Sorscha Kratikoff** (published card); the box contents are documented on the army card.
+- **Castigator** has no Academy page and no model in the rip → box heavy slot uses the published
+  **Avatar of Menoth** card with an Extreme Crusader proxy model, labeled in-app.
+
+## Models
+
+3D models and textures were ripped from *Warmachine Tactics* (see
+`Warmachine Tactics/README.md`) and prepared by
+`Warmachine Tactics/tools/prep_battle_models.py` into `public/battle/models/`
+(GLBs copied as exported; textures resized to ≤1024px WebP). Units with no model
+in the rip (Maddox, Firefly, Agathia, Malekus, Castigator, Helynna, Griffon, Caine)
+use renamed proxy models, labeled on their cards. Chimera and Manticore have no
+textures in the rip and render with flat GLB materials.

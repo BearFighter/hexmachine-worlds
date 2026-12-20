@@ -232,25 +232,30 @@ site does "what the fucking thing does", pick a balanced amount from the data, a
 information. it's just known". So every choice below is **Claude's, made at his direction**, and he may
 strike any of it. Code: `src/campaign/sites.ts`.
 
-| Site | Where it comes from | Held at the Winter |
+| Site | Where it comes from | What it does |
 |---|---|---|
-| Colossus Foundry (a city) | Damon's example. Built like the WD Siege Train (made in advance, in a city or fortress); paid out like the WD Meteoric Iron mine (equips the army once a year) | the holder's army +5 points (one reinforcement step), free |
-| Iron Mine | WD Mines Chart 2-4: base metals, "two gold crowns revenue each year" | +2 crowns |
-| Gold Mine | WD Mines Chart 5: precious metals, "three gold crowns each year" | +3 crowns |
+| Colossus Foundry (a city) | Damon, 2026-12-20: "Colossus foundries enable the most powerful units in Warmachine, there can't be like 7 of them in a 4 player game" | Only a realm holding one may field colossals and gargantuans (on this map; Recon and Skirmish allow none anyway). The battle sheet says who may |
+| Iron Mine | WD Mines Chart 2-4: base metals, "two gold crowns revenue each year" | +2 crowns at the Winter |
+| Gold Mine | WD Mines Chart 5: precious metals, "three gold crowns each year" | +3 crowns at the Winter |
 
 - **Known from the start:** a shaft of galvanic light over each site, its name lettered on the map, and its
   effect in the hex panel and hover plate.
-- **How many:** one a player, while the neutral islands last. A site pays 2-3 crowns or 5 points a year,
-  against 4 crowns a round from a capital alone: worth a voyage, not enough to settle the war.
+- **How many:** one site a player, while the neutral islands last. Of those, one Colossus Foundry for every
+  four players, at least one (`foundriesFor`: 2-7 players 1, 8-11 players 2, 20 players 5); the rest are
+  mines, iron and gold in turn.
 - **Where:** on neutral islands only, one an island, so taking one means putting to sea. Each goes where its
-  two nearest capitals are as nearly the same distance away as possible: no player starts next door to one.
-- **Mines** stand only on mountainous ground (WD Mines rule 1): highland, or a Hexton hills tile. Small neutral
-  islands seldom have any, so most sites come out as foundries: over 20 test maps, 97 foundries, 9 iron mines,
-  4 gold mines.
-- Sites are taken like any hex (the holder is whoever holds the tile); a razed site pays nothing.
-- Checked: `scripts/dev/island-chain-test.ts` (count, one an island, neutral land, mines on mountainous
-  ground, the foundry a city, the Winter payout through the reducer) and in the browser (4 players: four
-  foundries, each 8-13 hexes from the two nearest capitals, shaft, hover plate, panel text, no console errors).
+  two nearest capitals are as nearly the same distance away as possible; the foundries take the fairest
+  spots first.
+- **Terrain to fit (Damon: "add terrain to fit the new things"):** a mine stands on mountainous ground (WD
+  Mines rule 1). Where its hex is not, it is laid as a Hexton hills tile (AH01-06), only on a hex with plain
+  land on every edge, so the hills join their neighbours as the old tile did. Each neutral island is laid
+  again (up to 24 times) until it has such a hex. A foundry is shown with a city tile.
+- Over 20 test maps: 25 foundries, 50 iron mines, 35 gold mines; every site placed.
+- Sites are taken like any hex (the holder is whoever holds the tile); a razed site does nothing.
+- Checked: `scripts/dev/island-chain-test.ts` (count, foundries per player count, one an island, neutral
+  land, mines on mountainous ground, the foundry a city, colossals only for the foundry's holder, the Winter
+  payout through the reducer) and in the browser (4 players: one foundry, two iron mines and a gold mine on
+  hills tiles that join their coasts cleanly; shaft, hover plate; no console errors).
 
 ## Open questions for Damon
 

@@ -8,6 +8,7 @@ import { battlefieldText, encounterForPoints, WEATHER_BATTLE_EFFECTS, WEATHER_NA
 import { placeName } from '../campaign/gazette'
 import { calendarOf } from '../campaign/weather'
 import { Shield } from './Heraldry'
+import { mayFieldColossals } from '../campaign/sites'
 
 interface Props {
   campaign: Campaign
@@ -134,6 +135,13 @@ export default function BattleOrders({ campaign, dispatch, rolls, onRoll, onMini
                   {level.name} · {level.points} points
                 </b>{' '}
                 {level.note} Both players build to this level: up to 4 points under, never over.
+                {campaign.hexes.some((h) => h.site === 'colossusFoundry') && level.points > 50 && (() => {
+                  // island chains (campaign/sites.ts): colossals and gargantuans only for a realm holding a foundry
+                  const may = [attacker, defender].filter((p) => mayFieldColossals(campaign, p.id)).map((p) => p.name)
+                  return may.length
+                    ? ` Colossals and gargantuans: only ${may.join(' and ')}, who hold${may.length === 1 ? 's' : ''} a Colossus Foundry.`
+                    : ' Colossals and gargantuans: neither side holds a Colossus Foundry, so neither may field them.'
+                })()}
                 {level.points === 100 &&
                   ' At 100 points you may agree to play Total War instead: each player adds 1–3 free huge-based Cohort models and battle engines.'}
               </dd>

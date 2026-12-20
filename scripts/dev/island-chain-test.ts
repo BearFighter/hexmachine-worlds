@@ -15,6 +15,7 @@
  */
 import { defaultHeraldry } from '../../src/campaign/data'
 import { campaignReducer } from '../../src/campaign/engine'
+import { mountainous, SITES } from '../../src/campaign/sites'
 import type { Campaign } from '../../src/campaign/types'
 import { edgeAt, TILES } from '../../src/world/catalog'
 import { distance, key, neighbor, neighbors, opposite, parseKey, type Axial } from '../../src/world/hexgrid'
@@ -170,6 +171,33 @@ for (const { players, s } of CASES.slice(0, 2)) {
     check(c.players.every((p) => land.has(p.capitalHexId)), `${tag}: every capital on land`)
     check(c.players.every((p) => c.hexes.find((h) => h.id === p.capitalHexId)?.island?.neutral === false), `${tag}: every capital on a home island`)
     check(c.hexes.every((h) => h.island), `${tag}: every land hex knows its island`)
+    // Sites (campaign/sites.ts): one a player while neutral islands last, one an island, on neutral land,
+    // mines on highland, the foundry a city; and they pay out at the Winter
+    const sites = c.hexes.filter((h) => h.site)
+    const neutralIslands = new Set(c.hexes.filter((h) => h.island?.neutral).map((h) => h.island!.index)).size
+    check(sites.length === Math.min(players, neutralIslands), `${tag}: ${sites.length} sites for ${players} players and ${neutralIslands} neutral islands`)
+    check(new Set(sites.map((h) => h.island!.index)).size === sites.length, `${tag}: two sites on one island`)
+    for (const h of sites) {
+      check(h.island?.neutral, `${tag}: site ${h.id} on a neutral island`)
+      check(!SITES[h.site!].highlandOnly || mountainous(h), `${tag}: mine ${h.id} on highland or hills`)
+      if (SITES[h.site!].settlement) check(h.settlement === SITES[h.site!].settlement, `${tag}: ${SITES[h.site!].name} stands in a ${SITES[h.site!].settlement}`)
+    }
+    if (sites.length) {
+      const w = JSON.parse(JSON.stringify(c)) as Campaign
+      const p0 = w.players[0]
+      for (const h of w.hexes) if (h.site) h.owner = p0.id
+      w.winter = 'autumn'
+      const army = w.armies.find((x) => x.playerId === p0.id)
+      const beforeWC = p0.warChest
+      const beforePts = army?.points ?? 0
+      const after = campaignReducer(w, { type: 'ADVANCE_WINTER' }) as Campaign
+      const crowns = sites.reduce((n, h) => n + SITES[h.site!].winterCrowns, 0)
+      const pts = sites.reduce((n, h) => n + SITES[h.site!].winterPoints, 0)
+      const p1 = after.players[0]
+      check(p1.warChest >= beforeWC + crowns, `${tag}: sites pay ${crowns} WC at the Winter (${beforeWC} -> ${p1.warChest})`)
+      const a1 = after.armies.find((x) => x.playerId === p0.id)
+      if (a1) check(a1.points === Math.min(100, beforePts + pts), `${tag}: foundries add ${pts} points at the Winter (${beforePts} -> ${a1.points})`)
+    }
     // saved and loaded as JSON (storage.ts), the sea hexes come back whole
     const again = JSON.parse(JSON.stringify(c)) as Campaign
     check(JSON.stringify(again.waters) === JSON.stringify(c.waters), `${tag}: sea hexes survive a save`)

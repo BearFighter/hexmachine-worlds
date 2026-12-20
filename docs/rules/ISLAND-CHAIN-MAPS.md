@@ -224,6 +224,34 @@ camera. The spokes end with the outer script.
   sea with surf along each coast and no seam at any sea hex; held sea hexes drawn in their realm's colour
   with frontiers, a clicked sea hex ringed white, seen from the resting overview and close to the water.
 
+## 9. Sites: settlements with something built in
+
+Damon, 2026-12-20: "we need settlements that have things like a colossus foundry built into them already
+that make them worth traveling to and fighting over". He then directed: seed the list with what exists, a
+site does "what the fucking thing does", pick a balanced amount from the data, and sites are "map
+information. it's just known". So every choice below is **Claude's, made at his direction**, and he may
+strike any of it. Code: `src/campaign/sites.ts`.
+
+| Site | Where it comes from | Held at the Winter |
+|---|---|---|
+| Colossus Foundry (a city) | Damon's example. Built like the WD Siege Train (made in advance, in a city or fortress); paid out like the WD Meteoric Iron mine (equips the army once a year) | the holder's army +5 points (one reinforcement step), free |
+| Iron Mine | WD Mines Chart 2-4: base metals, "two gold crowns revenue each year" | +2 crowns |
+| Gold Mine | WD Mines Chart 5: precious metals, "three gold crowns each year" | +3 crowns |
+
+- **Known from the start:** a shaft of galvanic light over each site, its name lettered on the map, and its
+  effect in the hex panel and hover plate.
+- **How many:** one a player, while the neutral islands last. A site pays 2-3 crowns or 5 points a year,
+  against 4 crowns a round from a capital alone: worth a voyage, not enough to settle the war.
+- **Where:** on neutral islands only, one an island, so taking one means putting to sea. Each goes where its
+  two nearest capitals are as nearly the same distance away as possible: no player starts next door to one.
+- **Mines** stand only on mountainous ground (WD Mines rule 1): highland, or a Hexton hills tile. Small neutral
+  islands seldom have any, so most sites come out as foundries: over 20 test maps, 97 foundries, 9 iron mines,
+  4 gold mines.
+- Sites are taken like any hex (the holder is whoever holds the tile); a razed site pays nothing.
+- Checked: `scripts/dev/island-chain-test.ts` (count, one an island, neutral land, mines on mountainous
+  ground, the foundry a city, the Winter payout through the reducer) and in the browser (4 players: four
+  foundries, each 8-13 hexes from the two nearest capitals, shaft, hover plate, panel text, no console errors).
+
 ## Open questions for Damon
 
 Every item is undecided; the prototype leaves each as a setting or a blank.

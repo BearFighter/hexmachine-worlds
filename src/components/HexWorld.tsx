@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Campaign } from '../campaign/types'
 import { PACKS, SETTLEMENTS, WEATHER_NAMES } from '../campaign/data'
 import { legendaryOf } from '../campaign/map'
+import { builtSiteOf } from '../campaign/sites'
 import { siteOf } from '../campaign/oblivion'
 import { weatherMap } from '../campaign/weather'
 import { WorldRenderer } from '../world/renderer'
@@ -136,7 +137,7 @@ function HoverPlate({ campaign, hexId, x, y }: { campaign: Campaign; hexId: stri
   const hex = campaign.hexes.find((h) => h.id === hexId)
   if (!hex) return null
   const settled = hex.settlement !== 'none' && hex.settlement !== 'barren'
-  const title = legendaryOf(hex) ?? (hex.razed ? 'Ruins' : settled ? SETTLEMENTS[hex.settlement].label : PACKS[hex.pack].label)
+  const title = legendaryOf(hex) ?? builtSiteOf(hex)?.name ?? (hex.razed ? 'Ruins' : settled ? SETTLEMENTS[hex.settlement].label : PACKS[hex.pack].label)
   const owner = hex.owner ? campaign.players.find((p) => p.id === hex.owner) : null
   const army = campaign.oblivion ? undefined : campaign.armies.find((a) => a.hexId === hex.id)
   const armyOwner = army ? campaign.players.find((p) => p.id === army.playerId) : null

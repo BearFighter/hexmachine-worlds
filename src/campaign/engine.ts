@@ -1,4 +1,5 @@
 import type { Army, BattleRecord, Campaign, Heraldry, Hex, LogEntry, LogKind, Player, SetupConfig } from './types'
+import { paySites } from './sites'
 import { generateIslandChainMap, generateMap, hexDistance, landNeighbors, legendaryOf, pickSettlementTile, placePortal, portalSites, setsForPlayers } from './map'
 import {
   AGENDAS,
@@ -782,6 +783,11 @@ function advanceWinter(c: Campaign): Campaign {
       if (!sites.length) continue
       p.warChest += 2 * sites.length
       addLog(next, 'income', `${p.name} holds ${sites.map((h) => legendaryOf(h)).join(', ')} through the winter: +${2 * sites.length} WC (now ${p.warChest}).`)
+    }
+    // island chains: sites with something built in pay out (campaign/sites.ts)
+    for (const p of next.players) {
+      const line = paySites(next, p)
+      if (line) addLog(next, 'income', line)
     }
     snapshot(next)
     return next

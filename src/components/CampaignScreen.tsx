@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Dispatch } from 'react'
 import type { Action } from '../campaign/engine'
+import { allied, raiseSites, returningPoints } from '../campaign/engine'
 import type { Campaign, Hex, Player } from '../campaign/types'
 import { calendarOf, weatherMap } from '../campaign/weather'
 import { battlefieldText, PACKS, SETTLEMENTS, WEATHER_NAMES } from '../campaign/data'
 import { placeKind } from '../campaign/gazette'
 import { hexDistance, legendaryOf } from '../campaign/map'
-import { AGENDAS, challengers, claimTargets, missionAt, objectiveOf, sameSide, SCENARIO, siteOf } from '../campaign/oblivion'
+import { AGENDAS, challengers, claimTargets, missionAt, objectiveOf, SCENARIO, siteOf } from '../campaign/oblivion'
 import OblivionBar from './OblivionBar'
 import OpenWarBar from './OpenWarBar'
 import { hasSeenHelp, markHelpSeen } from '../campaign/storage'
@@ -188,6 +189,9 @@ export default function CampaignScreen({ campaign, dispatch, display }: Props) {
   const activeArmy = campaign.armies.find((a) => a.playerId === activePlayer.id)
   const armyHex = activeArmy ? campaign.hexes.find((h) => h.id === activeArmy.hexId) : undefined
   const canMove = !!activeArmy && !activeArmy.movedThisTurn && !campaign.pendingBattle && !campaign.pendingClaim && !campaign.winter
+  // PROPOSALS.md P5: a destroyed army may be raised again on its player's turn
+  const raising =
+    campaign.phase === 'play' && !activeArmy && !!activePlayer.fallen && !campaign.pendingBattle && !campaign.pendingClaim && !campaign.winter
 
   const reachable = useMemo(() => {
     const set = new Set<string>()
@@ -195,13 +199,15 @@ export default function CampaignScreen({ campaign, dispatch, display }: Props) {
     if (campaign.pendingClaim) return new Set([campaign.pendingClaim.hexId])
     // an Oblivion campaign: nobody marches; the lit tiles are the ones this player may declare a claim on
     if (canMove && campaign.oblivion) return new Set(claimTargets(campaign, activePlayer.id))
+    // P5: the lit tiles are the settlements the army may be raised in
+    if (raising) return new Set(raiseSites(campaign, activePlayer.id))
     if (canMove && armyHex) {
-      // Oblivion p88: players of the same Agenda never face each other, so an ally's army bars the way
-      const allies = new Set(campaign.armies.filter((a) => a.playerId !== activePlayer.id && sameSide(campaign, a.playerId, activePlayer.id)).map((a) => a.hexId))
+      // allies never face each other (Oblivion p88; P5, p43), so an ally's army bars the way
+      const allies = new Set(campaign.armies.filter((a) => a.playerId !== activePlayer.id && allied(campaign, a.playerId, activePlayer.id)).map((a) => a.hexId))
       for (const hex of campaign.hexes) if (hexDistance(armyHex, hex) === 1 && !allies.has(hex.id)) set.add(hex.id)
     }
     return set
-  }, [campaign, canMove, armyHex, activePlayer.id])
+  }, [campaign, canMove, raising, armyHex, activePlayer.id])
   const capitalSites = useMemo(() => new Set(campaign.hexes.filter((h) => h.capitalSite).map((h) => h.id)), [campaign])
   const stories = useMemo(() => gazetteEntries(campaign), [campaign])
 
@@ -209,11 +215,11 @@ export default function CampaignScreen({ campaign, dispatch, display }: Props) {
   const canMarch = selectedHex !== null && !campaign.pendingClaim && reachable.has(selectedHex.id)
   const canFound = choosingCapitals && !!selectedHex?.capitalSite
 
-  const phase = choosingCapitals ? 'capital' : campaign.winter ? 'winter' : campaign.pendingBattle ? 'battle' : campaign.pendingClaim ? 'contest' : !activeArmy?.movedThisTurn ? 'march' : 'end'
+  const phase = choosingCapitals ? 'capital' : campaign.winter ? 'winter' : campaign.pendingBattle ? 'battle' : campaign.pendingClaim ? 'contest' : raising ? 'raise' : activeArmy && !activeArmy.movedThisTurn ? 'march' : 'end'
 
   function march(hexId: string) {
     audio.play('tileClack')
-    dispatch({ type: 'MOVE', hexId })
+    dispatch(raising ? { type: 'RAISE_ARMY', hexId } : { type: 'MOVE', hexId })
   }
   function found(hexId: string) {
     audio.play('ironThud')
@@ -260,6 +266,24 @@ export default function CampaignScreen({ campaign, dispatch, display }: Props) {
     mood = 'dark'
     press = () => show(claim.hexId)
     hint = `${who(claim.claimantId)} has declared a claim. ${claim.challengers.map(who).join(' or ')}: contest it, or let it go.`
+  } else if (phase === 'raise') {
+    const fallen = activePlayer.fallen!
+    const by = fallen.by ? campaign.players.find((p) => p.id === fallen.by) : undefined
+    const points = returningPoints(fallen.points)
+    if (canMarch && selectedHex) {
+      lines = ['Raise', 'the army']
+      press = () => march(selectedHex.id)
+    } else if (holdArmed) {
+      lines = ['Hold?', 'Press again']
+      press = endTurn
+    } else {
+      lines = ['Raise', 'or hold']
+      press = () => setHoldArmed(true)
+    }
+    caption = ''
+    hint = reachable.size
+      ? `Your army was destroyed. Pick a lit settlement to raise a new one of ${points} points${by ? `, allied with ${by.name} until the Winter` : ''}, or press the furnace twice to stay out this turn.`
+      : `Your army was destroyed, and there is no free settlement to raise a new one in this turn. Press the furnace twice to hold.`
   } else if (phase === 'march') {
     if (canMarch && selectedHex) {
       lines = [campaign.oblivion ? 'Claim' : 'March']
@@ -286,7 +310,11 @@ export default function CampaignScreen({ campaign, dispatch, display }: Props) {
     lines = ['End', 'turn']
     caption = ''
     press = endTurn
-    hint = campaign.oblivion ? 'The claim is settled. End the turn.' : 'The march is done. End the turn.'
+    hint = campaign.oblivion
+      ? 'The claim is settled. End the turn.'
+      : activeArmy
+        ? 'The march is done. End the turn.'
+        : 'Your army has been destroyed and has not been raised again. End the turn.'
   }
 
   // the open war's month stands at the top against the campaign's length (OpenWarBar): here, the season
@@ -603,7 +631,11 @@ function Readout({ campaign, hex, active, hint, canMarch, canFound, onMarch, onF
   const scenario = siteOf(campaign, hex.id)
   const mission = army && armyOwner && armyOwner.id !== active.id ? missionAt(campaign, hex.id, active.id, armyOwner.id) : null
   let order = ''
-  if (canMarch && campaign.oblivion) {
+  // P5: the active player has no army and is raising a new one here
+  const raising = !campaign.oblivion && !!active.fallen && !campaign.armies.some((a) => a.playerId === active.id)
+  if (canMarch && raising) {
+    order = `Raise — a new army of ${returningPoints(active.fallen!.points)} points here`
+  } else if (canMarch && campaign.oblivion) {
     const against = challengers(campaign, hex.id, active.id)
     const names = against.players.map((id) => campaign.players.find((p) => p.id === id)!.name)
     const fought = against.players.length ? missionAt(campaign, hex.id, active.id, against.players[0]) : null
@@ -613,6 +645,7 @@ function Readout({ campaign, hex, active, hint, canMarch, canFound, onMarch, onF
   } else if (canMarch) {
     if (mission && armyOwner) order = `March — fight ${SCENARIO[mission.scenario].name} against ${armyOwner.name}`
     else if (army && armyOwner && armyOwner.id !== active.id) order = `March — battle with ${armyOwner.name}${weather ? ` (${weather.toLowerCase()})` : ''}`
+    else if (owner && owner.id !== active.id && allied(campaign, active.id, owner.id)) order = `March — through ${owner.name}'s land`
     else if (hex.owner !== active.id) order = `March — take the ${placeKind(hex)}`
     else order = 'March — regroup here'
   }

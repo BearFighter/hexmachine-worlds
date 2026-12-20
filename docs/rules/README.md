@@ -10,6 +10,7 @@ Every rule in the app comes from one of these files. Page numbers are the printe
 | mighty-empires-1990-p51-64.md | Tabletop Battles, Casualty Recovery, Campaign World, Names, Chronicles, Scouting Charts |
 | mighty-empires-white-dwarf-extras.md | White Dwarf articles: pirates, bridges, wilderness locations, mines, siege train, temples, agents, errata |
 | oblivion-campaign.md | WARMACHINE: Oblivion (PP 2018): campaign system, Stygian Prophecies scenario tree and scenarios |
+| LEAGUE-RESEARCH.md | Research only, no rules: how published campaigns and real leagues run 2-20 players (2026-12-19) |
 
 ## Errata in force
 - **p39 Winter Quarters, first paragraph**: the handwritten replacement on the scanned rulebook page is the

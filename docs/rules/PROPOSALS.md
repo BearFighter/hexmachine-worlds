@@ -43,3 +43,36 @@ Tiles: AO02 Islands 01, AO03 Islands 02, AO04 Shipwrecks, AO05 Monstrous Fish, A
 AO07 Whirlpool, AO08 Sunken Temple, AO09 Pirate Temple.
 
 - Scattered in the open sea where the edges match, as scenery only (sea hexes are not campaign hexes).
+
+## P5. A destroyed army returns as an ally
+
+**Approved by Damon, 2026-12-19 ("Approve P5"). Built** (src/campaign/armies.ts, `RAISE_ARMY` in
+engine.ts; checked by scripts/dev/open-war-test.ts). Damon ruled (2026-12-19): "a destroyed army can come
+back as an ally of the person who destroyed them at half strength." He then asked Claude to answer the open
+questions ("Answer the questions"); the answers below are Claude's, approved as written.
+
+Claude's reading while building, not in the text below: raising the army is that turn's march, so it does
+not also march the turn it is raised.
+
+1. **Half of what:** half the army's points when it was destroyed, rounded up to the app's 5-point step,
+   never below 30. The 30-point floor is already the app's minimum, and the smallest MK4 encounter level.
+   An army at 30 to 60 points returns at 30; one at 100 returns at 50.
+2. **When:** on the destroyed player's next turn, so in a weekly league nobody sits out a week. The league
+   research found drop-outs to be the most-reported problem (LEAGUE-RESEARCH.md section 5). Coming back is
+   the destroyed player's choice. If they decline, they can still accept on any later turn.
+3. **Where:** as the book deploys new banners (p47 Deployment: "positioned in settlements within the
+   player's empire"), in a free settlement of their own, the capital first. With none, in a free settlement
+   of their ally's realm. With none of those either, it waits until one is free.
+4. **What being an ally means:** the book's temporary alliance (p43, result 5), applied between two
+   players:
+   - The allies cannot attack each other. Each marches through the other's land without taking it, and an
+     ally's army bars the hex it stands on. The app already runs these rules for Oblivion's Agendas
+     (`sameSide`).
+   - The returning player keeps their own tiles, revenue and turn, and may take tiles from anyone else.
+   - Standings are unchanged: each player is ranked on their own tiles, army and battles won.
+5. **When it ends:** at the next Winter (Autumn Equinox). p43 rule 7 has temporary alliances last "only for
+   the duration of the following campaign season". If the returned army is destroyed again, it returns as
+   the ally of whoever destroyed it that time, and the old alliance ends. Each alliance is between two
+   players only; two players allied to the same third player are not allied to each other.
+6. **No destroyer** (Rebellion, p40): the army returns at half strength in the same way, but allied to
+   nobody.

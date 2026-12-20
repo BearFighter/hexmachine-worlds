@@ -32,6 +32,7 @@ import {
 } from './gazette'
 import { calendarOf, MONTHS_PER_SEASON, weatherOnHex } from './weather'
 import { endYear, recover, rollEvents } from './events'
+import { destroyArmy, endAlliances, pactAllied, raiseSites, returningPoints } from './armies'
 
 export type Action =
   | { type: 'START'; config: SetupConfig }
@@ -47,6 +48,8 @@ export type Action =
   | { type: 'CHOOSE_CAPITAL'; hexId: string }
   | { type: 'SET_HERALDRY'; playerId: string; heraldry: Heraldry }
   | { type: 'ADVANCE_WINTER' }
+  /** PROPOSALS.md P5: a destroyed army is raised again, at half strength, in a settlement of raiseSites. */
+  | { type: 'RAISE_ARMY'; hexId: string }
 
 /** What the players may write down about a battle. Record keeping only. */
 export interface BattleNotes {
@@ -81,9 +84,20 @@ export function findHex(c: Campaign, id: string): Hex | undefined {
   return c.hexes.find((h) => h.id === id)
 }
 
-export function findArmy(c: Campaign, playerId: string): Army {
-  return c.armies.find((a) => a.playerId === playerId)!
+/** A player's army; none once it has been destroyed (Mighty Empires p27, p40). */
+export function findArmy(c: Campaign, playerId: string): Army | undefined {
+  return c.armies.find((a) => a.playerId === playerId)
 }
+
+/**
+ * Two players who never fight each other: the same Agenda in Oblivion (p88), or the temporary alliance a
+ * destroyed army comes back in (PROPOSALS.md P5, armies.ts).
+ */
+export function allied(c: Campaign, a: string, b: string): boolean {
+  return sameSide(c, a, b) || pactAllied(c, a, b)
+}
+
+export { raiseSites, returningPoints } from './armies'
 
 type LogExtra = Pick<LogEntry, 'hexId' | 'players' | 'story' | 'battle' | 'from'>
 
@@ -143,8 +157,8 @@ export function createCampaign(config: SetupConfig, perPlayer?: number): Campaig
   const sets = setsForPlayers(count)
   let seed = config.seed ?? Math.floor(Math.random() * 0x7fffffff)
   // Two players: an Oblivion campaign (Damon, 2026-12-19), on a map of one tile for every scenario of
-  // its tree and a capital each. More players: the open war over territory.
-  const oblivion = count <= OBLIVION_MAX_PLAYERS
+  // its tree and a capital each, or the open war if they choose it. More players: the open war over territory.
+  const oblivion = count <= OBLIVION_MAX_PLAYERS && config.mode !== 'open'
   let agendas: Agenda[] = config.players.map((p, i) => p.agenda ?? defaultAgenda(i))
   if (agendaSplitError(agendas)) agendas = config.players.map((_, i) => defaultAgenda(i))
   const size = oblivion ? oblivionLand(count) / count : perPlayer
@@ -340,8 +354,9 @@ function toShow(hex: Hex, settlement: Hex['settlement']): Pick<Hex, 'showTile' |
 function callBattle(next: Campaign, destId: string, attackerId: string, defenderId: string): void {
   const active = next.players.find((p) => p.id === attackerId)!
   const defender = next.players.find((p) => p.id === defenderId)!
-  const activeArmy = findArmy(next, attackerId)
-  const enemyArmy = findArmy(next, defenderId)
+  // a battle is called between two armies on the map
+  const activeArmy = findArmy(next, attackerId)!
+  const enemyArmy = findArmy(next, defenderId)!
   const destHex = findHex(next, destId)!
   const mission = missionAt(next, destId, attackerId, defenderId)
   const tree = mission ? SCENARIO[mission.scenario] : null
@@ -408,13 +423,13 @@ function takeTile(next: Campaign, active: Player, destHex: Hex): void {
  */
 function declareClaim(c: Campaign, destId: string): Campaign {
   const active = c.players[c.activePlayerIndex]
-  if (findArmy(c, active.id).movedThisTurn || c.pendingClaim || !claimTargets(c, active.id).includes(destId)) return c
+  if (findArmy(c, active.id)!.movedThisTurn || c.pendingClaim || !claimTargets(c, active.id).includes(destId)) return c
   const next = clone(c)
   const me = next.players[next.activePlayerIndex]
   const against = challengers(next, destId, me.id)
   if (!against.players.length) {
     takeTile(next, me, findHex(next, destId)!)
-    findArmy(next, me.id).movedThisTurn = true
+    findArmy(next, me.id)!.movedThisTurn = true
   } else if (against.forced) callBattle(next, destId, me.id, against.players[0])
   else {
     next.pendingClaim = { hexId: destId, claimantId: me.id, challengers: against.players }
@@ -440,7 +455,7 @@ function allowClaim(c: Campaign): Campaign {
   next.pendingClaim = null
   const me = next.players.find((p) => p.id === claim.claimantId)!
   takeTile(next, me, findHex(next, claim.hexId)!)
-  findArmy(next, me.id).movedThisTurn = true
+  findArmy(next, me.id)!.movedThisTurn = true
   return next
 }
 
@@ -455,33 +470,40 @@ function moveArmy(c: Campaign, destId: string): Campaign {
   if (!from || !dest || hexDistance(from, dest) !== 1) return c
 
   const next = clone(c)
-  const activeArmy = findArmy(next, active.id)
+  const activeArmy = findArmy(next, active.id)!
   const destHex = findHex(next, destId)!
-  const enemyArmy = next.armies.find((a) => a.playerId !== active.id && a.hexId === destId)
-  if (enemyArmy) {
-    callBattle(next, destId, active.id, enemyArmy.playerId)
+  const otherArmy = next.armies.find((a) => a.playerId !== active.id && a.hexId === destId)
+  // P5 (p43 temporary alliance): an ally's army bars the hex it stands on
+  if (otherArmy && allied(next, active.id, otherArmy.playerId)) return c
+  if (otherArmy) {
+    callBattle(next, destId, active.id, otherArmy.playerId)
     return next
   }
 
   activeArmy.hexId = destId
   activeArmy.movedThisTurn = true
-  if (destHex.owner !== active.id) takeTile(next, next.players[next.activePlayerIndex], destHex)
+  if (destHex.owner && destHex.owner !== active.id && allied(next, active.id, destHex.owner)) {
+    // P5 (p43): an ally's land is marched through, not taken
+    const ally = next.players.find((p) => p.id === destHex.owner)!
+    addLog(next, 'move', `${active.name} marches through ${placeName(next, destHex, ally.id)}, the land of ${active.allyOf === ally.id ? 'their ally' : 'an ally'} ${ally.name}.`, { hexId: destId, players: [active.id, ally.id] })
+  } else if (destHex.owner !== active.id) takeTile(next, next.players[next.activePlayerIndex], destHex)
   else addLog(next, 'move', `${active.name} regroups at ${placeName(next, destHex, active.id)}.`, { hexId: destId, players: [active.id] })
   return next
 }
 
+/**
+ * Mighty Empires p27 Defeated, rule 3 (Damon, 2026-12-19: "Use the book's rule"): a beaten defender
+ * retreats into an adjacent tile which is part of its own empire; with none, rule 4, it is destroyed (null).
+ * A tile with another army on it is not a place to retreat to. The book lets the player choose among several
+ * tiles; the app takes the first. Route rolls over mountains and rivers (rule 5) are not run.
+ */
 function findRetreatHex(c: Campaign, loserId: string, battleHexId: string): string | null {
   const battleHex = findHex(c, battleHexId)!
   const occupied = new Set(c.armies.map((a) => a.hexId))
-  const candidates = landNeighbors(new Map(c.hexes.map((h) => [h.id, h])), battleHex).filter(
-    (h) => !occupied.has(h.id),
+  const owned = landNeighbors(new Map(c.hexes.map((h) => [h.id, h])), battleHex).filter(
+    (h) => !occupied.has(h.id) && h.owner === loserId,
   )
-  const owned = candidates.filter((h) => h.owner === loserId)
-  if (owned.length) return owned[0].id
-  const unowned = candidates.filter((h) => h.owner === null)
-  if (unowned.length) return unowned[0].id
-  if (candidates.length) return candidates[0].id
-  return null
+  return owned.length ? owned[0].id : null
 }
 
 function resolveBattle(c: Campaign, side: 'attacker' | 'defender', notes: BattleNotes = {}): Campaign {
@@ -492,8 +514,9 @@ function resolveBattle(c: Campaign, side: 'attacker' | 'defender', notes: Battle
   const loserId = side === 'attacker' ? pb.defenderId : pb.attackerId
   const winner = next.players.find((p) => p.id === winnerId)!
   const loser = next.players.find((p) => p.id === loserId)!
-  const winnerArmy = findArmy(next, winnerId)
-  const loserArmy = findArmy(next, loserId)
+  // both armies stand on the map while their battle waits
+  const winnerArmy = findArmy(next, winnerId)!
+  const loserArmy = findArmy(next, loserId)!
   const hex = findHex(next, pb.hexId)!
 
   const winnerBefore = winnerArmy.points
@@ -501,17 +524,23 @@ function resolveBattle(c: Campaign, side: 'attacker' | 'defender', notes: Battle
   winnerArmy.points = Math.min(MAX_POINTS, winnerArmy.points + WIN_BONUS)
   loserArmy.points = Math.max(MIN_POINTS, loserArmy.points - LOSS_PENALTY)
 
-  const attackerArmy = findArmy(next, pb.attackerId)
+  const attackerArmy = findArmy(next, pb.attackerId)!
   attackerArmy.movedThisTurn = true
 
   // in an Oblivion campaign nobody marches, so no army moves up or falls back
   if (!next.oblivion) winnerArmy.hexId = pb.hexId
-  const retreatId = next.oblivion ? null : findRetreatHex(next, loserId, pb.hexId)
+  // p27 Defeated, rule 2: a beaten attacker goes back to the tile it came from, which is where it still
+  // stands (the battle is called before it marches in). Rules 3-4: a beaten defender retreats into an
+  // adjacent tile of its own empire, or is destroyed.
+  const loserDefends = loserId === pb.defenderId
+  const retreatId = next.oblivion || !loserDefends ? null : findRetreatHex(next, loserId, pb.hexId)
   if (retreatId) loserArmy.hexId = retreatId
+  const destroyed = !next.oblivion && loserDefends && !retreatId
+  if (destroyed) destroyArmy(next, loserId, winnerId)
 
   const heldBefore = hex.owner
   // a battle won on an ally's land leaves it the ally's
-  if (!(hex.owner && hex.owner !== winnerId && sameSide(next, hex.owner, winnerId))) hex.owner = winnerId
+  if (!(hex.owner && hex.owner !== winnerId && allied(next, hex.owner, winnerId))) hex.owner = winnerId
   discover(hex)
 
   winner.battlesWon += 1
@@ -531,7 +560,7 @@ function resolveBattle(c: Campaign, side: 'attacker' | 'defender', notes: Battle
     hex,
     weather,
     name,
-    { winnerPoints: winnerArmy.points, winnerGain, loserPoints: loserArmy.points, loserLoss, retreat: retreatHex ?? null },
+    { winnerPoints: winnerArmy.points, winnerGain, loserPoints: loserArmy.points, loserLoss, retreat: destroyed ? 'destroyed' : (retreatHex ?? null) },
     next.nextLogId,
   )
   const battle: BattleRecord = {
@@ -599,14 +628,15 @@ function runUpkeep(c: Campaign): void {
   for (const player of c.players) {
     const army = findArmy(c, player.id)
     const income = revenue(c, player)
-    const upkeep = Math.max(1, Math.floor(army.points / 25))
+    // a destroyed army costs nothing to keep
+    const upkeep = army ? Math.max(1, Math.floor(army.points / 25)) : 0
     const net = income - upkeep
     player.warChest += net
     if (player.warChest < 0) {
       const deficit = -player.warChest
       player.warChest = 0
-      const lost = Math.min(army.points - MIN_POINTS, deficit * 5)
-      if (lost > 0) {
+      const lost = army ? Math.min(army.points - MIN_POINTS, deficit * 5) : 0
+      if (army && lost > 0) {
         army.points -= lost
         addLog(
           c,
@@ -674,6 +704,10 @@ function endTurn(c: Campaign): Campaign {
       next.armies.forEach((a) => {
         a.movedThisTurn = false
       })
+      // P5: temporary alliances last the campaign season only (p43 rule 7)
+      const name = (id: string) => next.players.find((p) => p.id === id)!.name
+      for (const [a, b] of endAlliances(next))
+        addLog(next, 'system', `The season is over, and with it the alliance of ${name(a)} with ${name(b)}.`, { players: [a, b] })
       const story = autumnStory(calendarOf(next).year)
       addLog(next, 'system', story.effect, { story })
       snapshot(next)
@@ -740,6 +774,44 @@ function advanceWinter(c: Campaign): Campaign {
   return next
 }
 
+/**
+ * PROPOSALS.md P5 (approved): a destroyed army is raised again on a turn of its player's, at half its
+ * strength when destroyed, in one of raiseSites, allied with whoever destroyed it until the Winter.
+ * Claude's reading, not in P5: raising the army is that turn's march.
+ */
+function raiseArmy(c: Campaign, hexId: string): Campaign {
+  if (c.status !== 'active' || c.phase !== 'play' || c.pendingBattle || c.pendingClaim || c.winter || c.oblivion) return c
+  const active = c.players[c.activePlayerIndex]
+  if (!active.fallen || !raiseSites(c, active.id).includes(hexId)) return c
+  const next = clone(c)
+  const me = next.players[next.activePlayerIndex]
+  const fallen = me.fallen!
+  const points = returningPoints(fallen.points)
+  next.armies.push({ playerId: me.id, hexId, points, movedThisTurn: true })
+  delete me.fallen
+  const by = fallen.by ? next.players.find((p) => p.id === fallen.by)! : null
+  if (by) me.allyOf = by.id
+  const hex = findHex(next, hexId)!
+  addLog(
+    next,
+    'reinforce',
+    `${me.name} raises a new army of ${points} points at ${placeName(next, hex, me.id)}${by ? `, allied with ${by.name} until the Winter` : ''}.`,
+    {
+      hexId,
+      players: by ? [me.id, by.id] : [me.id],
+      story: {
+        headline: by ? `${me.name} Bends the Knee` : `${me.name} Takes the Field Again`,
+        story: by
+          ? 'The survivors were given terms: their lives, their banners, and a place in the line beside the ones who broke them.'
+          : 'Word went round the taverns and the barracks, and enough of the old companies answered to march again.',
+        effect: `A new army of ${points} points, half of the ${fallen.points} that were lost${by ? `. ${me.name} and ${by.name} will not fight each other until the Winter, and each marches through the other's land without taking it` : ''}.`,
+        source: 'PROPOSALS.md P5, approved 2026-12-19; p43 temporary alliance',
+      },
+    },
+  )
+  return next
+}
+
 function setHeraldry(c: Campaign, playerId: string, heraldry: Heraldry): Campaign {
   const next = clone(c)
   const p = next.players.find((x) => x.id === playerId)
@@ -753,10 +825,11 @@ function reinforce(c: Campaign, playerId: string): Campaign {
   const active = c.players[c.activePlayerIndex]
   if (active.id !== playerId) return c
   const army = findArmy(c, playerId)
-  if (active.warChest < REINFORCE_COST || army.points + REINFORCE_STEP > MAX_POINTS) return c
+  // a destroyed army cannot be reinforced (raising it again is open: see destroyArmy)
+  if (!army || active.warChest < REINFORCE_COST || army.points + REINFORCE_STEP > MAX_POINTS) return c
   const next = clone(c)
   const player = next.players.find((p) => p.id === playerId)!
-  const nextArmy = findArmy(next, playerId)
+  const nextArmy = findArmy(next, playerId)!
   player.warChest -= REINFORCE_COST
   nextArmy.points += REINFORCE_STEP
   addLog(
@@ -791,6 +864,8 @@ export function campaignReducer(state: Campaign | null, action: Action): Campaig
       return state ? setHeraldry(state, action.playerId, action.heraldry) : state
     case 'ADVANCE_WINTER':
       return state ? advanceWinter(state) : state
+    case 'RAISE_ARMY':
+      return state ? raiseArmy(state, action.hexId) : state
     default:
       return state
   }
@@ -798,7 +873,8 @@ export function campaignReducer(state: Campaign | null, action: Action): Campaig
 
 export interface Standing {
   player: Player
-  army: Army
+  /** None once the army has been destroyed. */
+  army?: Army
   hexes: number
   rank: number
 }
@@ -812,7 +888,7 @@ export function getStandings(c: Campaign): Standing[] {
   rows.sort(
     (a, b) =>
       b.hexes - a.hexes ||
-      b.army.points - a.army.points ||
+      (b.army?.points ?? 0) - (a.army?.points ?? 0) ||
       b.player.battlesWon - a.player.battlesWon,
   )
   return rows.map((r, i) => ({ ...r, rank: i + 1 }))

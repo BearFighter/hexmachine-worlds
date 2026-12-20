@@ -57,20 +57,31 @@ export default function OpenWarBar({ campaign, onShow }: Props) {
             const capital = p.capitalHexId ? findHex(campaign, p.capitalHexId) : undefined
             const fallen = !!capital && capital.owner !== p.id
             const fighting = !!pb && (pb.attackerId === p.id || pb.defenderId === p.id)
+            // Mighty Empires p27, p40, and PROPOSALS.md P5: a destroyed army, and the alliance it came back in
+            const destroyed = playing && !!p.fallen
+            const ally = p.allyOf ? campaign.players.find((x) => x.id === p.allyOf) : undefined
+            // an alliance comes first: it says who this realm may not fight until the Winter
+            const status = ally
+              ? `ally of ${ally.name}`
+              : fallen
+                ? 'capital lost'
+                : fighting
+                  ? 'in battle'
+                  : destroyed
+                    ? 'army destroyed'
+                    : `${p.battlesWon} ${p.battlesWon === 1 ? 'victory' : 'victories'}`
             return (
               <button
                 type="button"
                 key={p.id}
                 className={`st-realm${toMove === p.id ? ' to-move' : ''}`}
-                title={`${p.name}, ${p.faction}: ${r.hexes} tiles, ${p.battlesWon} battles won${r.army ? `, army of ${r.army.points} points` : ''}. Press to see the capital.`}
+                title={`${p.name}, ${p.faction}: ${r.hexes} tiles, ${p.battlesWon} battles won${r.army ? `, army of ${r.army.points} points` : destroyed ? ', army destroyed' : ''}${ally ? `, allied with ${ally.name} until the Winter` : ''}. Press to see the capital.`}
                 onClick={() => p.capitalHexId && onShow(p.capitalHexId)}
               >
                 <Shield heraldry={p.heraldry} size={38} />
                 <span className="st-who">
                   <b>{p.name}</b>
-                  <i className={fallen ? 'fallen' : fighting ? 'fighting' : ''}>
-                    {fallen ? 'capital lost' : fighting ? 'in battle' : `${p.battlesWon} ${p.battlesWon === 1 ? 'victory' : 'victories'}`}
-                  </i>
+                  <i className={ally ? '' : fallen || destroyed ? 'fallen' : fighting ? 'fighting' : ''}>{status}</i>
                 </span>
                 {playing && (
                   <span className="st-tiles" title="Tiles held">

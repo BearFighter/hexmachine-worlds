@@ -45,9 +45,22 @@ mapping of Hexton tiles onto the 1990 procedure, or a blank waiting for Damon's 
   fun", "figure it out"), so these are **Claude's choices**: every realm rolls a D6 each round and on 1-2 rolls
   2D6 on the table (about three times the book's once a year); events that cannot apply are thrown away;
   "troops wiped out" or "banner destroyed" puts the interim army on its 30-point floor and "loses troops"
-  costs 10 points (the interim loss for a lost battle); dragons that would fly off the map turn back; a
-  rebellious fortress's army falls back to its capital. Razing (p32) and Recovery (p46, D6 each Winter,
-  allegiance by p46 rules 3-5) are built as printed; rebuilding with crowns (p46) is not.
+  costs 10 points (the interim loss for a lost battle); dragons that would fly off the map turn back. A
+  rebellious fortress's troops are removed, as p40 prints it (ruling below; it was first built as a fall
+  back to the capital, which could put two armies on one hex). Razing (p32) and Recovery (p46, D6 each
+  Winter, allegiance by p46 rules 3-5) are built as printed; rebuilding with crowns (p46) is not.
+- **2026-12-19: retreats follow the book.** Asked how a beaten or displaced army retreats, Damon: "Use the
+  book's rule." As built (`findRetreatHex`, `destroyArmy` in src/campaign/engine.ts), open war only:
+  - p27 Defeated rule 2: a beaten attacker goes back to the tile it came from. The battle is called before
+    the attacker marches in, so it stays where it stood.
+  - p27 rules 3-4: a beaten defender retreats into an adjacent tile of its own empire, or is destroyed if
+    there is none. A tile with another army on it does not count. The book lets the player choose among
+    several tiles; the app takes the first. Route rolls (rule 5) are not run.
+  - p40 Rebellion: troops in the rebel fortress are removed.
+  - A player without an army pays no upkeep, cannot reinforce, and ends each turn. The app used to retreat
+    into neutral or enemy tiles and never remove an army; a 12-player test campaign then put two armies on
+    one hex. `scripts/dev/open-war-test.ts` now checks every retreat against p27.
+  - Open: see question 5.
 - **2026-12-19: 2 to 4 players is an Oblivion campaign (later the same day: two players only, see "Oblivion on the map").** "Let's make it so 2-4 player is explicitly hardcore
   focused on making oblivion campaigns as good as possible", with "1 tile per mission potential": every
   scenario of the tree has its own tile. By card the same day: the tree sets each player's objective and
@@ -184,6 +197,10 @@ mapping of Hexton tiles onto the 1990 procedure, or a blank waiting for Damon's 
 same day). The older text below is kept for the record of how it was first built: scenario tiles, armies
 that march, three and four players.
 
+- **Open war at two players too** (Damon, 2026-12-19: "open war mode should be an option at 2 players as
+  well ... let's make sure it's properly supported all the way up"). Two players choose Oblivion or the open
+  war on the setup screen (`SetupConfig.mode`). `scripts/dev/open-war-test.ts` plays whole open-war campaigns
+  at every count from 2 to 20 and checks them as they run.
 - **Two players only.** "Cancel support for oblivion campaigns above 2 players then, it doesn't work the
   way we're building it." Three players and more play the open war. The code for pairs and a second centre
   tile is still in `src/campaign/oblivion.ts` and is not reached.
@@ -355,6 +372,15 @@ of the four packs and 6 capital tiles) per three players, rounded up:
    map" above). Still open: how, or whether, Oblivion runs with 5-20 players, where a legendary site still
    gives a random Oblivion scenario.
 4. **Hexton extras.** Claude's proposals are in PROPOSALS.md.
+5. **Raising a destroyed army again.** The book raises troops over the Winter (p44 Recruitment, 100 points
+   a crown) and places banners in the empire's settlements (p47 Deployment); the app runs neither phase,
+   and its armies are 30-100 MK4 points. Damon, 2026-12-19: "a destroyed army can come back as an ally of
+   the person who destroyed them at half strength." The open details (half of which figure, when and
+   where it comes back, what being an ally means) Damon asked Claude to answer; the answers
+   are PROPOSALS.md P5, approved and built 2026-12-19. **Settled.**
+6. **Events that wipe out troops.** Plague ("all troops in that settlement are wiped out") and Dragon Rage
+   ("any banners in the tile are completely destroyed") still put the army on its 30-point floor (Claude's
+   choice, made when no army could be removed). Should they now destroy it as printed?
 
 ## The war table (presentation; decided by Damon, 2026-12-19)
 

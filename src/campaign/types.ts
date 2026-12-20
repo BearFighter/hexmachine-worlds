@@ -59,6 +59,10 @@ export interface Player {
   warChest: number
   battlesWon: number
   capitalHexId: string
+  /** The army was destroyed and has not been raised again: who destroyed it (null: an event), and its points then. */
+  fallen?: { by: string | null; points: number }
+  /** Allied with this player until the next Winter, having come back after they destroyed this army (PROPOSALS.md P5). */
+  allyOf?: string
 }
 
 export interface Army {
@@ -198,4 +202,10 @@ export interface SetupConfig {
   rounds: number
   unusedCapitals: 'unexplored' | 'independent'
   seed?: number
+  /**
+   * Two players choose between an Oblivion campaign and the open war (Damon, 2026-12-19: "open war mode
+   * should be an option at 2 players as well"). More players always play the open war. Left out: Oblivion
+   * where the player count allows it.
+   */
+  mode?: 'oblivion' | 'open'
 }

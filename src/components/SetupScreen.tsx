@@ -48,6 +48,8 @@ export default function SetupScreen({ onStart }: Props) {
     return [a, defaultRow(1, [a])]
   })
   const [rounds, setRounds] = useState(10)
+  /** Two players only: Oblivion or the open war. */
+  const [mode, setMode] = useState<'oblivion' | 'open'>('oblivion')
   const [seed, setSeed] = useState('')
   const [editing, setEditing] = useState<number | null>(null)
 
@@ -68,7 +70,7 @@ export default function SetupScreen({ onStart }: Props) {
       rows.map((r, k) => (k === i ? { ...r, agenda } : rows.length === 2 ? { ...r, agenda: agenda === 'guardian' ? 'corruptor' : 'guardian' } : r)),
     )
   }
-  const oblivion = players.length <= OBLIVION_MAX_PLAYERS
+  const oblivion = players.length <= OBLIVION_MAX_PLAYERS && mode === 'oblivion'
   const splitError = oblivion ? agendaSplitError(players.map((p) => p.agenda)) : null
 
   function start() {
@@ -84,6 +86,7 @@ export default function SetupScreen({ onStart }: Props) {
       rounds,
       // every capital tile is assigned to a player now, so none is left over
       unusedCapitals: 'unexplored',
+      mode: oblivion ? 'oblivion' : 'open',
       seed: parsedSeed !== undefined && Number.isFinite(parsedSeed) ? parsedSeed : undefined,
     })
   }
@@ -145,8 +148,8 @@ export default function SetupScreen({ onStart }: Props) {
           <h1>HexMachine: Worlds</h1>
           <p className="setup-subtitle">
             A Warmachine MK4 campaign for 2 to 20 players. Every campaign lays a new Mighty Empires
-            map from Hexton Hills tiles; the battles are fought on the tabletop. With two players it is
-            an Oblivion campaign, Stygian Prophecies, played out across the map.
+            map from Hexton Hills tiles; the battles are fought on the tabletop. Two players may instead
+            play an Oblivion campaign, Stygian Prophecies, played out across the map.
           </p>
           <div className="ornament">◆ ◆ ◆</div>
         </header>
@@ -216,7 +219,7 @@ export default function SetupScreen({ onStart }: Props) {
             </p>
           ) : (
             <p className="muted setup-sets">
-              Open war for three players or more. Map: {4 * players.length} tiles, a capital each.
+              Open war: realms fight over territory. Map: {4 * players.length} tiles, a capital each.
             </p>
           )}
           {splitError && <p className="setup-error">{splitError}</p>}
@@ -224,6 +227,15 @@ export default function SetupScreen({ onStart }: Props) {
 
         <section className="panel setup-options">
           <h2 className="panel-title">Campaign</h2>
+          {players.length <= OBLIVION_MAX_PLAYERS && (
+            <label className="field">
+              <span>Campaign</span>
+              <select aria-label="Campaign" value={mode} onChange={(e) => setMode(e.target.value as 'oblivion' | 'open')}>
+                <option value="oblivion">Oblivion · the scenario tree</option>
+                <option value="open">Open war · fight over territory</option>
+              </select>
+            </label>
+          )}
           {oblivion ? (
             <div className="field">
               <span>Length</span>

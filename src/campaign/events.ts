@@ -12,9 +12,10 @@
  * - "troops wiped out" / "banner destroyed" puts the army on its 30-point floor (the interim loop never
  *   removes an army); "loses troops" costs 10 points, the interim loop's loss for a lost battle.
  * - Dragons that would leave the map turn back (the direction is rolled again).
- * - A rebellious fortress's troops are "removed": the army there falls back to its capital.
+ * - A rebellious fortress's troops are removed (p40 as printed; Damon, 2026-12-19: "Use the book's rule").
  */
 import { MIN_POINTS } from './constants'
+import { destroyArmy, isSettlement } from './armies'
 import { SETTLEMENTS } from './data'
 import { landNeighbors } from './map'
 import type { Campaign, Hex, Player, Story } from './types'
@@ -44,8 +45,6 @@ type Log = (p: Player, e: EventResult) => void
 const d6 = () => 1 + Math.floor(Math.random() * 6)
 const pick = <T,>(xs: T[]): T => xs[Math.floor(Math.random() * xs.length)]
 
-const isSettlement = (h: Hex) =>
-  !h.razed && (h.settlement === 'village' || h.settlement === 'fortress' || h.settlement === 'city' || h.settlement === 'capital')
 
 function realmOf(c: Campaign, p: Player): Hex[] {
   return c.hexes.filter((h) => h.owner === p.id)
@@ -99,9 +98,11 @@ export function applyEvent(c: Campaign, p: Player, roll: number): EventResult | 
       const f = pick(forts)
       const where = placeName(c, f, p.id)
       f.owner = null
-      const fellBack = !!army && army.hexId === f.id
-      if (fellBack) army!.hexId = p.capitalHexId
-      return ev('A Turncoat Castellan', 'The commander of the fortress sold his loyalty to the highest bidder and shut the gates on his own relief column.', `${where.charAt(0).toUpperCase() + where.slice(1)} is independent now${fellBack ? `; ${p.name}'s army there falls back to the capital` : ''}.`, 'Rebellion', f.id)
+      // p40: "Any troops in the tile are removed" (Damon, 2026-12-19: use the book's rule)
+      const removed = !!army && army.hexId === f.id
+      // nobody destroyed it, so it comes back allied to nobody (PROPOSALS.md P5)
+      if (removed) destroyArmy(c, p.id, null)
+      return ev('A Turncoat Castellan', 'The commander of the fortress sold his loyalty to the highest bidder and shut the gates on his own relief column.', `${where.charAt(0).toUpperCase() + where.slice(1)} is independent now${removed ? `; ${p.name}'s army inside is put to the sword` : ''}.`, 'Rebellion', f.id)
     }
     case 5: {
       // Plague

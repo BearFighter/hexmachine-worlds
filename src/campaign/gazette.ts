@@ -269,10 +269,15 @@ export function battleWonStory(
   hex: Hex,
   weather: WeatherKind,
   name: string,
-  change: { winnerPoints: number; winnerGain: number; loserPoints: number; loserLoss: number; retreat: Hex | null },
+  change: { winnerPoints: number; winnerGain: number; loserPoints: number; loserLoss: number; retreat: Hex | null | 'destroyed' },
   salt: number,
 ): Story {
-  const fell = change.retreat ? ` ${loser.name} falls back to ${placeName(c, change.retreat, loser.id)}.` : ''
+  const fell =
+    change.retreat === 'destroyed'
+      ? ` With no land of its own to fall back to, ${loser.name}'s army is destroyed.`
+      : change.retreat
+        ? ` ${loser.name} falls back to ${placeName(c, change.retreat, loser.id)}.`
+        : ''
   return {
     headline: `The Field Is ${winner.name}'s`,
     story: pickBy(WON[weather], salt),

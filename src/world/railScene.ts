@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { asset } from '../campaign/assets'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 
 /**
@@ -68,41 +69,20 @@ function ring(outer: number, inner: number): THREE.Shape {
 const extrude = (shape: THREE.Shape, depth: number, bevel = 0.8) =>
   new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 24 })
 
-/** Oiled oak for the board: long grain along the rail. */
-function woodTexture(): THREE.CanvasTexture {
-  const c = document.createElement('canvas')
-  c.width = 1024
-  c.height = 256
-  const g = c.getContext('2d')!
-  const grad = g.createLinearGradient(0, 0, 0, 256)
-  grad.addColorStop(0, '#70391a')
-  grad.addColorStop(0.2, '#5e2e14')
-  grad.addColorStop(0.7, '#4c230e')
-  grad.addColorStop(1, '#3a190a')
-  g.fillStyle = grad
-  g.fillRect(0, 0, 1024, 256)
-  let seed = 7
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
-  for (let i = 0; i < 1500; i++) {
-    const y = rnd() * 256
-    const len = 160 + rnd() * 900
-    const x = rnd() * 1024
-    const dark = rnd() < 0.62
-    g.strokeStyle = dark ? `rgba(18,8,2,${0.03 + rnd() * 0.08})` : `rgba(236,170,104,${0.02 + rnd() * 0.05})`
-    g.lineWidth = 0.5 + rnd() * 1.6
-    const wave = (rnd() - 0.5) * 7
-    for (const dx of [0, -1024]) {
-      g.beginPath()
-      g.moveTo(x + dx, y)
-      g.bezierCurveTo(x + dx + len * 0.3, y + wave, x + dx + len * 0.7, y - wave, x + dx + len, y + wave * 0.4)
-      g.stroke()
-    }
+/**
+ * Oiled wood for the board: a scanned surface, not a drawn one (Damon, 2026-12-20: "the fake wood texture
+ * is bad"). Poly Haven's Dark Wood (CC0), its colour, normal and roughness maps, grain along the rail.
+ */
+function woodMaps(): { map: THREE.Texture; normalMap: THREE.Texture; roughnessMap: THREE.Texture } {
+  const tl = new THREE.TextureLoader()
+  const load = (f: string, srgb: boolean) => {
+    const t = tl.load(asset(`hall/wood_${f}.jpg`))
+    t.wrapS = t.wrapT = THREE.RepeatWrapping
+    t.anisotropy = 8
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace
+    return t
   }
-  const t = new THREE.CanvasTexture(c)
-  t.colorSpace = THREE.SRGBColorSpace
-  t.wrapS = t.wrapT = THREE.RepeatWrapping
-  t.anisotropy = 8
-  return t
+  return { map: load('diff', true), normalMap: load('nor_gl', false), roughnessMap: load('rough', false) }
 }
 
 /** The dial's enamel face: four seasons, twelve month marks. */
@@ -224,7 +204,7 @@ export class RailScene {
   private readonly roundLight = new THREE.PointLight(0xffa050, 0, 110, 1.4)
   private readonly board: THREE.Mesh
   private readonly strip: THREE.Mesh
-  private readonly wood = woodTexture()
+  private readonly wood = woodMaps()
   private readonly patina = patinaTexture()
   private readonly brass = new THREE.MeshStandardMaterial({ color: 0xb07a2c, metalness: 0.9, roughness: 0.36 })
   /** Cast bronze, tarnished: the bezels, frames and gears. */
@@ -273,7 +253,7 @@ export class RailScene {
     this.key.shadow.radius = 5
     this.scene.add(this.key, this.key.target, this.furnaceLight, this.turnLight, this.roundLight)
 
-    this.board = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({ color: 0xa8744a, map: this.wood, bumpMap: this.wood, bumpScale: 0.6, roughness: 0.92, metalness: 0, envMapIntensity: 0 }))
+    this.board = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({ color: 0xc8a088, ...this.wood, normalScale: new THREE.Vector2(0.8, 0.8), roughness: 1, metalness: 0, envMapIntensity: 0 }))
     this.board.receiveShadow = true
     // the brass edge where the rim meets the table top
     this.strip = new THREE.Mesh(new THREE.BoxGeometry(1, 5, 4), this.brass)
@@ -723,7 +703,8 @@ void main() {
     const rail = at(this.rail.getBoundingClientRect())
     this.board.position.set(rail.x, rail.y, 0)
     this.board.scale.set(rail.w, rail.h, 1)
-    this.wood.repeat.set(rail.w / 900, rail.h / 230)
+    // the same scale both ways, so the grain is not stretched
+    for (const t of Object.values(this.wood)) t.repeat.set(rail.w / 640, rail.h / 640)
     this.strip.position.set(rail.x, rail.y + rail.h / 2 - 2.5, 2)
     this.strip.scale.set(rail.w, 1, 1)
     const seen = new Set<Element>()

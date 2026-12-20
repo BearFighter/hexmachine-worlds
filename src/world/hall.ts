@@ -1,97 +1,209 @@
 import * as THREE from 'three'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
+import { asset } from '../campaign/assets'
 
 /**
- * The hall the war table stands in (docs/CRITIQUE-2.md, problems 1 and 7: "there is no room"). The table
- * gets an edge: a raised oak rim bound in brass. Beyond it the floor lies far below in the dark, and a ring
- * of stone pillars carries hanging lamps and long banners that are mostly lost in the gloom. Nothing here
- * is lit by the lamp over the table: each piece carries its own light, falling off from the lamps, so the
- * hall stays dark however bright the illusion is. Looks only.
+ * The war room the table stands in (docs/CRITIQUE-2.md, problems 1 and 7: "there is no room"). Damon,
+ * 2026-12-20: the camera "goes behind the pillars and gets cut off when doing the cinematic rotate", the
+ * "hanging single dot lightbulbs" should be "sconces that have an actually nice fire texture in them", and
+ * the room should be dressed from the Quaternius assets rather than procedural shapes.
+ *
+ * So the room is built from Quaternius kits (CC0, F:\Game Assets\Quaternius\Fantasy): a ring of the
+ * Medieval Village MegaKit's stone walls, its floor flags, and the Fantasy Props MegaKit's iron torches,
+ * bookcases, weapon racks, chests, banners and shields set against them. The ring stands outside the path
+ * of the camera's turn (`reach`), so nothing comes between the camera and the table. Each torch burns with
+ * Unity's SmallFlame01 flipbook (CC0, 64 rendered frames). The models keep the kits' own PBR materials,
+ * set up as the kits' Godot shaders do (M_Trim_Base: albedo times vertex colour only where Vertex_Colors is
+ * on; ORM is occlusion, roughness, metalness), but they are lit only by the torches and by the glow of the
+ * illusion on the table, so the hall stays dark however bright the map is. The table's rim is oak, Poly
+ * Haven's Dark Wood (CC0). Looks only.
  */
 
-const LAMP_Y = 1.5
-const FLOOR_DROP = 9
+/** Metres of the kits in world units: the table is about 6.4 m across, a great war table in a hall, whatever size the map makes it. */
+const TABLE_RADIUS_M = 3.2
+const MAX_LIGHTS = 16
+const FIRE = new THREE.Color(1.0, 0.52, 0.2)
 
-/** Stone and cloth lit only by the hall's lamps: brightest at lamp height on the side facing the table. */
-function gloomMaterial(colour: THREE.Color, centre: THREE.Vector2, lampY: number): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({
-    uniforms: { uColour: { value: colour }, uCentre: { value: centre }, uLampY: { value: lampY } },
-    side: THREE.DoubleSide,
-    vertexShader: /* glsl */ `
-varying vec3 vW;
-varying vec3 vN;
-void main() {
-  vec4 w = modelMatrix * vec4(position, 1.0);
-  vW = w.xyz;
-  vN = normalize(mat3(modelMatrix) * normal);
-  gl_Position = projectionMatrix * viewMatrix * w;
-}`,
-    fragmentShader: /* glsl */ `
-uniform vec3 uColour;
-uniform vec2 uCentre;
-uniform float uLampY;
-varying vec3 vW;
-varying vec3 vN;
-float h_hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
-void main() {
-  vec2 inward = normalize(uCentre - vW.xz);
-  float facing = 0.25 + 0.75 * max(0.0, dot(normalize(vN.xz + 1e-4), inward));
-  // the lamp's reach up and down the stone, and the far cooler glow of the illusion on its lower part
-  float lamp = exp(-abs(vW.y - uLampY) * 0.22);
-  float glow = exp(-max(vW.y, 0.0) * 0.10) * 0.18;
-  float courses = 0.82 + 0.18 * h_hash(floor(vec2(vW.y * 0.9, atan(vN.z, vN.x) * 3.0)));
-  vec3 c = uColour * courses * facing * (lamp * vec3(1.0, 0.72, 0.42) * 0.55 + glow * vec3(0.30, 0.55, 0.90));
-  gl_FragColor = vec4(c, 1.0);
-}`,
-  })
+/** Light shared by every material of the room: torch positions and strengths, and the illusion's glow. */
+interface HallLight {
+  lights: { value: THREE.Vector4[] }
+  glowPos: { value: THREE.Vector3 }
+  glowCol: { value: THREE.Color }
+  metre: { value: number }
+  fire: { value: THREE.Color }
+  ambient: { value: THREE.Color }
 }
 
-/** The floor: stone flags, with a pool of light under each lamp and darkness between. */
-function floorMaterial(lamps: THREE.Vector2[], centre: THREE.Vector2): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({
-    uniforms: { uLamps: { value: lamps }, uCentre: { value: centre } },
-    vertexShader: /* glsl */ `
-varying vec3 vW;
-void main() {
-  vec4 w = modelMatrix * vec4(position, 1.0);
-  vW = w.xyz;
-  gl_Position = projectionMatrix * viewMatrix * w;
+/** A kit material lit only by the room's own lights (the torches and the illusion), keeping its maps. */
+function hallLit(src: THREE.MeshStandardMaterial, light: HallLight): THREE.MeshStandardMaterial {
+  const m = src.clone()
+  // M_Trim_Base: vertex colours tint the albedo only on the materials that turn them on
+  m.vertexColors = /_Vertex$|Banner|Cloth/.test(src.name)
+  m.envMapIntensity = 0
+  m.fog = false
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.uHallLight = light.lights
+    shader.uniforms.uGlowPos = light.glowPos
+    shader.uniforms.uGlowCol = light.glowCol
+    shader.uniforms.uHallM = light.metre
+    shader.uniforms.uFire = light.fire
+    shader.uniforms.uHallAmbient = light.ambient
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vHallW;')
+      .replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+vec4 hallW = vec4(transformed, 1.0);
+#ifdef USE_INSTANCING
+hallW = instanceMatrix * hallW;
+#endif
+vHallW = (modelMatrix * hallW).xyz;`,
+      )
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+#define HALL_LIGHTS ${MAX_LIGHTS}
+varying vec3 vHallW;
+uniform vec4 uHallLight[HALL_LIGHTS];
+uniform vec3 uGlowPos;
+uniform vec3 uGlowCol;
+uniform float uHallM;
+uniform vec3 uFire;
+uniform vec3 uHallAmbient;
+void hallLight(vec3 pos, vec3 col, float range, vec3 n, vec3 v, float shine, inout vec3 diff, inout vec3 spec) {
+  vec3 l = pos - vHallW;
+  float d = length(l);
+  l /= d;
+  float att = 1.0 / (1.0 + d * d / (range * range));
+  float nl = max(dot(n, l), 0.0);
+  diff += col * att * nl;
+  spec += col * att * nl * pow(max(dot(n, normalize(l + v)), 0.0), shine) * (shine + 2.0) / 8.0;
 }`,
-    fragmentShader: /* glsl */ `
-uniform vec2 uLamps[${lamps.length}];
-uniform vec2 uCentre;
-varying vec3 vW;
-float f_hash(vec2 p) { return fract(sin(dot(p, vec2(12.7, 311.9))) * 43758.5453); }
-void main() {
-  vec2 p = vW.xz;
-  vec2 flag = floor(p / 2.6);
-  vec2 f = fract(p / 2.6);
-  float joint = smoothstep(0.0, 0.035, min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)));
-  vec3 stone = vec3(0.060, 0.055, 0.050) * (0.7 + 0.5 * f_hash(flag)) * (0.55 + 0.45 * joint);
-  float light = 0.0;
-  for (int i = 0; i < ${lamps.length}; i++) {
-    float d = length(p - uLamps[i]);
-    light += 1.0 / (1.0 + d * d * 0.045);
+      )
+      .replace(
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>
+{
+  vec3 nW = normalize(inverseTransformDirection(normal, viewMatrix));
+  vec3 vW = normalize(cameraPosition - vHallW);
+  float shine = exp2((1.0 - material.roughness) * 9.0 + 1.0);
+  vec3 diff = vec3(0.0);
+  vec3 spec = vec3(0.0);
+  for (int i = 0; i < HALL_LIGHTS; i++) {
+    if (uHallLight[i].w > 0.0) hallLight(uHallLight[i].xyz, uFire * uHallLight[i].w, uHallM * 1.1, nW, vW, shine, diff, spec);
   }
-  gl_FragColor = vec4(stone * light * vec3(1.0, 0.74, 0.46) * 0.9, 1.0);
+  hallLight(uGlowPos, uGlowCol, uHallM * 2.5, nW, vW, shine, diff, spec);
+  reflectedLight.directDiffuse = diff * BRDF_Lambert(material.diffuseColor);
+  reflectedLight.directSpecular = spec * material.specularColor;
+  reflectedLight.indirectDiffuse = uHallAmbient * BRDF_Lambert(material.diffuseColor);
+  reflectedLight.indirectSpecular = vec3(0.0);
+}`,
+      )
+  }
+  m.customProgramCacheKey = () => 'hall-lit-v1'
+  return m
+}
+
+/** The flames: one quad per torch, turned to the camera, playing Unity's SmallFlame01 flipbook (16 x 4). */
+function flameMaterial(): THREE.ShaderMaterial {
+  const tex = new THREE.TextureLoader().load(asset('hall/flame_16x4.webp'))
+  tex.colorSpace = THREE.SRGBColorSpace
+  return new THREE.ShaderMaterial({
+    uniforms: { uTex: { value: tex }, uTime: { value: 0 } },
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexShader: /* glsl */ `
+attribute vec2 corner;
+attribute float phase;
+attribute float size;
+varying vec2 vUv;
+varying float vPhase;
+void main() {
+  vec4 c = modelViewMatrix * vec4(position, 1.0);
+  c.xy += vec2(corner.x - 0.5, corner.y - 0.12) * vec2(size * 0.5, size);
+  vUv = corner;
+  vPhase = phase;
+  gl_Position = projectionMatrix * c;
+}`,
+    fragmentShader: /* glsl */ `
+uniform sampler2D uTex;
+uniform float uTime;
+varying vec2 vUv;
+varying float vPhase;
+vec3 cell(float f) {
+  float col = mod(f, 16.0);
+  float row = floor(f / 16.0);
+  return texture2D(uTex, vec2((col + vUv.x) / 16.0, 1.0 - (row + 1.0 - vUv.y) / 4.0)).rgb;
+}
+void main() {
+  float f = mod(uTime * 24.0 + vPhase * 64.0, 64.0);
+  float f0 = floor(f);
+  vec3 c = mix(cell(f0), cell(mod(f0 + 1.0, 64.0)), f - f0);
+  gl_FragColor = vec4(c * 2.4, 1.0);
 }`,
   })
 }
+
+// ---- the models, loaded once and shared by every hall built after
+const MODELS = [
+  'Wall_UnevenBrick_Straight', 'Wall_UnevenBrick_Window_Wide_Round', 'Window_Wide_Round1', 'Wall_BottomCover', 'Floor_UnevenBrick',
+  'Torch_Metal', 'Bookcase_2', 'WeaponStand', 'Barrel', 'Crate_Wooden', 'Chest_Wood', 'Banner_Vertical_1',
+  'Banner_Vertical_2', 'Shield_Metal', 'Shield_Wooden', 'CandleStick_Stand', 'Desk', 'Book_Open', 'Scroll_1', 'Parchment',
+  'Chair_1', 'BookGroup_Medium_1', 'BookGroup_Medium_2', 'BookGroup_Medium_3',
+  'BookGroup_Small_1', 'BookGroup_Small_2', 'Book_Stack_1',
+] as const
+type Model = (typeof MODELS)[number]
+let kit: Promise<Map<Model, THREE.Object3D>> | null = null
+function loadKit(): Promise<Map<Model, THREE.Object3D>> {
+  if (!kit) {
+    const loader = new GLTFLoader()
+    loader.setPath(asset('hall/models/'))
+    kit = Promise.all(MODELS.map((n) => loader.loadAsync(`${n}.gltf`).then((g) => [n, g.scene] as const))).then((all) => new Map(all))
+  }
+  return kit
+}
+
+/** The tops of Bookcase_2's shelves, in metres. */
+const BOOKCASE_SHELVES = [0.36, 0.77, 1.15, 1.53, 1.92]
+
+/** Where the torch's cup is, in the model's own metres (Torch_Metal: the wall plate lies at z = 0). */
+const TORCH_CUP = new THREE.Vector3(0, 0.33, 0.276)
 
 /**
  * Build the hall about a table whose working is the ellipse with half-axes `a` and `b` (world x and z)
- * round `centre`; the table top lies at `tableY`. The caller owns the group and disposes of it.
+ * round `centre`; the table top lies at `tableY`. Nothing of the room stands nearer the centre than
+ * `reach` (the camera's path round the table). The caller owns the group: call `tickHall` each frame and
+ * `disposeHall` when done.
  */
-export function buildHall(centre: THREE.Vector2, a: number, b: number, tableY: number): THREE.Group {
+export function buildHall(centre: THREE.Vector2, a: number, b: number, tableY: number, reach: number): THREE.Group {
   const hall = new THREE.Group()
   hall.name = 'hall'
-  const c2 = centre.clone()
+  const M = Math.max(a, b) / TABLE_RADIUS_M
 
-  // The table's edge: a raised rim, its skirt, and a brass binding. One profile turned about the centre
-  // and stretched to the table's ellipse.
+  // The table's edge: a raised rim, its skirt, and a brass binding, in oiled oak (Poly Haven, Dark Wood).
   const rimProfile = [
     [1.0, 0.0], [1.0, 0.1], [1.01, 0.145], [1.05, 0.145], [1.062, 0.1], [1.062, -1.0], [1.045, -1.25], [0.9, -1.25],
   ].map(([r, y]) => new THREE.Vector2(r, y))
-  const oak = new THREE.MeshStandardMaterial({ color: 0x2b1a10, roughness: 0.55, metalness: 0.0 })
+  const tl = new THREE.TextureLoader()
+  const wood = (f: string, srgb: boolean) => {
+    const t = tl.load(asset(`hall/wood_${f}.jpg`))
+    t.wrapS = t.wrapT = THREE.RepeatWrapping
+    t.repeat.set(10, 0.25)
+    t.anisotropy = 8
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace
+    return t
+  }
+  const oak = new THREE.MeshStandardMaterial({
+    color: 0xe0c8b4,
+    map: wood('diff', true),
+    normalMap: wood('nor_gl', false),
+    roughnessMap: wood('rough', false),
+    roughness: 0.85,
+    metalness: 0,
+  })
   const rim = new THREE.Mesh(new THREE.LatheGeometry(rimProfile, 128), oak)
   rim.scale.set(a, 1, b)
   rim.position.set(centre.x, tableY, centre.y)
@@ -104,66 +216,237 @@ export function buildHall(centre: THREE.Vector2, a: number, b: number, tableY: n
     band.position.copy(rim.position)
     hall.add(band)
   }
-  // studs round the binding
-  const stud = new THREE.SphereGeometry(0.07, 10, 8)
-  const studs = new THREE.InstancedMesh(stud, brass, 48)
-  const m = new THREE.Matrix4()
+  const studs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.07, 10, 8), brass, 48)
+  const m4 = new THREE.Matrix4()
   for (let i = 0; i < 48; i++) {
     const t = (i / 48) * Math.PI * 2
-    m.makeTranslation(centre.x + Math.cos(t) * a * 1.068, tableY - 0.07, centre.y + Math.sin(t) * b * 1.068)
-    studs.setMatrixAt(i, m)
+    m4.makeTranslation(centre.x + Math.cos(t) * a * 1.068, tableY - 0.07, centre.y + Math.sin(t) * b * 1.068)
+    studs.setMatrixAt(i, m4)
   }
   hall.add(studs)
 
-  // Pillars round the hall, a lamp hanging by each, and banners between every other pair.
-  const PILLARS = 10
-  const lampAt: THREE.Vector2[] = []
-  const stone = gloomMaterial(new THREE.Color(0.30, 0.28, 0.26), c2, LAMP_Y + tableY)
-  const cloth = [new THREE.Color(0.42, 0.06, 0.05), new THREE.Color(0.06, 0.13, 0.36)].map((k) => gloomMaterial(k, c2, LAMP_Y + tableY + 5))
-  const lampGlow = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 1.9, 0.75), fog: false })
-  const iron = new THREE.MeshBasicMaterial({ color: 0x050403, fog: false })
-  const floorY = tableY - FLOOR_DROP
-  for (let i = 0; i < PILLARS; i++) {
-    const t = ((i + 0.5) / PILLARS) * Math.PI * 2
-    const dir = new THREE.Vector2(Math.cos(t), Math.sin(t))
-    const px = centre.x + dir.x * a * 1.42
-    const pz = centre.y + dir.y * b * 1.42
-    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.3, 60, 14, 1, true), stone)
-    pillar.position.set(px, floorY + 30, pz)
-    hall.add(pillar)
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.9, 1.6, 14), stone)
-    base.position.set(px, floorY + 0.8, pz)
-    hall.add(base)
-    // the lamp hangs out from the pillar toward the table
-    const lx = centre.x + dir.x * a * 1.27
-    const lz = centre.y + dir.y * b * 1.27
-    lampAt.push(new THREE.Vector2(lx, lz))
-    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), lampGlow)
-    lamp.position.set(lx, tableY + LAMP_Y, lz)
-    hall.add(lamp)
-    const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 14, 5), iron)
-    chain.position.set(lx, tableY + LAMP_Y + 7.2, lz)
-    hall.add(chain)
-    if (i % 2 === 0) {
-      const t2 = ((i + 1) / PILLARS) * Math.PI * 2
-      const banner = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 13), cloth[(i / 2) % 2])
-      banner.position.set(centre.x + Math.cos(t2) * a * 1.5, tableY + 9.5, centre.y + Math.sin(t2) * b * 1.5)
-      banner.lookAt(centre.x, tableY + 9.5, centre.y)
-      hall.add(banner)
-    }
+  // The room: a ring of wall pieces 2 m wide, its inner face beyond the camera's path.
+  const floorY = tableY - 0.95 * M
+  // a hall, not a closet: at least 2.8 table-widths out, and always beyond the camera's path
+  const minR = Math.max(reach + 1.4 * M, 2.8 * TABLE_RADIUS_M * M)
+  const N = Math.max(12, Math.ceil((Math.PI * 2 * minR) / (2 * M)))
+  const apothem = M / Math.tan(Math.PI / N)
+  const light: HallLight = {
+    lights: { value: Array.from({ length: MAX_LIGHTS }, () => new THREE.Vector4()) },
+    glowPos: { value: new THREE.Vector3(centre.x, tableY + 0.6 * M, centre.y) },
+    glowCol: { value: new THREE.Color() },
+    metre: { value: M },
+    fire: { value: FIRE.clone() },
+    ambient: { value: new THREE.Color(0.02, 0.022, 0.03) },
   }
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(Math.max(a, b) * 5, 64).rotateX(-Math.PI / 2), floorMaterial(lampAt, c2))
-  floor.position.set(centre.x, floorY, centre.y)
-  hall.add(floor)
+  const torches: { pos: THREE.Vector3; phase: number }[] = []
+  const flames = new THREE.Mesh(new THREE.BufferGeometry(), flameMaterial())
+  flames.frustumCulled = false
+  flames.renderOrder = 5
+  hall.add(flames)
+  hall.userData = { light, torches, flames, M, centre: centre.clone(), tableY, reach }
+
+  const room = new THREE.Group()
+  room.name = 'room'
+  hall.add(room)
+  void loadKit().then((models) => {
+    if (hall.userData.disposed) return
+    const shared = new Map<string, THREE.MeshStandardMaterial>()
+    const place = (name: Model, x: number, y: number, z: number, rotY: number, scale = 1): THREE.Object3D => {
+      // SkeletonUtils.clone: a rigged model (the chest) must be bound to its own bones, not the original's
+      const o = cloneSkinned(models.get(name)!)
+      o.traverse((c) => {
+        const mesh = c as THREE.Mesh
+        if (!mesh.isMesh) return
+        const src = mesh.material as THREE.MeshStandardMaterial
+        if (!shared.has(src.name)) shared.set(src.name, hallLit(src, light))
+        mesh.material = shared.get(src.name)!
+      })
+      o.position.set(x, y, z)
+      o.rotation.y = rotY
+      o.scale.setScalar(M * scale)
+      room.add(o)
+      return o
+    }
+    // a point on the ring: `along` metres along the wall from its centre, `out` metres in from its face
+    const onWall = (i: number, along: number, up: number, out: number) => {
+      const t = (i / N) * Math.PI * 2
+      const inward = new THREE.Vector2(-Math.cos(t), -Math.sin(t))
+      const side = new THREE.Vector2(-Math.sin(t), Math.cos(t))
+      const r = apothem - out * M
+      return {
+        x: centre.x + Math.cos(t) * r + side.x * along * M,
+        y: floorY + up * M,
+        z: centre.y + Math.sin(t) * r + side.y * along * M,
+        rot: Math.atan2(inward.x, inward.y),
+      }
+    }
+
+    // the floor: stone flags under the whole room
+    const flag = models.get('Floor_UnevenBrick')!.children[0] as THREE.Mesh
+    const flagMat = hallLit(flag.material as THREE.MeshStandardMaterial, light)
+    const span = Math.ceil(apothem / (2 * M)) + 1
+    const floor = new THREE.InstancedMesh(flag.geometry, flagMat, (2 * span) ** 2)
+    let k = 0
+    for (let ix = -span; ix < span; ix++)
+      for (let iz = -span; iz < span; iz++) {
+        m4.compose(
+          new THREE.Vector3(centre.x + (ix + 0.5) * 2 * M, floorY, centre.y + (iz + 0.5) * 2 * M),
+          new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ((ix * 7 + iz * 3) % 4) * (Math.PI / 2)),
+          new THREE.Vector3(M, M, M),
+        )
+        floor.setMatrixAt(k++, m4)
+      }
+    room.add(floor)
+
+    // the walls, two storeys, the upper one with tall windows on every third bay
+    for (let i = 0; i < N; i++) {
+      const w = onWall(i, 0, 0, 0)
+      place('Wall_UnevenBrick_Straight', w.x, w.y, w.z, w.rot)
+      place('Wall_BottomCover', w.x, w.y, w.z, w.rot)
+      const upper = i % 3 === 1 ? 'Wall_UnevenBrick_Window_Wide_Round' : 'Wall_UnevenBrick_Straight'
+      place(upper, w.x, w.y + 3.12 * M, w.z, w.rot)
+      if (upper !== 'Wall_UnevenBrick_Straight') place('Window_Wide_Round1', w.x, w.y + 3.12 * M, w.z, w.rot)
+    }
+
+    // the bays, in turn: a torch over arms or stores, then a bookcase under a banner
+    const stores: Model[][] = [['WeaponStand'], ['Barrel', 'Crate_Wooden'], ['Chest_Wood'], ['Desk'], ['CandleStick_Stand', 'Barrel']]
+    for (let i = 0; i < N; i++) {
+      if (i % 2 === 0) {
+        const t = onWall(i, 0, 2.05, 0.31)
+        const torch = place('Torch_Metal', t.x, t.y, t.z, t.rot)
+        torch.updateMatrixWorld(true)
+        const cup = TORCH_CUP.clone().applyMatrix4(torch.matrixWorld)
+        torches.push({ pos: cup, phase: (i * 0.618) % 1 })
+        const set = stores[(i / 2) % stores.length]
+        if (set[0] === 'WeaponStand') {
+          const s = onWall(i, 0, 0, 0.31 + 0.5)
+          place('WeaponStand', s.x, s.y, s.z, s.rot)
+        } else if (set[0] === 'Desk') {
+          const d = onWall(i, 0, 0, 0.31 + 0.4)
+          place('Desk', d.x, d.y, d.z, d.rot)
+          const top = onWall(i, -0.35, 0.84, 0.31 + 0.42)
+          place('Book_Open', top.x, top.y, top.z, top.rot + 0.2)
+          const sc = onWall(i, 0.4, 0.84, 0.31 + 0.35)
+          place('Scroll_1', sc.x, sc.y, sc.z, sc.rot + 1.2)
+          const pa = onWall(i, 0.1, 0.84, 0.31 + 0.55)
+          place('Parchment', pa.x, pa.y, pa.z, pa.rot - 0.3)
+          const ch = onWall(i, 0.1, 0, 0.31 + 1.05)
+          place('Chair_1', ch.x, ch.y, ch.z, ch.rot + Math.PI + 0.25)
+        } else if (set[0] === 'Chest_Wood') {
+          const c = onWall(i, 0, 0, 0.31 + 0.4)
+          place('Chest_Wood', c.x, c.y, c.z, c.rot)
+          const s1 = onWall(i, -0.75, 1.45, 0.31)
+          place('Shield_Metal', s1.x, s1.y, s1.z, s1.rot)
+          const s2 = onWall(i, 0.75, 1.45, 0.31)
+          place('Shield_Wooden', s2.x, s2.y, s2.z, s2.rot)
+        } else {
+          set.forEach((n, j) => {
+            const p = onWall(i, j ? 0.55 : -0.45, 0, 0.31 + 0.42)
+            place(n, p.x, p.y, p.z, p.rot + j * 0.5)
+          })
+        }
+      } else {
+        const bc = onWall(i, 0, 0, 0.31 + 0.22)
+        place('Bookcase_2', bc.x, bc.y, bc.z, bc.rot)
+        // its shelves (Bookcase_2's boards stand at these heights), each with books, some left half empty
+        const groups: Model[] = ['BookGroup_Medium_1', 'BookGroup_Medium_2', 'BookGroup_Medium_3']
+        BOOKCASE_SHELVES.forEach((h, j) => {
+          const pick = (i * 3 + j * 5) % 7
+          if (pick === 6) {
+            const st = onWall(i, -0.35, h, 0.31 + 0.22)
+            place('Book_Stack_1', st.x, st.y, st.z, st.rot + 0.4)
+            const sm = onWall(i, 0.4, h, 0.31 + 0.22)
+            place('BookGroup_Small_1', sm.x, sm.y, sm.z, sm.rot)
+          } else {
+            const along = pick % 2 ? 0.08 : -0.06
+            const g = onWall(i, along, h, 0.31 + 0.24)
+            place(groups[pick % 3], g.x, g.y, g.z, g.rot, pick === 4 ? 0.9 : 1)
+            if (pick === 2) {
+              const sm = onWall(i, -0.55, h, 0.31 + 0.22)
+              place('BookGroup_Small_2', sm.x, sm.y, sm.z, sm.rot)
+            }
+          }
+        })
+        const bn = onWall(i, 0, 3.4, 0.31 + 0.06)
+        place(i % 4 === 1 ? 'Banner_Vertical_1' : 'Banner_Vertical_2', bn.x, bn.y, bn.z, bn.rot)
+      }
+    }
+
+    // the flames, one quad each, in the torches' cups
+    const n = torches.length
+    const pos = new Float32Array(n * 4 * 3)
+    const corner = new Float32Array(n * 4 * 2)
+    const phase = new Float32Array(n * 4)
+    const size = new Float32Array(n * 4)
+    const index: number[] = []
+    torches.forEach((t, i) => {
+      ;[[0, 0], [1, 0], [1, 1], [0, 1]].forEach(([u, v], j) => {
+        pos.set([t.pos.x, t.pos.y, t.pos.z], (i * 4 + j) * 3)
+        corner.set([u, v], (i * 4 + j) * 2)
+        phase[i * 4 + j] = t.phase
+        size[i * 4 + j] = 0.62 * M
+      })
+      index.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3)
+    })
+    const g = flames.geometry
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+    g.setAttribute('corner', new THREE.BufferAttribute(corner, 2))
+    g.setAttribute('phase', new THREE.BufferAttribute(phase, 1))
+    g.setAttribute('size', new THREE.BufferAttribute(size, 1))
+    g.setIndex(index)
+  })
   return hall
 }
 
-/** Free everything `buildHall` made. */
+/**
+ * Each frame: the torches flicker, and the illusion's light on the room follows the map's (`glow`, the
+ * colour renderer.illusionLight gives).
+ */
+export function tickHall(hall: THREE.Group, t: number, glow: THREE.Color): void {
+  const { light, torches, flames } = hall.userData as {
+    light: HallLight
+    torches: { pos: THREE.Vector3; phase: number }[]
+    flames: THREE.Mesh
+  }
+  ;(flames.material as THREE.ShaderMaterial).uniforms.uTime.value = t
+  for (let i = 0; i < MAX_LIGHTS; i++) {
+    const tor = torches[i]
+    const v = light.lights.value[i]
+    if (!tor) {
+      v.w = 0
+      continue
+    }
+    const p = tor.phase * 40
+    const flicker = 0.82 + 0.1 * Math.sin(t * 9.1 + p) + 0.06 * Math.sin(t * 23.7 + p * 2.3) + 0.04 * Math.sin(t * 3.3 + p)
+    // the light stands a little above and out from the cup, where the flame is
+    v.set(tor.pos.x, tor.pos.y + 0.25 * light.metre.value, tor.pos.z, 4.5 * flicker)
+  }
+  light.glowCol.value.copy(glow).multiplyScalar(0.3)
+}
+
+/** How far out the hall's walls stand: rebuild when the camera's path needs more room, or far less. */
+export function hallReach(hall: THREE.Group): number {
+  return hall.userData.reach as number
+}
+
+/** Free everything `buildHall` made (the shared kit models stay loaded). */
 export function disposeHall(hall: THREE.Group): void {
+  hall.userData.disposed = true
+  const seen = new Set<THREE.Material>()
   hall.traverse((o) => {
     const mesh = o as THREE.Mesh
-    if (mesh.geometry) mesh.geometry.dispose()
-    const mat = mesh.material as THREE.Material | undefined
-    if (mat) mat.dispose()
+    if (!mesh.isMesh) return
+    const mat = mesh.material as THREE.Material
+    // the kit's geometry is shared with the loaded models: only what the hall made itself is freed
+    if (o.parent?.name === 'hall') mesh.geometry.dispose()
+    if (mat && !seen.has(mat)) {
+      seen.add(mat)
+      // the rim's wood and the flame sheet were loaded by this hall; the kit's own maps stay with the kit
+      if (o.parent?.name === 'hall') for (const v of Object.values(mat)) if (v instanceof THREE.Texture) v.dispose()
+      const u = (mat as THREE.ShaderMaterial).uniforms?.uTex?.value as THREE.Texture | undefined
+      u?.dispose()
+      mat.dispose()
+    }
   })
 }

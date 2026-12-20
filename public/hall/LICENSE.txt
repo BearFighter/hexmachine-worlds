@@ -1,0 +1,31 @@
+The war room round the table (src/world/hall.ts) and the rail's wood (src/world/railScene.ts).
+Every file here is CC0 1.0 Universal (public domain dedication):
+https://creativecommons.org/publicdomain/zero/1.0/
+Textures were resized to 1024 px and re-saved as WebP or JPEG; the glTF files are the kits'
+own glTF exports with their image paths pointed at tex/.
+
+==============================================================================
+1. models/ and tex/: Quaternius
+==============================================================================
+https://quaternius.com  -  "Models by @Quaternius"
+  - Fantasy Props MegaKit (Source): License_Source.txt, "CC0 1.0 Universal (CC0 1.0) Public
+    Domain Dedication". Torch_Metal, Bookcase_2, BookGroup_*, Book_Stack_1,
+    Book_Open, WeaponStand, Barrel, Crate_Wooden, Chest_Wood, Banner_Vertical_1,
+    Banner_Vertical_2, Shield_Metal, Shield_Wooden, CandleStick_Stand, Desk, Chair_1,
+    Scroll_1, Parchment; T_Trim_*, T_Page_Noise.
+  - Medieval Village MegaKit (Source): License_Source.txt, CC0 1.0 as above.
+    Wall_UnevenBrick_Straight, Wall_UnevenBrick_Window_Wide_Round, Window_Wide_Round1,
+    Wall_BottomCover, Floor_UnevenBrick; T_UnevenBrick_*, T_Plaster_*, T_WoodTrim_*.
+
+==============================================================================
+2. flame_16x4.webp: Unity Technologies, "Free VFX Image Sequences & Flipbooks"
+==============================================================================
+https://unity.com/blog/engine-platform/free-vfx-image-sequences-flipbooks (Thomas Iché, 2016):
+"Here are some image sequences we want to share with you under CC0 license."
+SmallFlame01-flipbooks.zip, SmallFlame01_16x4.tga (2048 x 1024, 16 x 4 frames).
+
+==============================================================================
+3. wood_diff.jpg, wood_nor_gl.jpg, wood_rough.jpg: Poly Haven, "Dark Wood"
+==============================================================================
+https://polyhaven.com/a/dark_wood  -  all Poly Haven assets are CC0.
+dark_wood_diff_2k.jpg, dark_wood_nor_gl_2k.jpg, dark_wood_rough_2k.jpg.

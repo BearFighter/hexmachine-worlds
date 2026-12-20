@@ -16,7 +16,7 @@ import { allSites, objectiveOf } from '../campaign/oblivion'
 import { TILES } from './catalog'
 import { DIRECTIONS, fromWorld, key, toWorld } from './hexgrid'
 import { createTableMaterial, TABLE_RIM } from './tableMaterial'
-import { buildHall, disposeHall } from './hall'
+import { buildHall, disposeHall, hallReach, tickHall } from './hall'
 import { climate, createTerrainMaterial, FAMILY, MM, political, season, stage } from './terrainMaterial'
 import { flagTime, makeClothFlag } from './flags'
 import { WeatherLayer } from './weatherLayer'
@@ -596,6 +596,9 @@ void main() {
   private dockSig = ''
   /** The hall round the table (hall.ts). */
   private hall: THREE.Group | null = null
+  /** What the hall is built round; it is (re)built once the camera's path is known (fitCamera). */
+  private hallArgs: { centre: THREE.Vector2; a: number; b: number; tableY: number } | null = null
+  private readonly hallGlow = new THREE.Color()
   private shoreTex: THREE.DataTexture | null = null
 
   /**
@@ -799,12 +802,7 @@ void main() {
     this.placeSun()
     this.chart.uniforms.uCentre.value.set(0, 0)
     this.chart.uniforms.uHalf.value.copy(half)
-    if (this.hall) {
-      this.scene.remove(this.hall)
-      disposeHall(this.hall)
-    }
-    this.hall = buildHall(new THREE.Vector2(0, 0), half.x * Math.SQRT2 * TABLE_RIM, half.y * Math.SQRT2 * TABLE_RIM, -TABLE_DROP)
-    this.scene.add(this.hall)
+    this.setHall(new THREE.Vector2(0, 0), half.x * Math.SQRT2 * TABLE_RIM, half.y * Math.SQRT2 * TABLE_RIM, -TABLE_DROP)
     this.frameBox = new THREE.Box3(new THREE.Vector3(-half.x, 0, -half.y), new THREE.Vector3(half.x, 0.8, half.y))
     this.framed = true
     this.fitCamera()
@@ -1328,12 +1326,7 @@ void main() {
     wu.uCentre.value.set(centre.x, centre.z)
     wu.uHalf.value.set(size.x * 0.5, size.z * 0.5)
     // the hall stands round the table, whatever size the map makes it
-    if (this.hall) {
-      this.scene.remove(this.hall)
-      disposeHall(this.hall)
-    }
-    this.hall = buildHall(new THREE.Vector2(centre.x, centre.z), size.x * 0.5 * Math.SQRT2 * TABLE_RIM, size.z * 0.5 * Math.SQRT2 * TABLE_RIM, -TABLE_DROP)
-    this.scene.add(this.hall)
+    this.setHall(new THREE.Vector2(centre.x, centre.z), size.x * 0.5 * Math.SQRT2 * TABLE_RIM, size.z * 0.5 * Math.SQRT2 * TABLE_RIM, -TABLE_DROP)
   }
 
   private frame(c: Campaign): void {
@@ -1353,6 +1346,37 @@ void main() {
       this.frameBox.expandByPoint(new THREE.Vector3(w.x + 1, 0.8, w.z + 1))
     }
     this.fitCamera()
+  }
+
+  /**
+   * The hall round a table of these half-axes. Its walls stand outside the camera's path, so they wait for
+   * fitCamera to say how far out that is; until then a first guess stands (three table-widths out).
+   */
+  private setHall(centre: THREE.Vector2, a: number, b: number, tableY: number): void {
+    this.hallArgs = { centre, a, b, tableY }
+    // once the map has been framed the camera's path is known; before, a first guess
+    this.placeHall(this.framed ? this.controls.maxDistance : Math.max(a, b) * 3)
+  }
+
+  /**
+   * (Re)build the hall so nothing of it comes between the camera and the table (Damon, 2026-12-20: the turn
+   * "goes behind the pillars and gets cut off"): the room's inner face stands beyond `reach`. Rebuilt only
+   * when the path needs more room, or far less.
+   */
+  private placeHall(reach: number): void {
+    const h = this.hallArgs
+    if (!h) return
+    if (this.hall && this.hall.userData.args === h) {
+      const r = hallReach(this.hall)
+      if (reach <= r && reach > r * 0.8) return
+    }
+    if (this.hall) {
+      this.scene.remove(this.hall)
+      disposeHall(this.hall)
+    }
+    this.hall = buildHall(h.centre, h.a, h.b, h.tableY, reach)
+    this.hall.userData.args = h
+    this.scene.add(this.hall)
   }
 
   /** Put the whole map on screen: binary-search the camera distance along a fixed view direction. */
@@ -1388,7 +1412,11 @@ void main() {
     }
     fits(hi)
     this.controls.target.copy(centre)
-    this.controls.maxDistance = Math.max(30, hi * 1.35)
+    // the camera may draw back a little past the resting view, never into the walls: the hall is built
+    // with its inner face beyond the farthest the camera can stand from the centre of the table
+    const far = Math.max(30, hi * 1.2)
+    this.controls.maxDistance = far
+    this.placeHall(far)
     this.fitDistance = hi
     ;(this.scene.fog as THREE.FogExp2).density = 0.42 / hi
     this.controls.update()
@@ -1913,6 +1941,10 @@ void main() {
     this.cullLabels()
     this.labelRenderer.render(this.scene, this.camera)
     this.raf = requestAnimationFrame(this.loop)
+    if (this.hall) {
+      this.illusionLight(this.hallGlow)
+      tickHall(this.hall, t, this.hallGlow)
+    }
   }
 
   dispose(): void {

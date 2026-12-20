@@ -133,6 +133,7 @@ export default function SetupScreen({ onStart }: Props) {
       worldRef.current = null
     }
   }, [])
+    ;(window as unknown as { __hexWorld?: WorldRenderer }).__hexWorld = world
 
   return (
     <div className="table setup">

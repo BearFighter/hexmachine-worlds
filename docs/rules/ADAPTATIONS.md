@@ -469,6 +469,13 @@ These are rulings on how the campaign is shown, not on its rules.
   the realms' colours against the unclaimed ground (`OpenWarBar.tsx`). The rail loses its round lamps and
   realm shields; its date gives only the season and year, and whose move it is is said in the readout
   alone. Presentation only: nothing is scored or ranked that the engine did not rank before.
+- **The war room is built from real models, outside the camera's turn** (Damon, 2026-12-20: the turn "goes
+  behind the pillars and gets cut off"; "sconces that have an actually nice fire texture"; dress the room from
+  the Quaternius assets). The pillars are gone. A ring of the Medieval Village MegaKit's stone walls stands
+  beyond the farthest the camera can draw back (its zoom-out is capped inside the room), with the Fantasy Props
+  MegaKit's iron torches, bookcases, weapon racks, chests, desks, shields and banners against them. Each torch
+  burns Unity's SmallFlame01 flipbook. The room is lit only by its torches and the illusion's glow. The table's
+  rim and the rail are Poly Haven's Dark Wood. All CC0 (public/hall/LICENSE.txt). Looks only.
 - **No flat coast** (Damon, 2026-12-19: "3 coast lines in this map are long flat edges ... make this
   impossible and add extra tiles if needed to make it not look like a geometric shape"): a hard rule of the
   layer. A flat run is a row of shore tiles with open sea all along one side. Wherever one is longer than

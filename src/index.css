@@ -42,7 +42,10 @@
   --type: 'Special Elite', 'Courier New', monospace;
 
   --rail: 158px;
-  --brass-grad: linear-gradient(180deg, #f0d690 0%, #c9a050 22%, #8e6a2b 60%, #b88f45 82%, #5d4318 100%);
+  /* blackened bronze: the plates are dark metal, their lettering gilt */
+  --brass-grad: linear-gradient(180deg, #4d3b1d 0%, #33260f 16%, #1d150a 58%, #2a1e0d 86%, #0d0904 100%);
+  --gilt: #e8cf94;
+  --gilt-line: rgba(214, 172, 92, 0.55);
   --wood-grad: linear-gradient(180deg, #6a3a1c 0%, #4a2612 14%, #3a1c0c 60%, #22100a 100%);
 }
 
@@ -2683,4 +2686,168 @@ button.tape:hover {
   .setup-player-row.with-agenda {
     grid-template-columns: 40px 1fr;
   }
+}
+
+/* ------------------------------------------------------------------ the cinematic pass
+ * Damon, 2026-12-19: "it still looks like a flash game. I want epic, cinematic, steampunk fantasy."
+ * Bright yellow plates with dark lettering, a brown box round the picture and pale paper were the toy
+ * look. Metal is now blackened bronze with gilt lettering and a hairline of gold; the picture has no
+ * box, only shadow; the rail is dark wood lit in pools by its own lamps and the furnace.
+ */
+.brassm {
+  background-blend-mode: soft-light;
+}
+.engrave {
+  color: var(--gilt);
+  text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.9), 0 0 12px rgba(255, 180, 80, 0.22);
+}
+.plate,
+.date-plate,
+.tree-bar {
+  border: 1px solid #000;
+  box-shadow: inset 0 0 0 1px var(--gilt-line), inset 0 2px 0 rgba(255, 226, 160, 0.1), inset 0 -8px 12px rgba(0, 0, 0, 0.5), 0 6px 16px rgba(0, 0, 0, 0.85);
+}
+.plate {
+  font-weight: 500;
+  letter-spacing: 0.28em;
+}
+.plate::before,
+.plate::after,
+.tree-bar::before,
+.tree-bar::after {
+  width: 5px;
+  height: 5px;
+  margin-top: -2.5px;
+  background: radial-gradient(circle at 35% 30%, #f3dc9a, #8e6a2b 50%, #1a1206 100%);
+}
+.tree-bar::before,
+.tree-bar::after {
+  margin-top: 0;
+}
+.cap {
+  color: #a8905c;
+  font-weight: 500;
+  letter-spacing: 0.3em;
+}
+.well {
+  box-shadow: inset 0 4px 12px #000, 0 0 0 1px #6e5628, 0 0 0 2px #000, 0 1px 0 2px rgba(255, 220, 170, 0.08);
+}
+
+/* the picture: no box, the hall's dark closes round it */
+.table-lip {
+  border: 0;
+  box-shadow: inset 0 0 160px 40px rgba(0, 0, 0, 0.62);
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.7), transparent 15%, transparent 82%, rgba(0, 0, 0, 0.55));
+}
+
+/* the strip at the top: a slim band of dark bronze, the names in gilt */
+.tree-bar {
+  top: 12px;
+  padding: 0 10px;
+  border-radius: 2px;
+}
+.tree-tier {
+  font: 700 19px/1 var(--display);
+  letter-spacing: 0.08em;
+  text-transform: none;
+  padding: 7px 20px 5px;
+}
+.tree-tier small {
+  font: 500 8.5px var(--label);
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  margin-top: 3px;
+  opacity: 0.6;
+}
+.tree-chip {
+  padding: 7px 18px 6px 16px;
+  border-left: 1px solid rgba(214, 172, 92, 0.22);
+  box-shadow: none;
+}
+.tree-chip:hover:not(:disabled) {
+  background: rgba(255, 200, 110, 0.08);
+}
+.tree-chip.guardian {
+  box-shadow: inset 0 -2px 0 #3f7fbf;
+}
+.tree-chip.corruptor {
+  box-shadow: inset 0 -2px 0 #b8371f;
+}
+.tree-chip b {
+  font: 700 16px/1.05 var(--display);
+  letter-spacing: 0.04em;
+}
+.tree-chip i {
+  font-weight: 500;
+  font-size: 8.5px;
+  letter-spacing: 0.26em;
+  opacity: 0.62;
+}
+.tree-next {
+  border-left: 1px solid rgba(214, 172, 92, 0.18);
+}
+
+/* the rail: dark at its ends, lit where the instruments are */
+.rail.modelled {
+  background: radial-gradient(ellipse 60% 140% at 50% 30%, transparent 40%, rgba(0, 0, 0, 0.42) 100%), linear-gradient(180deg, rgba(0, 0, 0, 0.18), transparent 30%, rgba(0, 0, 0, 0.5));
+}
+.date-plate {
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+.date-plate small {
+  opacity: 0.65;
+  font-weight: 500;
+}
+.readout h2 {
+  color: var(--gilt);
+  text-shadow: 0 0 14px rgba(255, 170, 70, 0.25);
+}
+.readout p {
+  color: #b5a688;
+}
+
+/* the gazette tape: old paper under lamp light, not white */
+.tape {
+  background-color: #b9a67c;
+  color: #1a130c;
+  box-shadow: inset 0 0 14px rgba(70, 40, 10, 0.55), inset 0 -6px 8px rgba(40, 20, 0, 0.25);
+}
+button.tape:hover {
+  background-color: #c9b78c;
+}
+
+/* the furnace: the words burn in the fire */
+.furnace-label {
+  color: #fff3d6;
+  text-shadow: 0 0 6px #ff9a2a, 0 0 18px rgba(255, 110, 20, 0.95), 0 2px 2px rgba(50, 8, 0, 0.9);
+  font-weight: 800;
+}
+.mood-cold .furnace-label {
+  color: #eef9ff;
+  text-shadow: 0 0 6px #7cc8ea, 0 0 18px rgba(90, 180, 255, 0.9), 0 2px 2px rgba(0, 10, 30, 0.9);
+}
+.mood-dark .furnace-label {
+  color: #8d7c5c;
+  text-shadow: 0 2px 3px #000;
+}
+
+/* documents: vellum browned at the edges, in lamp light */
+.paper,
+.setup-card,
+.victory-card {
+  background-color: #c9b88e;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.92), inset 0 0 110px rgba(60, 32, 6, 0.55), inset 0 0 18px rgba(40, 20, 0, 0.5);
+}
+.rim-sheet > .paper {
+  box-shadow: -22px 26px 50px rgba(0, 0, 0, 0.85), -2px 2px 0 rgba(0, 0, 0, 0.5), inset 0 0 110px rgba(60, 32, 6, 0.55), inset 0 0 18px rgba(40, 20, 0, 0.5);
+}
+.table.setup .setup-card {
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.95), inset 0 0 120px rgba(60, 32, 6, 0.6), inset 0 0 18px rgba(40, 20, 0, 0.5);
+}
+/* a sheet on the rim: the top strip moves clear of it */
+.table:has(.rim-sheet) .tree-bar {
+  left: 22px;
+  transform: none;
+  max-width: calc(100% - min(40vw, 500px) - 80px);
 }

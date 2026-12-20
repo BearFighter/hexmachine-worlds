@@ -421,6 +421,12 @@ These are rulings on how the campaign is shown, not on its rules.
   the muster roll lying on it. Each player on the roll has a shield set down on the rail, one after the
   other (press one for its colours and icon), and the furnace begins the campaign, which goes straight
   into the conjuring. The form's fields and rules text are unchanged.
+- **Dark bronze and gilt, no box round the picture** (Damon, 2026-12-19: "it still looks like a flash game.
+  I want epic, cinematic, steampunk fantasy"). Plates are blackened bronze with gilt lettering and a
+  hairline of gold, not bright yellow with dark letters. The brown frame round the map is gone: the hall's
+  shadow closes the picture. The rail is dark walnut lit in pools by the furnace and its lamps; its cast
+  pieces are tarnished bronze; the season dial is dark enamel lettered in gilt; the furnace's words burn
+  in the fire. Paper is browned vellum. The top strip moves aside when a sheet lies on the rim.
 - **No flat coast** (Damon, 2026-12-19: "3 coast lines in this map are long flat edges ... make this
   impossible and add extra tiles if needed to make it not look like a geometric shape"): a hard rule of the
   layer. A flat run is a row of shore tiles with open sea all along one side. Wherever one is longer than

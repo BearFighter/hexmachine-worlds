@@ -114,10 +114,10 @@ function dialTexture(): THREE.CanvasTexture {
   g.translate(n / 2, n / 2)
   const R = n / 2 - 2
   const seasons: [string, string][] = [
-    ['#5f8a3c', 'SPR'],
-    ['#c79a2a', 'SUM'],
-    ['#a8491c', 'AUT'],
-    ['#5c7896', 'WIN'],
+    ['#263f1e', 'Spr'],
+    ['#5a4512', 'Sum'],
+    ['#57200e', 'Aut'],
+    ['#1c2e44', 'Win'],
   ]
   seasons.forEach(([colour, label], i) => {
     const a0 = ((i * 90 - 90) * Math.PI) / 180
@@ -128,12 +128,12 @@ function dialTexture(): THREE.CanvasTexture {
     g.closePath()
     g.fillStyle = colour
     g.fill()
-    g.strokeStyle = '#1a1206'
-    g.lineWidth = 3
+    g.strokeStyle = '#b8944c'
+    g.lineWidth = 2
     g.stroke()
     const am = (a0 + a1) / 2
-    g.fillStyle = '#120c06'
-    g.font = '700 27px Oswald, "Arial Narrow", sans-serif'
+    g.fillStyle = '#e9d195'
+    g.font = '700 30px "Grenze Gotisch", Oswald, serif'
     g.textAlign = 'center'
     g.textBaseline = 'middle'
     g.fillText(label, Math.cos(am) * R * 0.62, Math.sin(am) * R * 0.62)
@@ -143,8 +143,8 @@ function dialTexture(): THREE.CanvasTexture {
     g.beginPath()
     g.moveTo(Math.cos(a) * R * 0.85, Math.sin(a) * R * 0.85)
     g.lineTo(Math.cos(a) * R, Math.sin(a) * R)
-    g.strokeStyle = '#15100a'
-    g.lineWidth = i % 3 ? 2.5 : 6
+    g.strokeStyle = '#d6b566'
+    g.lineWidth = i % 3 ? 2 : 5
     g.stroke()
   }
   const t = new THREE.CanvasTexture(c)
@@ -153,8 +153,49 @@ function dialTexture(): THREE.CanvasTexture {
   return t
 }
 
+/** Tarnish for the cast pieces: blotches of dark and a little verdigris, so brass reads as old metal. */
+function patinaTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas')
+  c.width = c.height = 256
+  const g = c.getContext('2d')!
+  g.fillStyle = '#c4b08a'
+  g.fillRect(0, 0, 256, 256)
+  let seed = 11
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
+  for (let i = 0; i < 520; i++) {
+    const x = rnd() * 256
+    const y = rnd() * 256
+    const r = 3 + rnd() * 26
+    const green = rnd() < 0.16
+    const light = rnd() < 0.3
+    const grad = g.createRadialGradient(x, y, 0, x, y, r)
+    const a = 0.05 + rnd() * 0.16
+    grad.addColorStop(0, green ? `rgba(70,120,96,${a})` : light ? `rgba(255,240,200,${a})` : `rgba(20,12,4,${a * 1.5})`)
+    grad.addColorStop(1, 'rgba(0,0,0,0)')
+    g.fillStyle = grad
+    for (const dx of [0, -256, 256]) for (const dy of [0, -256, 256]) g.fillRect(x - r + dx, y - r + dy, r * 2, r * 2)
+  }
+  for (let i = 0; i < 900; i++) {
+    g.strokeStyle = `rgba(15,8,2,${0.03 + rnd() * 0.07})`
+    g.lineWidth = 0.6
+    const x = rnd() * 256
+    const y = rnd() * 256
+    const a = rnd() * 6.283
+    const l = 4 + rnd() * 22
+    g.beginPath()
+    g.moveTo(x, y)
+    g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l)
+    g.stroke()
+  }
+  const t = new THREE.CanvasTexture(c)
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  t.repeat.set(1 / 70, 1 / 70)
+  t.colorSpace = THREE.SRGBColorSpace
+  return t
+}
+
 const FIRE = {
-  fire: [new THREE.Color(1.5, 1.3, 0.8), new THREE.Color(1.25, 0.6, 0.12), new THREE.Color(0.5, 0.1, 0.02)],
+  fire: [new THREE.Color(1.5, 0.92, 0.34), new THREE.Color(0.95, 0.3, 0.04), new THREE.Color(0.16, 0.02, 0.0)],
   cold: [new THREE.Color(1.2, 1.35, 1.5), new THREE.Color(0.5, 0.8, 1.15), new THREE.Color(0.08, 0.2, 0.4)],
   dark: [new THREE.Color(0.2, 0.15, 0.11), new THREE.Color(0.09, 0.07, 0.05), new THREE.Color(0.02, 0.015, 0.01)],
 } as const
@@ -184,9 +225,12 @@ export class RailScene {
   private readonly board: THREE.Mesh
   private readonly strip: THREE.Mesh
   private readonly wood = woodTexture()
-  private readonly brass = new THREE.MeshStandardMaterial({ color: 0xa8742a, metalness: 0.78, roughness: 0.36 })
-  private readonly darkBrass = new THREE.MeshStandardMaterial({ color: 0x6a4a1a, metalness: 0.75, roughness: 0.48 })
-  private readonly iron = new THREE.MeshStandardMaterial({ color: 0x35312d, metalness: 0.85, roughness: 0.6 })
+  private readonly patina = patinaTexture()
+  private readonly brass = new THREE.MeshStandardMaterial({ color: 0xb07a2c, metalness: 0.9, roughness: 0.36 })
+  /** Cast bronze, tarnished: the bezels, frames and gears. */
+  private readonly aged = new THREE.MeshStandardMaterial({ color: 0x9a6a22, map: this.patina, roughnessMap: this.patina, bumpMap: this.patina, bumpScale: 0.5, metalness: 0.92, roughness: 0.62 })
+  private readonly darkBrass = new THREE.MeshStandardMaterial({ color: 0x5e4520, metalness: 0.9, roughness: 0.5 })
+  private readonly iron = new THREE.MeshStandardMaterial({ color: 0x2a2724, map: this.patina, bumpMap: this.patina, bumpScale: 0.7, metalness: 0.8, roughness: 0.66 })
   private readonly pit = new THREE.MeshStandardMaterial({ color: 0x0a0806, metalness: 0, roughness: 0.95 })
   private readonly glass = new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.06, roughness: 0.04, metalness: 0, clearcoat: 1, depthWrite: false })
   private readonly items = new Map<Element, { kind: Kind; item: Item }>()
@@ -221,7 +265,7 @@ export class RailScene {
     this.scene.environmentIntensity = 0.3
     pmrem.dispose()
 
-    this.scene.add(new THREE.HemisphereLight(0xffb878, 0x1a0c04, 0.3))
+    this.scene.add(new THREE.HemisphereLight(0xffb878, 0x1a0c04, 0.16))
     this.key.castShadow = true
     this.key.shadow.mapSize.set(2048, 1024)
     this.key.shadow.bias = -0.0008
@@ -229,7 +273,7 @@ export class RailScene {
     this.key.shadow.radius = 5
     this.scene.add(this.key, this.key.target, this.furnaceLight, this.turnLight, this.roundLight)
 
-    this.board = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({ color: 0xe0975a, map: this.wood, bumpMap: this.wood, bumpScale: 0.6, roughness: 0.55, metalness: 0, envMapIntensity: 0 }))
+    this.board = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({ color: 0xa8744a, map: this.wood, bumpMap: this.wood, bumpScale: 0.6, roughness: 0.92, metalness: 0, envMapIntensity: 0 }))
     this.board.receiveShadow = true
     // the brass edge where the rim meets the table top
     this.strip = new THREE.Mesh(new THREE.BoxGeometry(1, 5, 4), this.brass)
@@ -262,7 +306,7 @@ export class RailScene {
           floor.receiveShadow = true
           const outer = roundedRect(at.w + 6, at.h + 6, r + 3)
           outer.holes.push(roundedRect(at.w, at.h, r))
-          const frame = new THREE.Mesh(extrude(outer, 3.2, 0.7), this.brass)
+          const frame = new THREE.Mesh(extrude(outer, 3.2, 0.7), this.aged)
           frame.castShadow = true
           frame.receiveShadow = true
           item.obj.add(floor, frame)
@@ -282,7 +326,7 @@ export class RailScene {
       selector: '.dial',
       make: () => {
         const g = new THREE.Group()
-        const bezel = new THREE.Mesh(extrude(gearShape(28, 44, 48.5, 38), 7, 1), this.brass)
+        const bezel = new THREE.Mesh(extrude(gearShape(60, 46, 48.5, 38), 7, 1), this.aged)
         bezel.castShadow = true
         bezel.receiveShadow = true
         const enamel = new THREE.Mesh(new THREE.CircleGeometry(38.5, 64), new THREE.MeshStandardMaterial({ map: face, roughness: 0.5, metalness: 0 }))
@@ -294,7 +338,7 @@ export class RailScene {
         blade.lineTo(0, 33)
         blade.lineTo(2.4, -6)
         blade.closePath()
-        const hand = new THREE.Mesh(extrude(blade, 1, 0.3), new THREE.MeshStandardMaterial({ color: 0x23365c, metalness: 0.9, roughness: 0.28 }))
+        const hand = new THREE.Mesh(extrude(blade, 1, 0.3), new THREE.MeshStandardMaterial({ color: 0xf0dca4, metalness: 0.9, roughness: 0.22, emissive: 0x6a4a14, emissiveIntensity: 0.5 }))
         hand.castShadow = true
         const hub = new THREE.Mesh(new THREE.SphereGeometry(5, 20, 14), this.brass)
         hub.scale.z = 0.6
@@ -475,7 +519,7 @@ export class RailScene {
       selector: '.sw',
       make: () => {
         const g = new THREE.Group()
-        const p = new THREE.Mesh(plate, this.brass)
+        const p = new THREE.Mesh(plate, this.aged)
         p.castShadow = true
         p.receiveShadow = true
         const f = new THREE.Mesh(floor, this.pit)
@@ -510,7 +554,7 @@ export class RailScene {
       selector: '.printer',
       make: () => {
         const g = new THREE.Group()
-        const b = new THREE.Mesh(body, this.brass)
+        const b = new THREE.Mesh(body, this.aged)
         b.castShadow = true
         b.receiveShadow = true
         const w = new THREE.Mesh(wheel, this.darkBrass)
@@ -538,7 +582,7 @@ export class RailScene {
 
   /** The furnace door that ends the turn: a turning toothed ring, a bolted iron door, fire behind glass. */
   private furnace(): Kind {
-    const toothed = extrude(gearShape(22, 72, 81, 62), 8, 1.2)
+    const toothed = extrude(gearShape(40, 75, 81, 62), 8, 1.2)
     const door = extrude(ring(69, 53.5), 11, 1.2)
     const lip = new THREE.TorusGeometry(52, 3.4, 12, 64)
     const bolt = new THREE.SphereGeometry(3.6, 12, 8)
@@ -548,7 +592,7 @@ export class RailScene {
       selector: '.furnace',
       make: () => {
         const g = new THREE.Group()
-        const gear = new THREE.Mesh(toothed, this.brass)
+        const gear = new THREE.Mesh(toothed, this.aged)
         gear.castShadow = true
         gear.receiveShadow = true
         const d = new THREE.Mesh(door, this.iron)
@@ -632,7 +676,7 @@ void main() {
         // and the fire lights the rim round it
         const flick = 0.82 + 0.18 * Math.sin(t * 9.1) * Math.sin(t * 3.7 + 1.0) + 0.1 * Math.sin(t * 23.0)
         this.furnaceLight.color.copy(u.uB.value)
-        this.furnaceLight.intensity = (mood === 'dark' ? 0 : 520) * flick * (1 + s.hot * 0.3)
+        this.furnaceLight.intensity = (mood === 'dark' ? 0 : 1500) * flick * (1 + s.hot * 0.3)
         this.furnaceLight.position.set(at.x - 30 * k, at.y - 10 * k, 46)
       },
     }
@@ -726,12 +770,12 @@ void main() {
       const at = held.item.state.at as { x: number; y: number; w: number; h: number } | undefined
       if (at) held.kind.update(held.item, el, at, dt, t)
     }
-    this.turnLight.intensity += ((this.turnOn ? 34 : 0) - this.turnLight.intensity) * Math.min(1, dt * 4)
-    this.roundLight.intensity += ((this.roundOn ? 9 : 0) - this.roundLight.intensity) * Math.min(1, dt * 4)
+    this.turnLight.intensity += ((this.turnOn ? 60 : 0) - this.turnLight.intensity) * Math.min(1, dt * 4)
+    this.roundLight.intensity += ((this.roundOn ? 16 : 0) - this.roundLight.intensity) * Math.min(1, dt * 4)
     // the illusion's light on the rim follows the season and the storm
     const flash = this.illusion(this.tmp)
     this.key.color.copy(this.tmp)
-    this.key.intensity = 1.25 + flash * 2.5
+    this.key.intensity = 0.95 + flash * 2.5
     this.renderer.render(this.scene, this.camera)
   }
 

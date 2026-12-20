@@ -16,8 +16,8 @@ export default function OblivionBar({ campaign, onShow }: Props) {
   const o = campaign.oblivion
   if (!o) return null
   return (
-    <div className="tree-bar" aria-label="Oblivion scenario tree">
-      <span className="tree-tier plate brassm engrave">
+    <div className="tree-bar brassm engrave" aria-label="Oblivion scenario tree">
+      <span className="tree-tier">
         Tier {o.tier}
         <small>of 5</small>
       </span>

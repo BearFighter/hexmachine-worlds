@@ -88,10 +88,11 @@ export default function HexWorld({ campaign, selectedHexId, reachable, highlight
         pending = 0
         const id = world.pick(clientX, clientY)
         const rect = container.getBoundingClientRect()
+        world.setHover(id)
         setHover(id ? { id, x: clientX - rect.left, y: clientY - rect.top } : null)
       })
     }
-    const onLeave = () => setHover(null)
+    const onLeave = () => (world.setHover(null), setHover(null))
     el.addEventListener('pointermove', onMove)
     el.addEventListener('pointerleave', onLeave)
     el.addEventListener('pointerdown', onDown)

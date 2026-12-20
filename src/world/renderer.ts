@@ -243,6 +243,8 @@ void main() {
     })
     this.ember.userData.shared = true
     this.shaft.userData.shared = true
+    this.sigilGold.userData.shared = true
+    this.sigilBlue.userData.shared = true
     this.smokeMat.userData.shared = true
     this.labelRenderer.domElement.className = 'world-labels'
     container.appendChild(this.labelRenderer.domElement)
@@ -574,6 +576,10 @@ void main() {
   private sweep: { start: number; from: number; to: number } | null = null
   private flood: { mesh: THREE.Mesh; start: number } | null = null
   private battleAt: string | null = null
+  private hoverHex: string | null = null
+  private readonly sigilGold = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 1.0, 0.25), transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })
+  private readonly sigilBlue = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 1.1, 1.6), transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })
+  private readonly labelAt = new THREE.Vector3()
   private dockGoal = 0
   private dockNow = 0
   private dockSig = ''
@@ -754,6 +760,34 @@ void main() {
     this.dockSig = sig
     if (this.dockNow < 0.5) this.camera.clearViewOffset()
     else this.camera.setViewOffset(w, h, this.dockNow / 2, 0, w, h)
+  }
+
+  /** The tile under the pointer: its names show (HexWorld). */
+  setHover(hexId: string | null): void {
+    this.hoverHex = hexId
+  }
+
+  /**
+   * Which names show (docs/CRITIQUE-2.md, problem 5): the scenarios to be played now, always; realm names
+   * from afar; every other name only on the tile under the pointer or close to where the camera looks.
+   * Nothing is lettered under the strip along the top of the table.
+   */
+  private cullLabels(): void {
+    const farView = this.camera.position.distanceTo(this.controls.target) / this.fitDistance
+    const h = this.container.clientHeight || 1
+    for (const l of this.labels.children) {
+      const band = l.userData.band
+      let on = band === 'all'
+      if (!on && this.options.labels) {
+        if (band === 'far') on = farView > 0.3
+        else on = l.userData.hexId === this.hoverHex || (farView < 0.62 && Math.hypot(l.position.x - this.controls.target.x, l.position.z - this.controls.target.z) < 2.6)
+      }
+      if (on) {
+        this.labelAt.copy(l.position).project(this.camera)
+        if ((1 - this.labelAt.y) * 0.5 * h < 70) on = false
+      }
+      l.visible = on
+    }
   }
 
   /** War Room display: the table turns slowly by itself. */
@@ -1471,6 +1505,18 @@ void main() {
       shaft.position.set(w.x, this.highestNear(w.x, w.z, 0.3).y - 0.1, w.z)
       shaft.renderOrder = 5
       this.markers.add(shaft)
+      // a sigil of light standing on the tile at the shaft's foot: two rings turning against each other
+      // (gold where a scenario is to be played, galvanic blue over a legendary site)
+      const mat = objectives.has(h.id) ? this.sigilGold : this.sigilBlue
+      const foot = this.highestNear(w.x, w.z, 0.3).y + 0.04
+      for (const [inner, outer, sides, turn] of [[0.50, 0.535, 6, 1], [0.36, 0.385, 3, -1.6], [0.36, 0.385, 3, 1.6]] as const) {
+        const ring = new THREE.Mesh(new THREE.RingGeometry(inner, outer, sides).rotateX(-Math.PI / 2), mat)
+        ring.position.set(w.x, foot, w.z)
+        ring.userData.base = turn < 0 ? Math.PI / 3 : 0
+        ring.userData.turn = turn
+        ring.renderOrder = 6
+        this.markers.add(ring)
+      }
     }
     // Armies: a playing piece on a round base, the realm's banner over it, its points on a brass plaque.
     if (this.marchesFor !== c.id) {
@@ -1568,6 +1614,7 @@ void main() {
       const w = toWorld(h)
       label.position.set(w.x, 0.45, w.z + 0.45)
       label.userData.band = 'near'
+      label.userData.hexId = hexId
       this.labels.add(label)
     }
     for (const h of c.hexes) {
@@ -1580,6 +1627,7 @@ void main() {
       const w = toWorld(h)
       label.position.set(w.x, 0.9, w.z)
       label.userData.band = 'near'
+      label.userData.hexId = h.id
       this.labels.add(label)
     }
     // An Oblivion campaign: every scenario's tile carries its name. The ones to be played next are shown
@@ -1605,9 +1653,10 @@ void main() {
         }
         const label = new CSS2DObject(el)
         const w = toWorld(h)
-        label.position.set(w.x, due.has(hexId) ? 1.5 : 0.9, w.z)
-        // the Portal, where the campaign ends, is named from afar too
-        label.userData.band = due.has(hexId) ? 'all' : scenario.id === 'gateway' ? 'far' : 'near'
+        // the name is cut in light at the foot of the site's shaft
+        label.position.set(w.x, 0.12, w.z + 0.62)
+        label.userData.hexId = hexId
+        label.userData.band = due.has(hexId) ? 'all' : 'near'
         this.labels.add(label)
       }
     }
@@ -1694,6 +1743,7 @@ void main() {
       m.obj.position.y += Math.sin(Math.PI * e) * 0.35
     }
     this.ember.opacity = 0.55 + 0.35 * Math.sin(t * 3.0)
+    for (const m of this.markers.children) if (m.userData.turn) m.rotation.y = m.userData.base + m.userData.turn * t * 0.12
     const flash = this.weatherLayer.tick(t, this.camera, this.renderer.domElement.height, this.controls.target)
     if (flash > 0 && !this.wasFlash) this.onLightning?.()
     this.wasFlash = flash > 0
@@ -1726,8 +1776,7 @@ void main() {
     this.grade.uniforms.uTime.value = t
     this.updateLod()
     this.composer.render(dt)
-    const farView = this.camera.position.distanceTo(this.controls.target) / this.fitDistance
-    for (const l of this.labels.children) l.visible = l.userData.band === 'all' || (this.options.labels && (l.userData.band === 'far' ? farView > 0.3 : farView < 0.62))
+    this.cullLabels()
     this.labelRenderer.render(this.scene, this.camera)
     this.raf = requestAnimationFrame(this.loop)
   }
@@ -1737,6 +1786,8 @@ void main() {
     cancelAnimationFrame(this.raf)
     window.removeEventListener('keydown', this.onKey)
     this.labelRenderer.domElement.remove()
+    this.sigilGold.dispose()
+    this.sigilBlue.dispose()
     this.endFlood()
     stage.focus.value.w = 0
     stage.sweep.value.y = 0

@@ -390,6 +390,12 @@ These are rulings on how the campaign is shown, not on its rules.
   text is ordinary HTML, so names stay typeable. The orders scroll inside the sheet on a thin ink bar,
   and the table can no longer be shifted by focus (`overflow: clip`). A battle already waiting when the
   table is opened gets the battle view too. Under 900px wide the sheet takes the width, as before.
+- **Sites of light, fewer names, one brass strip** (docs/CRITIQUE-2.md, build order 4). A scenario's
+  tile and a legendary site carry a sigil of light turning at the foot of their shaft (gold where a
+  scenario is due, blue otherwise), and their names are lettered in light with no box. Only the scenarios
+  due now are always named; every other site or battlefield is named on the tile under the pointer or
+  close to where the camera looks, and nothing is lettered under the top strip. The Oblivion tree along
+  the top is one engraved brass strip with a cut line between sections and an enamel line for the Agenda.
 - **No flat coast** (Damon, 2026-12-19: "3 coast lines in this map are long flat edges ... make this
   impossible and add extra tiles if needed to make it not look like a geometric shape"): a hard rule of the
   layer. A flat run is a row of shore tiles with open sea all along one side. Wherever one is longer than

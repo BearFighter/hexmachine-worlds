@@ -15,7 +15,7 @@ import { asset } from '../campaign/assets'
 import { allSites, objectiveOf } from '../campaign/oblivion'
 import { TILES } from './catalog'
 import { DIRECTIONS, fromWorld, key, toWorld } from './hexgrid'
-import { createTableMaterial, TABLE_RIM } from './tableMaterial'
+import { createTableMaterial, HALL_RIM, tableRim } from './tableMaterial'
 import { buildHall, disposeHall } from './hall'
 import { climate, createTerrainMaterial, FAMILY, MM, political, season, stage } from './terrainMaterial'
 import { flagTime, makeClothFlag } from './flags'
@@ -803,7 +803,9 @@ void main() {
       this.scene.remove(this.hall)
       disposeHall(this.hall)
     }
-    this.hall = buildHall(new THREE.Vector2(0, 0), half.x * Math.SQRT2 * TABLE_RIM, half.y * Math.SQRT2 * TABLE_RIM, -TABLE_DROP)
+    const rim = tableRim(half)
+    this.chart.uniforms.uRim.value = rim
+    this.hall = buildHall(new THREE.Vector2(0, 0), half.x * Math.SQRT2 * rim, half.y * Math.SQRT2 * rim, -TABLE_DROP, half.x * Math.SQRT2 * HALL_RIM, half.y * Math.SQRT2 * HALL_RIM)
     this.scene.add(this.hall)
     this.frameBox = new THREE.Box3(new THREE.Vector3(-half.x, 0, -half.y), new THREE.Vector3(half.x, 0.8, half.y))
     this.framed = true
@@ -1332,7 +1334,9 @@ void main() {
       this.scene.remove(this.hall)
       disposeHall(this.hall)
     }
-    this.hall = buildHall(new THREE.Vector2(centre.x, centre.z), size.x * 0.5 * Math.SQRT2 * TABLE_RIM, size.z * 0.5 * Math.SQRT2 * TABLE_RIM, -TABLE_DROP)
+    const rim = tableRim({ x: size.x * 0.5, y: size.z * 0.5 })
+    this.chart.uniforms.uRim.value = rim
+    this.hall = buildHall(new THREE.Vector2(centre.x, centre.z), size.x * 0.5 * Math.SQRT2 * rim, size.z * 0.5 * Math.SQRT2 * rim, -TABLE_DROP, size.x * 0.5 * Math.SQRT2 * HALL_RIM, size.z * 0.5 * Math.SQRT2 * HALL_RIM)
     this.scene.add(this.hall)
   }
 

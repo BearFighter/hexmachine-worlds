@@ -81,7 +81,11 @@ void main() {
  * Build the hall about a table whose working is the ellipse with half-axes `a` and `b` (world x and z)
  * round `centre`; the table top lies at `tableY`. The caller owns the group and disposes of it.
  */
-export function buildHall(centre: THREE.Vector2, a: number, b: number, tableY: number): THREE.Group {
+/**
+ * `a`, `b`: the table's rim (ellipse radii). `ha`, `hb`: where the hall stands round it (pillars, lamps,
+ * banners, floor); the table's edge can come in to its outer rune ring without the hall closing in on it.
+ */
+export function buildHall(centre: THREE.Vector2, a: number, b: number, tableY: number, ha = a, hb = b): THREE.Group {
   const hall = new THREE.Group()
   hall.name = 'hall'
   const c2 = centre.clone()
@@ -126,8 +130,8 @@ export function buildHall(centre: THREE.Vector2, a: number, b: number, tableY: n
   for (let i = 0; i < PILLARS; i++) {
     const t = ((i + 0.5) / PILLARS) * Math.PI * 2
     const dir = new THREE.Vector2(Math.cos(t), Math.sin(t))
-    const px = centre.x + dir.x * a * 1.42
-    const pz = centre.y + dir.y * b * 1.42
+    const px = centre.x + dir.x * ha * 1.42
+    const pz = centre.y + dir.y * hb * 1.42
     const pillar = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.3, 60, 14, 1, true), stone)
     pillar.position.set(px, floorY + 30, pz)
     hall.add(pillar)
@@ -135,8 +139,8 @@ export function buildHall(centre: THREE.Vector2, a: number, b: number, tableY: n
     base.position.set(px, floorY + 0.8, pz)
     hall.add(base)
     // the lamp hangs out from the pillar toward the table
-    const lx = centre.x + dir.x * a * 1.27
-    const lz = centre.y + dir.y * b * 1.27
+    const lx = centre.x + dir.x * ha * 1.27
+    const lz = centre.y + dir.y * hb * 1.27
     lampAt.push(new THREE.Vector2(lx, lz))
     const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), lampGlow)
     lamp.position.set(lx, tableY + LAMP_Y, lz)
@@ -147,12 +151,12 @@ export function buildHall(centre: THREE.Vector2, a: number, b: number, tableY: n
     if (i % 2 === 0) {
       const t2 = ((i + 1) / PILLARS) * Math.PI * 2
       const banner = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 13), cloth[(i / 2) % 2])
-      banner.position.set(centre.x + Math.cos(t2) * a * 1.5, tableY + 9.5, centre.y + Math.sin(t2) * b * 1.5)
+      banner.position.set(centre.x + Math.cos(t2) * ha * 1.5, tableY + 9.5, centre.y + Math.sin(t2) * hb * 1.5)
       banner.lookAt(centre.x, tableY + 9.5, centre.y)
       hall.add(banner)
     }
   }
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(Math.max(a, b) * 5, 64).rotateX(-Math.PI / 2), floorMaterial(lampAt, c2))
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(Math.max(ha, hb) * 5, 64).rotateX(-Math.PI / 2), floorMaterial(lampAt, c2))
   floor.position.set(centre.x, floorY, centre.y)
   hall.add(floor)
   return hall

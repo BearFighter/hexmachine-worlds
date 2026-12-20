@@ -6,8 +6,23 @@ import * as THREE from 'three'
  * a band of script turning slowly round the map, a lattice of light where the illusion stands, and the
  * glow it throws on the wood. The world itself floats above this (renderer.ts). Looks only.
  */
-/** Where the table ends, in radii of the working (the ellipse through the map's corners is 1). */
-export const TABLE_RIM = 1.42
+/**
+ * Where the table ends, in radii of the working (the ellipse through the map's corners is 1): just past the
+ * outermost ring of script (Damon, 2026-12-20: "make it so the edge of the table matches the furthest rune
+ * ring on the table, not a huge amount passed it"). The script bands are a fixed width in world units, so
+ * the rim's radius depends on the size of the working.
+ */
+export function tableRim(half: { x: number; y: number }): number {
+  const unit = 1 / (Math.hypot(half.x, half.y) * Math.SQRT2)
+  return OUTER_SCRIPT + unit * (OUTER_SCRIPT_W + RIM_MARGIN)
+}
+/** Where the hall stands round the table, in radii of the working: where the table's edge used to be. */
+export const HALL_RIM = 1.42
+/** The outer ring of script starts here (radii) and is this wide (world units). */
+const OUTER_SCRIPT = 1.03
+const OUTER_SCRIPT_W = 0.8
+/** Bare oak between the outer script and the rim (world units). */
+const RIM_MARGIN = 0.35
 
 export function createTableMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
@@ -19,6 +34,8 @@ export function createTableMaterial(): THREE.ShaderMaterial {
       /** how far the working has turned, and how brightly it burns (1 = at rest) */
       uSpin: { value: 0 },
       uPower: { value: 0.3 },
+      /** the table's edge, in radii of the working (tableRim) */
+      uRim: { value: 1.42 },
     },
     vertexShader: /* glsl */ `
 varying vec3 vWorld;
@@ -33,6 +50,7 @@ uniform vec2 uHalf;
 uniform float uTime;
 uniform float uSpin;
 uniform float uPower;
+uniform float uRim;
 varying vec3 vWorld;
 
 float h21(vec2 p) {
@@ -87,7 +105,7 @@ void main() {
   vec2 e = q / (uHalf * 1.4142);
   float r = length(e);
   // the table has an edge (hall.ts builds its rim); beyond it is the hall
-  if (r > ${TABLE_RIM.toFixed(3)}) discard;
+  if (r > uRim) discard;
   float ang = atan(e.y, e.x);
   float unit = 1.0 / length(uHalf * 1.4142);         // one world unit in r, near enough
 
@@ -108,11 +126,13 @@ void main() {
   float around = 6.2831853 / unit;                   // the way round the working, in world units
   float band = (r - 0.895) / (unit * 1.5);           // the script, between the two inner rings
   if (band > 0.0 && band < 1.0) glow += script(mod(ang + t, 6.2831853), band, floor(around / 0.95), 3.0) * 0.85;
-  float outer = (r - 1.03) / (unit * 0.8);           // a second, finer line of it turning the other way
+  float outer = (r - ${OUTER_SCRIPT.toFixed(3)}) / (unit * ${OUTER_SCRIPT_W.toFixed(3)});           // a second, finer line of it turning the other way
   if (outer > 0.0 && outer < 1.0) glow += script(mod(ang - t * 1.7 + 6.2831853, 6.2831853), outer, floor(around / 0.5), 11.0) * 0.5;
   // spokes at the eight points
   float spoke = abs(mod(ang + 0.3926991, 0.7853982) - 0.3926991) * r / unit;
-  glow += (1.0 - smoothstep(0.0, 0.05, spoke)) * smoothstep(1.01, 1.03, r) * (1.0 - smoothstep(1.08, 1.16, r)) * 1.2;
+  // (they end with the outer script, inside the rim)
+  float spokeEnd = ${OUTER_SCRIPT.toFixed(3)} + unit * ${OUTER_SCRIPT_W.toFixed(3)};
+  glow += (1.0 - smoothstep(0.0, 0.05, spoke)) * smoothstep(1.01, 1.03, r) * (1.0 - smoothstep(spokeEnd - unit * 0.2, spokeEnd, r)) * 1.2;
   // the lattice the illusion stands on: hexes of light, strongest under the map, breathing slowly
   float lattice = smoothstep(0.80, 0.86, hexEdge(p)) * smoothstep(0.86, 0.90, r) * (1.0 - smoothstep(1.0, 1.25, r));
   glow += lattice * (0.055 + 0.03 * sin(uTime * 0.7 + r * 9.0));

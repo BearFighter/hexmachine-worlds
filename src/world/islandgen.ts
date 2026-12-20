@@ -84,8 +84,11 @@ function gapBetween(a: Axial[], b: Axial[]): number {
   return best
 }
 
-/** How much of the map's area the islands and their bands of sea fill (looks only). */
-const MAP_FILL = 0.5
+/**
+ * How much of the map's area the islands and their bands of sea fill. Damon, 2026-12-20, on 0.5 (4 players
+ * 24 hexes apart): "Tighter". At 1.2, 4 players are 14 hexes apart.
+ */
+const MAP_FILL = 1.2
 
 /** The cells `d` steps from `c`, in order round the ring. */
 function ring(c: Axial, d: number): Axial[] {
@@ -184,7 +187,8 @@ export function layIslandChain(seed: number, s: IslandChainSettings, copies: num
   }
   // How big the map is: a round area with room for every island and the sea round it. Each island counts
   // with a band of sea half the gap wide round its coast, and the islands are taken to fill MAP_FILL of the
-  // area (looks only: how crowded the sea is).
+  // area (how crowded the sea is; above 1 the islands crowd in closer than their bands, never closer than
+  // the gap).
   const band = Math.ceil((s.seaGap + 1) / 2)
   let room = 0
   for (const l of laid) {

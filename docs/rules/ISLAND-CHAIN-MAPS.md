@@ -112,9 +112,10 @@ land hex records its island and whether it is neutral (`Hex.island`).
 **Placing the islands** (`src/world/islandgen.ts layIslandChain`):
 
 - **The map's size.** Every island is laid first. Each counts with a band of sea half the gap wide round
-  its coast, and the map is the round area those fill to half (`MAP_FILL` = 0.5, a look setting: how
-  crowded the sea is). The distance between players follows from this; whether it is right for play is
-  an open question.
+  its coast, and the map is the round area those would fill `MAP_FILL` times over: how crowded the sea is.
+  Above 1 the islands crowd closer than their bands, never closer than the gap. Damon, 2026-12-20, on
+  0.5 (4 players 24 hexes apart): "Tighter". Now 1.2: in the browser check, 4 capitals 16 hexes from
+  their nearest rival and 807 sea hexes in play (was 1,961).
 - **Home islands are spread evenly over the whole map** (Damon, 2026-12-20: "player capitals have to be
   spread out evenly too, with 14 islands, the fact that all 4 players are basically neighbors is kinda
   ridiculous"). Their sites start as far apart as they can (farthest-point sampling) and are then moved,
@@ -141,7 +142,7 @@ body of water a fleet can cross, never pockets round each coast (the test checks
 **Capitals**: one per player over the home islands' land, by the contained map's even spread
 (`evenCapitalSites`). Never on a neutral island. With one home island a player, every capital is on its own
 island and the test measures the spread: each capital's distance to its nearest rival, least over
-greatest, is 0.90-1.00 at 4, 6 and 10 players (browser check, 4 players: all four exactly 24 hexes from
+greatest, is 0.88-1.00 at 4, 6 and 10 players (browser check, 4 players: all four exactly 16 hexes from
 their nearest rival). Whether several capitals may share a home island is an
 open question.
 
@@ -183,6 +184,12 @@ prototype places none): they would be drawn as tiles on a sea hex with their pri
 discard the coast tiles already use, and with the shore bake's land cut raised above AO01's highest printed
 point (1.42 mm), so only the island, wreck or temple stands out of the one sheet. Not built.
 
+**The table** (every mode; Damon, 2026-12-20: "make it so the edge of the table matches the furthest rune
+ring on the table, not a huge amount passed it"): the table's rim now stands 0.35 world units past the
+outer band of script (`tableMaterial.ts tableRim`), where it stood at 1.42 radii of the working before. The
+hall's pillars, lamps and banners stay where they were (`HALL_RIM`), so they do not close in on the
+camera. The spokes end with the outer script.
+
 ## 7. Fit with the reducer and the save
 
 - `SetupConfig.mode` gains `'islands'`, with `SetupConfig.islandChain: IslandChainSettings`.
@@ -222,9 +229,9 @@ Every item is undecided; the prototype leaves each as a setting or a blank.
 2. How big is each (land tiles), and is every island of a kind one size? (Home island sizes that can be
    laid: 7, 10, 12, 13, 14, 16, 18+. Neutral islands: any size.)
 3. How much open sea lies between islands, at least?
-4. How far apart should players be? (Today it follows from how much sea the map has, `MAP_FILL`, and the
-   minimum gap; at 4 players with 4 home islands of 7 and 10 neutral islands of 2, capitals are 24 hexes
-   apart.) And how far past the outermost coasts is the sea in play?
+4. How far apart should players be? (Today it follows from how crowded the sea is, `MAP_FILL` = 1.2 after
+   "Tighter", and the minimum gap; at 4 players with 4 home islands of 7 and 10 neutral islands of 2,
+   capitals are 16 hexes apart.) And how far past the outermost coasts is the sea in play?
 5. Are the coast tiles (land and water on one tile) also sea hexes? Mighty Empires p33 puts ships "in the
    water portion of any coastal map tile".
 6. Where do capitals go: one island each, several realms to an island, or spread over all the land as now?

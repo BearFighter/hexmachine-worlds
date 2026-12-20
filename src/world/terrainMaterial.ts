@@ -247,9 +247,12 @@ float hx_edgeDist(vec2 p) {
     vec2 suv = vec2((vWorldPos.x - uShoreBox.x) * uShoreBox.z, (uShoreBox.y - vWorldPos.z) * uShoreBox.w);
     seaField = texture2D(uShore, suv).r;
   }
-  if (uWaterMm > 0.9 && hmm < uWaterMm - 0.01) {
-    if (uShoreOn < 0.5) discard; // while the map is laid the shore is not yet known
-    if (seaField > 0.09) discard;
+  // the hard cut at the coast line: whatever the shore field calls sea is not drawn, however high it
+  // stands (the modelled waves' crests rise above the water); before the field is known, all under water
+  if (uWaterMm > 0.9) {
+    if (uShoreOn > 0.5) {
+      if (seaField > 0.0) discard;
+    } else if (hmm < uWaterMm - 0.01) discard;
   }
   vec3 n = normalize(vWorldN) * (gl_FrontFacing ? 1.0 : -1.0);
   float slope = 1.0 - clamp(n.y, 0.0, 1.0);  // 0 flat, 1 vertical
@@ -556,3 +559,46 @@ float hx_edgeDist(vec2 p) {
   return mat
 }
 
+
+/**
+ * The shadow a coast tile casts, cut at the coast line as the tile itself is (three.js: an object's
+ * `customDepthMaterial` replaces the default depth material in the shadow pass). Without it the modelled
+ * waves cut from the sea still threw their shadows on the water. Shares the tile material's uniforms.
+ */
+export function createCoastDepthMaterial(tile: THREE.MeshStandardMaterial): THREE.MeshDepthMaterial {
+  const u = tile.userData.uniforms as TerrainUniforms
+  const mat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide })
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uWaterMm = u.uWaterMm
+    shader.uniforms.uShore = u.uShore
+    shader.uniforms.uShoreBox = u.uShoreBox
+    shader.uniforms.uShoreOn = u.uShoreOn
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vHxWorld;\nvarying float vHxY;')
+      .replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+vec4 hxW = vec4(transformed, 1.0);
+#ifdef USE_INSTANCING
+hxW = instanceMatrix * hxW;
+#endif
+vHxWorld = (modelMatrix * hxW).xyz;
+vHxY = transformed.y;`,
+      )
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nvarying vec3 vHxWorld;\nvarying float vHxY;\nuniform float uWaterMm;\nuniform sampler2D uShore;\nuniform vec4 uShoreBox;\nuniform float uShoreOn;',
+      )
+      .replace(
+        'void main() {',
+        `void main() {
+  if (uShoreOn > 0.5) {
+    vec2 suv = vec2((vHxWorld.x - uShoreBox.x) * uShoreBox.z, (uShoreBox.y - vHxWorld.z) * uShoreBox.w);
+    if (texture2D(uShore, suv).r > 0.0) discard;
+  } else if (vHxY * 32.5 < uWaterMm - 0.01) discard;`,
+      )
+  }
+  mat.customProgramCacheKey = () => 'hx-coast-depth-v1'
+  return mat
+}

@@ -17,7 +17,7 @@ import { TILES } from './catalog'
 import { DIRECTIONS, fromWorld, key, toWorld } from './hexgrid'
 import { createTableMaterial, createWorkingMaterial, TABLE_RIM, WATER_EDGE } from './tableMaterial'
 import { buildHall, disposeHall, hallReach, tickHall, type TableEdge } from './hall'
-import { climate, createTerrainMaterial, FAMILY, MM, political, season, stage } from './terrainMaterial'
+import { climate, createCoastDepthMaterial, createTerrainMaterial, FAMILY, MM, political, season, stage } from './terrainMaterial'
 import { flagTime, makeClothFlag } from './flags'
 import { WeatherLayer } from './weatherLayer'
 import { CELL_REACH, CELL_SEA, CELL_SELECTED, createWaterMaterial, hexSheet } from './waterMaterial'
@@ -80,10 +80,17 @@ function waterMm(code: string): number {
 
 /** How far the illusion of the world floats above the table (tile radii). */
 const TABLE_DROP = 0.9
+/** How far above the water ground must rise to stand as land at the coast, print mm (bakeShore). */
+const LAND_LIFT_MM = 0.25
 
 /** What the loading screen says is being done (LoadingScreen.tsx). */
 export type LoadStage = 'map' | 'tiles' | 'shore' | 'light'
-const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()))
+// the next frame, or a moment if the page is hidden (a hidden page draws no frames, and loading goes on)
+const nextFrame = () =>
+  new Promise<void>((r) => {
+    requestAnimationFrame(() => r())
+    window.setTimeout(r, 60)
+  })
 /** How long a tile takes to fall onto the table while the map is laid. */
 const LAND_MS = 420
 const RIM_BLUE = new THREE.Color(0.45, 0.72, 1.0)
@@ -671,12 +678,45 @@ void main() {
     tiles.forEach((m) => m.layers.disable(3))
     target.dispose()
     height.dispose()
-    // land is what stands above the sea; the way from each sea pixel to the nearest land, by a two-pass
-    // chamfer distance transform (weights 1 and root 2)
+    // Land is the ground joined to the board's dry-land tiles (Damon, 2026-12-20: "HARD CUT the tiles at
+    // their coast lines"; "all of the bits you're leaving behind ... are wave texture"). Coast tiles model
+    // their sea with waves and surf in relief whose crests stand above the water, so a cut by height alone
+    // leaves them in the sea as broken strips. Ground stands as land only where it rises a little above
+    // the water and is joined, pixel to pixel, to a board tile that is not a coast tile (those carry no
+    // modelled sea); everything else on a coast tile is sea, and is not drawn (terrainMaterial.ts).
     const seaY = SEA_WATER_MM * MM
+    const landY = seaY + LAND_LIFT_MM * MM
     const FAR = 1e6
     const d = new Float32Array(N * N)
-    for (let i = 0; i < N * N; i++) d[i] = px[i * 4] > seaY ? 0 : FAR
+    {
+      const dry = new Set(c.hexes.filter((h) => familyOf(h.showTile) !== FAMILY.coast).map((h) => key(h.q, h.r)))
+      const x0 = mid.x - size / 2
+      const z0 = mid.z + size / 2
+      const unitPx = size / N
+      const joined = new Uint8Array(N * N)
+      const stack: number[] = []
+      for (let i = 0; i < N * N; i++) {
+        if (px[i * 4] <= landY) continue
+        const a = fromWorld(x0 + ((i % N) + 0.5) * unitPx, z0 - (Math.floor(i / N) + 0.5) * unitPx)
+        if (dry.has(key(a.q, a.r))) {
+          joined[i] = 1
+          stack.push(i)
+        }
+      }
+      while (stack.length) {
+        const i = stack.pop()!
+        const x = i % N
+        const y = (i - x) / N
+        for (const j of [x > 0 ? i - 1 : -1, x < N - 1 ? i + 1 : -1, y > 0 ? i - N : -1, y < N - 1 ? i + N : -1]) {
+          if (j < 0 || joined[j] || px[j * 4] <= landY) continue
+          joined[j] = 1
+          stack.push(j)
+        }
+      }
+      for (let i = 0; i < N * N; i++) d[i] = joined[i] ? 0 : FAR
+    }
+    // the way from each sea pixel to the nearest land, by a two-pass chamfer distance transform (weights 1
+    // and root 2)
     const D = Math.SQRT2
     const spread = (d: Float32Array) => {
       for (let y = 0; y < N; y++)
@@ -1022,7 +1062,21 @@ void main() {
     this.buildMarkers()
   }
 
-  private async loadTile(code: string, level: 'lo' | 'hi'): Promise<THREE.BufferGeometry | null> {
+  /** Tile loads under way or done, by level and code: two builds of the map share one load. */
+  private readonly tileLoads = new Map<string, Promise<THREE.BufferGeometry | null>>()
+  /** Each tile's filtered height field, made once from whichever level loads first. */
+  private readonly surfGrids = new Map<string, SurfaceGrids>()
+  private loadTile(code: string, level: 'lo' | 'hi'): Promise<THREE.BufferGeometry | null> {
+    const k = `${level}/${code}`
+    let p = this.tileLoads.get(k)
+    if (!p) {
+      p = this.readTile(code, level)
+      this.tileLoads.set(k, p)
+    }
+    return p
+  }
+
+  private async readTile(code: string, level: 'lo' | 'hi'): Promise<THREE.BufferGeometry | null> {
     try {
       const gltf = await this.loader.loadAsync(asset(`tiles/${level}/${code}.glb`))
       let geo: THREE.BufferGeometry | null = null
@@ -1043,7 +1097,13 @@ void main() {
           out[i * 3 + 2] = v.z
         }
         g.setAttribute('position', new THREE.BufferAttribute(out, 3))
-        const surf = surfaceMasks(out)
+        // the height field is the tile's, whatever its level of detail: filtered once (about 0.13 s a tile)
+        let grids = this.surfGrids.get(code)
+        if (!grids) {
+          grids = surfaceGrids(out)
+          this.surfGrids.set(code, grids)
+        }
+        const surf = surfaceMasks(out, grids)
         g.setAttribute('aProt', new THREE.BufferAttribute(surf.prot, 1))
         g.setAttribute('aCanopy', new THREE.BufferAttribute(surf.canopy, 2))
         g.setAttribute('aBuilt', new THREE.BufferAttribute(surf.built, 1))
@@ -1275,7 +1335,10 @@ void main() {
     const wm = waterMm(code)
     const mk = `${fam}|${wm}`
     if (!this.materials.has(mk)) this.materials.set(mk, createTerrainMaterial(fam, wm))
-    const mesh = new THREE.InstancedMesh(geo, this.materials.get(mk)!, n)
+    const mat = this.materials.get(mk)!
+    const mesh = new THREE.InstancedMesh(geo, mat, n)
+    // a coast tile's shadow is cut at the coast line as the tile is
+    if (wm > 0.9) mesh.customDepthMaterial = (mat.userData.depth ??= createCoastDepthMaterial(mat))
     mesh.castShadow = true
     mesh.receiveShadow = true
     mesh.frustumCulled = false
@@ -2039,7 +2102,10 @@ void main() {
     this.controls.dispose()
     for (const g of this.loGeo.values()) g.dispose()
     for (const g of this.hiGeo.values()) g.dispose()
-    for (const m of this.materials.values()) m.dispose()
+    for (const m of this.materials.values()) {
+      m.dispose()
+      ;(m.userData.depth as THREE.Material | undefined)?.dispose()
+    }
     this.water.dispose()
     this.chart.dispose()
     this.underglow.dispose()
@@ -2143,8 +2209,40 @@ function makeFlag(color: string, height: number): THREE.Group {
  * opening (erode then dilate) with a ~3 mm window, which keeps hills and mountains but removes anything
  * narrower: trees, boulders, houses. Used by the terrain material to paint canopy, walls and roofs.
  */
-function surfaceMasks(pos: Float32Array): { prot: Float32Array; canopy: Float32Array; built: Float32Array } {
-  const cell = 0.5 * MM
+/** A tile's height field, filtered (surfaceGrids); the same for both levels of detail of a tile. */
+interface SurfaceGrids {
+  n: number
+  opened: Float32Array
+  openedWide: Float32Array
+  openedBroad: Float32Array
+  roughMax: Float32Array
+}
+const SURF_CELL = 0.5 * MM
+const SURF_N = Math.ceil(2.1 / SURF_CELL)
+function surfIdx(x: number, z: number): number {
+  const half = SURF_N / 2
+  const i = Math.min(SURF_N - 1, Math.max(0, Math.floor(x / SURF_CELL + half)))
+  const j = Math.min(SURF_N - 1, Math.max(0, Math.floor(z / SURF_CELL + half)))
+  return j * SURF_N + i
+}
+
+function surfaceMasks(pos: Float32Array, g: SurfaceGrids): { prot: Float32Array; canopy: Float32Array; built: Float32Array } {
+  const count = pos.length / 3
+  const out = new Float32Array(count)
+  const canopy = new Float32Array(count * 2)
+  const built = new Float32Array(count)
+  for (let v = 0; v < count; v++) {
+    const k = surfIdx(pos[v * 3], pos[v * 3 + 2])
+    built[v] = (pos[v * 3 + 1] - g.openedBroad[k]) / MM
+    out[v] = (pos[v * 3 + 1] - g.opened[k]) / MM
+    canopy[v * 2] = (pos[v * 3 + 1] - g.openedWide[k]) / MM
+    canopy[v * 2 + 1] = g.roughMax[k]
+  }
+  return { prot: out, canopy, built }
+}
+
+function surfaceGrids(pos: Float32Array): SurfaceGrids {
+  const cell = SURF_CELL
   const n = Math.ceil(2.1 / cell)
   const half = n / 2
   const grid = new Float32Array(n * n).fill(-1)
@@ -2172,27 +2270,42 @@ function surfaceMasks(pos: Float32Array): { prot: Float32Array; canopy: Float32A
         if (best >= 0) grid[k] = best
       }
   }
+  // Running min or max over a square window, one axis at a time, by van Herk / Gil-Werman (a fixed three
+  // comparisons a cell, whatever the window). Empty cells (below zero) are passed over, as before: a
+  // window's max ignores them, and a min is taken only where the cell itself holds a height.
   const filter = (src: Float32Array, pick: (a: number, b: number) => number, r = 3) => {
+    const isMax = pick === Math.max
+    const id = isMax ? -Infinity : Infinity
+    const w = 2 * r + 1
+    const L = Math.ceil((n + 2 * r) / w) * w
+    const p = new Float32Array(L)
+    const g = new Float32Array(L)
+    const h = new Float32Array(L)
+    const line = new Float32Array(n)
+    const pass = (from: Float32Array, to: Float32Array, rows: boolean) => {
+      for (let o = 0; o < n; o++) {
+        p.fill(id)
+        for (let t = 0; t < n; t++) {
+          const v = from[rows ? o * n + t : t * n + o]
+          p[t + r] = !isMax && v < 0 ? Infinity : v
+        }
+        for (let i = 0; i < L; i++) g[i] = i % w === 0 ? p[i] : isMax ? (p[i] > g[i - 1] ? p[i] : g[i - 1]) : p[i] < g[i - 1] ? p[i] : g[i - 1]
+        for (let i = L - 1; i >= 0; i--) h[i] = i % w === w - 1 ? p[i] : isMax ? (p[i] > h[i + 1] ? p[i] : h[i + 1]) : p[i] < h[i + 1] ? p[i] : h[i + 1]
+        for (let t = 0; t < n; t++) {
+          const a = h[t]
+          const b = g[t + 2 * r]
+          line[t] = isMax ? (a > b ? a : b) : a < b ? a : b
+        }
+        for (let t = 0; t < n; t++) {
+          const k = rows ? o * n + t : t * n + o
+          to[k] = !isMax && from[k] < 0 ? -1 : line[t]
+        }
+      }
+    }
     const tmp = new Float32Array(src.length)
     const dst = new Float32Array(src.length)
-    for (let j = 0; j < n; j++)
-      for (let i = 0; i < n; i++) {
-        let m = src[j * n + i]
-        for (let d = -r; d <= r; d++) {
-          const ii = i + d
-          if (ii >= 0 && ii < n && src[j * n + ii] >= 0) m = pick(m, src[j * n + ii])
-        }
-        tmp[j * n + i] = m
-      }
-    for (let j = 0; j < n; j++)
-      for (let i = 0; i < n; i++) {
-        let m = tmp[j * n + i]
-        for (let d = -r; d <= r; d++) {
-          const jj = j + d
-          if (jj >= 0 && jj < n && tmp[jj * n + i] >= 0) m = pick(m, tmp[jj * n + i])
-        }
-        dst[j * n + i] = m
-      }
+    pass(src, tmp, true)
+    pass(tmp, dst, false)
     return dst
   }
   // small window (3.5 mm): single trees, boulders, houses
@@ -2220,17 +2333,7 @@ function surfaceMasks(pos: Float32Array): { prot: Float32Array; canopy: Float32A
   const rough = new Float32Array(grid.length)
   for (let k = 0; k < grid.length; k++) rough[k] = Math.abs(grid[k] - blur[k]) / MM
   const roughMax = filter(rough, Math.max, 2)
-  const out = new Float32Array(count)
-  const canopy = new Float32Array(count * 2)
-  const built = new Float32Array(count)
-  for (let v = 0; v < count; v++) {
-    built[v] = (pos[v * 3 + 1] - openedBroad[idx(pos[v * 3], pos[v * 3 + 2])]) / MM
-    const k = idx(pos[v * 3], pos[v * 3 + 2])
-    out[v] = (pos[v * 3 + 1] - opened[k]) / MM
-    canopy[v * 2] = (pos[v * 3 + 1] - openedWide[k]) / MM
-    canopy[v * 2 + 1] = roughMax[k]
-  }
-  return { prot: out, canopy, built }
+  return { n, opened, openedWide, openedBroad, roughMax }
 }
 
 

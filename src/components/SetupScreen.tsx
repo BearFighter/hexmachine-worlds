@@ -124,6 +124,7 @@ export default function SetupScreen({ onStart }: Props) {
     const world = new WorldRenderer(el)
     worldRef.current = world
     world.bareTable()
+    ;(window as unknown as { __hexWorld?: WorldRenderer }).__hexWorld = world
     const observer = new ResizeObserver(() => world.resize())
     observer.observe(el)
     world.resize()
@@ -133,7 +134,6 @@ export default function SetupScreen({ onStart }: Props) {
       worldRef.current = null
     }
   }, [])
-    ;(window as unknown as { __hexWorld?: WorldRenderer }).__hexWorld = world
 
   return (
     <div className="table setup">

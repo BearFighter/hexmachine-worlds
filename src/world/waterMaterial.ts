@@ -3,6 +3,7 @@
  * (beds at 0.37-0.45 mm, sea swell 0.5-0.9 mm, carved roads 0.64-1.11 mm above the cut plane), so one
  * translucent sheet per hex at the right level shows the water without flooding roads.
  */
+import { cloudShadow, CLOUD_SHADOW_GLSL } from './cloudShadow'
 import * as THREE from 'three'
 import { political, stage, STAGE_GLSL } from './terrainMaterial'
 
@@ -144,9 +145,9 @@ export function createWaterMaterial(): THREE.MeshStandardMaterial {
     uCellsOn: { value: 0 },
   }
   mat.userData.uniforms = uniforms
-  mat.customProgramCacheKey = () => 'hexton-water-v16'
+  mat.customProgramCacheKey = () => 'hexton-water-v17'
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms, { uFocus: stage.focus, uFocusTint: stage.tint, uSweep: stage.sweep, uPolitical: political })
+    Object.assign(shader.uniforms, uniforms, cloudShadow, { uFocus: stage.focus, uFocusTint: stage.tint, uSweep: stage.sweep, uPolitical: political })
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\nattribute vec2 aSea;\nvarying vec2 vSea;\nvarying vec3 vWP;\nvarying vec3 vRest;\n${WAVES}`)
       .replace(
@@ -165,7 +166,7 @@ vSea = aSea;
       )
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;')
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vWP;\nvarying vec3 vRest;\nvarying vec2 vSea;\nvec3 hxSurf;\nfloat hxFoam;\nfloat hxDim;\n${WAVES}\n${NOISE}\n${CELLS}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWP;\nvarying vec3 vRest;\nvarying vec2 vSea;\nvec3 hxSurf;\nfloat hxFoam;\nfloat hxDim;\n${CLOUD_SHADOW_GLSL}\n${WAVES}\n${NOISE}\n${CELLS}`)
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
@@ -205,6 +206,7 @@ vSea = aSea;
     hxSurf += fineN - longN;
   }
   diffuseColor.rgb *= 0.85 + 0.3 * w_fbm(vWP.xz * 3.0);
+  diffuseColor.rgb *= 1.0 - hxCloudShade(vWP);
   // shoal water over the shelf round the land is greener and paler than the deep
   float shoal = vSea.x * (1.0 - smoothstep(0.15, 2.4, shore));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.060, 0.260, 0.300), shoal * 0.6);
@@ -355,3 +357,4 @@ export function hexSheet(
   g.computeVertexNormals()
   return g
 }
+

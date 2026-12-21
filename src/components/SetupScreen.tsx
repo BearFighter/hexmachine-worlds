@@ -7,7 +7,8 @@ import { Furnace, RailModel } from './Rail'
 import { asset } from '../campaign/assets'
 import { WorldRenderer } from '../world/renderer'
 import { boardShapeExists } from '../world/mapgen'
-import type { IslandChainSettings } from '../world/islandgen'
+import { islandChainDefaults, type IslandChainSettings } from '../world/islandgen'
+import { DEFAULT_NAVY, NAVIES } from '../campaign/fleets'
 
 interface Props {
   onStart: (config: SetupConfig) => void
@@ -30,6 +31,8 @@ interface PlayerRow {
   agenda: Agenda
   /** The player chose this heraldry by hand: changing faction leaves it alone. */
   custom?: boolean
+  /** Fleets and Foundries F12: the navy chosen; unset, the faction's default. */
+  navy?: string
 }
 
 /** A faction's starting colours; if another row already flies them, the numbered default instead. */
@@ -51,16 +54,24 @@ export default function SetupScreen({ onStart }: Props) {
   })
   const [rounds, setRounds] = useState(10)
   /** Two players only: Oblivion or the open war. */
-  const [mode, setMode] = useState<'oblivion' | 'open' | 'islands'>('oblivion')
+  const [mode, setMode] = useState<'oblivion' | 'open' | 'islands' | 'fleets'>('oblivion')
   /**
-   * PROTOTYPE island chain (docs/rules/ISLAND-CHAIN-MAPS.md). Every number is undecided, so every field
-   * starts blank and the players fill it in; nothing is assumed.
+   * PROTOTYPE island chain (docs/rules/ISLAND-CHAIN-MAPS.md). The fields start at islandChainDefaults for
+   * the player count; the players may change any of them.
    */
-  const [chain, setChain] = useState<Record<keyof IslandChainSettings, string>>({ islands: '', landPerIsland: '', seaGap: '', seaReach: '', coastIsSea: '' })
+  const chainFor = (n: number): Record<keyof IslandChainSettings, string> => {
+    const d = islandChainDefaults(n)
+    return { islands: String(d.islands), landPerIsland: String(d.landPerIsland), neutralIslands: String(d.neutralIslands), neutralLandPerIsland: String(d.neutralLandPerIsland), seaGap: String(d.seaGap), seaReach: String(d.seaReach), coastIsSea: d.coastIsSea ? 'yes' : 'no' }
+  }
+  // filled in from the player count; a new player count fills them in again, so home islands never fall
+  // behind the players
+  const [chain, setChain] = useState(() => chainFor(2))
+  const chainEdited = JSON.stringify(chain) !== JSON.stringify(chainFor(players.length))
   const [seed, setSeed] = useState('')
   const [editing, setEditing] = useState<number | null>(null)
 
   function setCount(n: number) {
+    setChain(chainFor(n))
     setPlayers((rows) => {
       const next = rows.slice(0, n)
       while (next.length < n) next.push(defaultRow(next.length, next))
@@ -78,21 +89,36 @@ export default function SetupScreen({ onStart }: Props) {
     )
   }
   const oblivion = players.length <= OBLIVION_MAX_PLAYERS && mode === 'oblivion'
-  const islands = mode === 'islands'
+  // Fleets and Foundries is played on an island-chain map, its coast cells always sea hexes (Mighty Empires p33)
+  const fleets = mode === 'fleets'
+  const islands = mode === 'islands' || fleets
+  const navyOf = (p: PlayerRow) => p.navy ?? DEFAULT_NAVY[p.faction]
   const whole = (v: string, min: number) => (/^\d+$/.test(v.trim()) && Number(v) >= min ? Number(v) : null)
+  const neutralCount = whole(chain.neutralIslands, 0)
   const chainSettings: IslandChainSettings | null =
-    whole(chain.islands, 1) !== null && whole(chain.landPerIsland, 1) !== null && whole(chain.seaGap, 0) !== null && whole(chain.seaReach, 0) !== null && chain.coastIsSea !== ''
-      ? { islands: Number(chain.islands), landPerIsland: Number(chain.landPerIsland), seaGap: Number(chain.seaGap), seaReach: Number(chain.seaReach), coastIsSea: chain.coastIsSea === 'yes' }
+    whole(chain.islands, 1) !== null && whole(chain.landPerIsland, 1) !== null && neutralCount !== null && (neutralCount === 0 || whole(chain.neutralLandPerIsland, 1) !== null) &&
+    whole(chain.seaGap, 0) !== null && whole(chain.seaReach, 0) !== null && (fleets || chain.coastIsSea !== '')
+      ? {
+          islands: Number(chain.islands),
+          landPerIsland: Number(chain.landPerIsland),
+          neutralIslands: neutralCount,
+          neutralLandPerIsland: neutralCount ? Number(chain.neutralLandPerIsland) : 0,
+          seaGap: Number(chain.seaGap),
+          seaReach: Number(chain.seaReach),
+          coastIsSea: fleets || chain.coastIsSea === 'yes',
+        }
       : null
   const chainError = !islands
     ? null
     : !chainSettings
-      ? 'Fill in every island-chain setting: none is decided yet.'
+      ? 'Fill in every island-chain setting.'
       : !boardShapeExists(chainSettings.landPerIsland)
         ? `No compact island has ${chainSettings.landPerIsland} land tiles. Possible: 7, 10, 12, 13, 14, 16, or 18 and up.`
         : chainSettings.islands * chainSettings.landPerIsland < players.length
           ? 'Fewer land tiles than players: every player needs a capital.'
-          : null
+          : fleets && players.some((p) => !navyOf(p))
+            ? `Choose a navy for ${players.filter((p) => !navyOf(p)).map((p) => p.name || `Player ${players.indexOf(p) + 1}`).join(', ')}: their faction has no default (F12).`
+            : null
   const splitError = oblivion ? agendaSplitError(players.map((p) => p.agenda)) : chainError
 
   function start() {
@@ -104,11 +130,12 @@ export default function SetupScreen({ onStart }: Props) {
         faction: p.faction,
         heraldry: p.heraldry,
         agenda: oblivion ? p.agenda : undefined,
+        navy: fleets ? navyOf(p) : undefined,
       })),
       rounds,
       // every capital tile is assigned to a player now, so none is left over
       unusedCapitals: 'unexplored',
-      mode: oblivion ? 'oblivion' : islands ? 'islands' : 'open',
+      mode: oblivion ? 'oblivion' : fleets ? 'fleets' : islands ? 'islands' : 'open',
       islandChain: islands && chainSettings ? chainSettings : undefined,
       seed: parsedSeed !== undefined && Number.isFinite(parsedSeed) ? parsedSeed : undefined,
     })
@@ -194,7 +221,7 @@ export default function SetupScreen({ onStart }: Props) {
           </div>
           <div className="setup-player-list">
             {players.map((p, i) => (
-              <div className={`setup-player-row${oblivion ? ' with-agenda' : ''}`} key={i}>
+              <div className={`setup-player-row${oblivion || fleets ? ' with-agenda' : ''}`} key={i}>
                 <button
                   type="button"
                   className="setup-player-banner"
@@ -226,6 +253,17 @@ export default function SetupScreen({ onStart }: Props) {
                     </option>
                   ))}
                 </select>
+                {fleets && (
+                  <select aria-label={`Player ${i + 1} navy`} title="Dystopian Wars navy (F12: the faction's default, or any other)" value={navyOf(p) ?? ''} onChange={(e) => setRow(i, { navy: e.target.value })}>
+                    {!navyOf(p) && <option value="">Choose a navy</option>}
+                    {NAVIES.map((n) => (
+                      <option key={n} value={n}>
+                        {n}
+                        {DEFAULT_NAVY[p.faction] === n ? ' (default)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                )}
                 {oblivion && (
                   <select aria-label={`Player ${i + 1} Agenda`} value={p.agenda} onChange={(e) => setAgenda(i, e.target.value as Agenda)}>
                     <option value="guardian">{AGENDAS.guardian.label}</option>
@@ -240,6 +278,12 @@ export default function SetupScreen({ onStart }: Props) {
               Oblivion, two players: Guardians try to repel the infernal invasion, Corruptors aid it (p87). Any
               player may field any Faction. Map: {oblivionLand(players.length)} tiles. Each realm starts as four tiles round a
               neutral centre tile; nobody marches, tiles are claimed and contested.
+            </p>
+          ) : fleets ? (
+            <p className="muted setup-sets">
+              Fleets and Foundries: Warmachine ashore and Dystopian Wars at sea, on an island chain. Each realm starts with one
+              fleet, a 30-point battlegroup and a 600-point battlefleet, and grows to 100 and 2000. One crown buys 4 Warmachine
+              or 80 Dystopian Wars points; where a fleet stands decides what it can buy.
             </p>
           ) : islands ? (
             <p className="muted setup-sets">
@@ -258,19 +302,35 @@ export default function SetupScreen({ onStart }: Props) {
           <h2 className="panel-title">Campaign</h2>
           <label className="field">
             <span>Campaign</span>
-            <select aria-label="Campaign" value={mode === 'oblivion' && players.length > OBLIVION_MAX_PLAYERS ? 'open' : mode} onChange={(e) => setMode(e.target.value as 'oblivion' | 'open' | 'islands')}>
+            <select aria-label="Campaign" value={mode === 'oblivion' && players.length > OBLIVION_MAX_PLAYERS ? 'open' : mode} onChange={(e) => setMode(e.target.value as 'oblivion' | 'open' | 'islands' | 'fleets')}>
               {players.length <= OBLIVION_MAX_PLAYERS && <option value="oblivion">Oblivion · the scenario tree</option>}
               <option value="open">Open war · fight over territory</option>
               <option value="islands">Island chain · prototype map</option>
+              <option value="fleets">Fleets and Foundries · Warmachine and Dystopian Wars</option>
             </select>
           </label>
           {islands && (
             <div className="field island-chain-fields">
-              <span>Island chain map (undecided: enter every number)</span>
-              <label className="field field-inline"><span>Islands</span><input aria-label="Islands" inputMode="numeric" value={chain.islands} onChange={(e) => setChain({ ...chain, islands: e.target.value })} /></label>
+              <span>
+                Island chain map (set for {players.length} players; change any)
+                {chainEdited && (
+                  <>
+                    {' '}
+                    <button type="button" className="readout-link" onClick={() => setChain(chainFor(players.length))}>
+                      Reset to the defaults
+                    </button>
+                  </>
+                )}
+              </span>
+              <label className="field field-inline"><span>Home islands (capitals)</span><input aria-label="Islands" inputMode="numeric" value={chain.islands} onChange={(e) => setChain({ ...chain, islands: e.target.value })} /></label>
               <label className="field field-inline"><span>Land tiles an island</span><input aria-label="Land tiles an island" inputMode="numeric" value={chain.landPerIsland} onChange={(e) => setChain({ ...chain, landPerIsland: e.target.value })} /></label>
+              <label className="field field-inline"><span>Neutral islands (no capital)</span><input aria-label="Neutral islands" inputMode="numeric" value={chain.neutralIslands} onChange={(e) => setChain({ ...chain, neutralIslands: e.target.value })} /></label>
+              <label className="field field-inline"><span>Land tiles a neutral island</span><input aria-label="Land tiles a neutral island" inputMode="numeric" value={chain.neutralLandPerIsland} onChange={(e) => setChain({ ...chain, neutralLandPerIsland: e.target.value })} /></label>
               <label className="field field-inline"><span>Sea between islands (tiles)</span><input aria-label="Sea between islands" inputMode="numeric" value={chain.seaGap} onChange={(e) => setChain({ ...chain, seaGap: e.target.value })} /></label>
               <label className="field field-inline"><span>Sea in play past the coast (tiles)</span><input aria-label="Sea in play past the coast" inputMode="numeric" value={chain.seaReach} onChange={(e) => setChain({ ...chain, seaReach: e.target.value })} /></label>
+              {fleets ? (
+                <p className="muted">Coast tiles are sea hexes too: fleets reach the land from them (Mighty Empires p33).</p>
+              ) : (
               <label className="field field-inline">
                 <span>Coast tiles are sea hexes too</span>
                 <select aria-label="Coast tiles are sea hexes too" value={chain.coastIsSea} onChange={(e) => setChain({ ...chain, coastIsSea: e.target.value })}>
@@ -279,6 +339,7 @@ export default function SetupScreen({ onStart }: Props) {
                   <option value="no">No</option>
                 </select>
               </label>
+              )}
             </div>
           )}
           {oblivion ? (
@@ -327,7 +388,9 @@ export default function SetupScreen({ onStart }: Props) {
 
 
         <footer className="setup-footer muted">
-          {oblivion
+          {fleets
+            ? 'Fleets are fought with the MK4 rules ashore and the Dystopian Wars rules at sea. The full rules are in docs/rules/FLEETS-AND-FOUNDRIES.md.'
+            : oblivion
             ? 'Each scenario of the tree sets its own army size, from 20 points in the prologue to 100 an Agenda in the finale. Battles are played with the MK4 rules.'
             : 'Armies start at 30 points (Recon) and can grow to 100 (Grand Melee). Battles are played with the MK4 rules on the battlefield the hex provides.'}
         </footer>

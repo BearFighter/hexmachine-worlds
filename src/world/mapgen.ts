@@ -335,9 +335,14 @@ function shoreOf(cells: Axial[]): Axial[] {
   return [...shore.values()]
 }
 
-const shapeCache = new Map<number, Axial[][]>()
-function islandShapes(area: number): Axial[][] {
-  const known = shapeCache.get(area)
+const shapeCache = new Map<string, Axial[][]>()
+/**
+ * `compact` false (island chains' small islands, docs/rules/ISLAND-CHAIN-MAPS.md): a cell of the board may
+ * have more than three sides to the sea, so boards of 1 to 6 hexes can be laid. The shore cells round it
+ * must still have three sides to the sea at most, the most the coast tiles can close.
+ */
+function islandShapes(area: number, compact = true): Axial[][] {
+  const known = shapeCache.get(`${area}|${compact}`)
   if (known) return known
   const span = Math.ceil(Math.sqrt(area / 3)) + 2
   const found: { cells: Axial[]; rim: number }[] = []
@@ -358,14 +363,14 @@ function islandShapes(area: number): Axial[][] {
               const inside = new Set(cells.map((c) => key(c.q, c.r)))
               const out = cells.map((c) => [0, 1, 2, 3, 4, 5].filter((d) => !inside.has(key(neighbor(c, d).q, neighbor(c, d).r))).length)
               // no arm one hex wide, and no shore cell beyond it left with more than three sides to the sea
-              if (out.some((n) => n > 3)) continue
+              if (compact && out.some((n) => n > 3)) continue
               const all = new Set([...inside, ...shoreOf(cells).map((c) => key(c.q, c.r))])
               if (shoreOf(cells).some((c) => [0, 1, 2, 3, 4, 5].filter((d) => !all.has(key(neighbor(c, d).q, neighbor(c, d).r))).length > 3)) continue
               found.push({ cells, rim: out.reduce((a, b) => a + b, 0) })
             }
   // the same shape shifted on the grid is found more than once; the shortest coastlines are the most compact
   const shapes = found.sort((a, b) => a.rim - b.rim).slice(0, 12).map((f) => f.cells)
-  shapeCache.set(area, shapes)
+  shapeCache.set(`${area}|${compact}`, shapes)
   return shapes
 }
 
@@ -382,7 +387,7 @@ function islandShapes(area: number): Axial[][] {
  * order of laying is not (the book lays outward from the centre and takes the coast as it comes).
  * Returns null when no layout is found for this seed.
  */
-export function layIsland(seed: number, area: number, copies: number): { board: Map<string, PlacedTile>; coast: PlacedTile[] } | null {
+export function layIsland(seed: number, area: number, copies: number, compact = true): { board: Map<string, PlacedTile>; coast: PlacedTile[] } | null {
   const rand = mulberry32(seed ^ 0x15a1d)
   const tiles = Object.values(TILES).filter((t) => t.pack && t.pack !== 'sea' && t.built && !unmatchedCoastTiles().has(t.code) && !unfitForBattle(t))
   // one book tile for all the swamp variants, one for all the forks (buildPacks)
@@ -395,7 +400,7 @@ export function layIsland(seed: number, area: number, copies: number): { board: 
   let failed = 0
   for (let attempt = 0; attempt < 400; attempt++) {
     // a compact shape with no spurs (islandShapes), a different one each attempt
-    const shapes = islandShapes(area)
+    const shapes = islandShapes(area, compact)
     if (!shapes.length) return null
     const boardCells = shapes[Math.floor(rand() * shapes.length)]
     const onBoard = new Set(boardCells.map((c) => key(c.q, c.r)))
@@ -828,7 +833,7 @@ function fillSea(placed: Map<string, PlacedTile>, rand: () => number): PlacedTil
  * every site sits in the centre of an equal patch. On a map this small capitals can be two tiles apart,
  * so p12 rule 12 (capital tiles at least two tiles apart) is not kept.
  */
-export function evenCapitalSites(land: PlacedTile[], count: number, rand: () => number): string[] {
+export function evenCapitalSites(land: PlacedTile[], count: number, rand: () => number, allowed?: ReadonlySet<string>): string[] {
   // Several tries from different starts. No two capitals may touch if that can be had; after that the
   // most equal footing wins: every player the same distance from the nearest rival, and the same amount
   // of land beside the capital to grow into.
@@ -836,7 +841,7 @@ export function evenCapitalSites(land: PlacedTile[], count: number, rand: () => 
   const tries = count <= 8 ? 80 : 12
   let best: { sites: string[]; score: number } | null = null
   for (let attempt = 0; attempt < tries; attempt++) {
-    const sites = spreadCapitalSites(land, count, rand)
+    const sites = spreadCapitalSites(land, count, rand, allowed)
     if (sites.length < count) continue
     const caps = sites.map(parseKey)
     const rival = caps.map((c) => Math.min(...caps.filter((o) => o !== c).map((o) => distance(o, c))))
@@ -852,8 +857,9 @@ export function evenCapitalSites(land: PlacedTile[], count: number, rand: () => 
   return best?.sites ?? []
 }
 
-function spreadCapitalSites(land: PlacedTile[], count: number, rand: () => number): string[] {
-  const pool = land.filter((t) => TILES[t.tile].pack !== 'sea' && TILES[t.tile].special !== 'swamp')
+function spreadCapitalSites(land: PlacedTile[], count: number, rand: () => number, allowed?: ReadonlySet<string>): string[] {
+  // `allowed`: the only tiles a capital may stand on (a Fleets and Foundries map: where a walled city fits)
+  const pool = land.filter((t) => TILES[t.tile].pack !== 'sea' && TILES[t.tile].special !== 'swamp' && (!allowed || allowed.has(key(t.q, t.r))))
   if (pool.length < count || count < 1) return []
   const flat = (t: Axial) => ({ x: 1.5 * t.q, y: Math.sqrt(3) * (t.r + t.q / 2) })
   const all = land.map((t) => ({ t, ...flat(t) }))
@@ -952,6 +958,6 @@ function pickCapitalSites(land: PlacedTile[], count: number, rand: () => number)
  * Whether a contained board of `area` hexes has a shape at all (islandShapes: a convex hexagon of the grid
  * with no cell more than three sides to the sea). Not every size does: 8, 9 and 11 have none, for one.
  */
-export function boardShapeExists(area: number): boolean {
-  return area >= 1 && islandShapes(area).length > 0
+export function boardShapeExists(area: number, compact = true): boolean {
+  return area >= 1 && islandShapes(area, compact).length > 0
 }

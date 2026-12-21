@@ -26,7 +26,7 @@ OUT = os.path.join(ROOT, "source_assets", "hexton_cut")
 PREFIX_CATEGORY = {
     "AA": "agriculture", "AB": "crossing", "AC": "coast", "AF": "fort", "AG": "marsh",
     "AI": "camp", "AL": "legendary", "AO": "ocean", "AQ": "mine", "AR": "roads",
-    "AS": "village", "AV": "rivers", "EM": "town",
+    "AS": "village", "AV": "rivers", "EM": "town", "EW": "wall", "EB": "canal", "EV": "canal", "ED": "docks",
 }
 
 

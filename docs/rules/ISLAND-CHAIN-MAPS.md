@@ -103,14 +103,28 @@ mountains inland, no marsh and no island-river tiles. Every ruling Damon made on
 every island. Only sizes with a compact shape can be laid (`boardShapeExists`): **7, 10, 12, 13, 14, 16, and
 every size from 18 up** (8, 9, 11, 15 and 17 have no convex shape with no cell over three sides to the sea).
 
-**Placing the islands** (`src/world/islandgen.ts layIslandChain`): a chain grown island by island.
+**Neutral islands** (Damon, 2026-12-20: "more smaller neutral islands"): a second set of islands with
+their own count and size, and no capital on them. They are laid the same way, except that their board need
+not be compact (`layIsland(..., compact = false)`): a cell may face the sea on more than three sides, so
+every size from 1 land hex up can be laid. The coast ring round them still obeys every laying rule. Each
+land hex records its island and whether it is neutral (`Hex.island`).
 
-- The first island stands at the origin. Each next island is set off from the last one laid, in a heading
-  that turns by up to 60 degrees either way from the chain's heading, at the **nearest place along that
-  line** where at least `seaGap` cells of open sea lie between its coast and every other island's coast.
-  After 24 failed headings it may branch from any island in any direction.
-- Why a bending chain: island chains are arcs and lines (volcanic arcs, hotspot chains), not grids, and a
-  heading that turns a little each step gives that shape with no further tuning.
+**Placing the islands** (`src/world/islandgen.ts layIslandChain`):
+
+- **The map's size.** Every island is laid first. Each counts with a band of sea half the gap wide round
+  its coast, and the map is the round area those would fill `MAP_FILL` times over: how crowded the sea is.
+  Above 1 the islands crowd closer than their bands, never closer than the gap. Damon, 2026-12-20, on
+  0.5 (4 players 24 hexes apart): "Tighter". Now 1.2: in the browser check, 4 capitals 16 hexes from
+  their nearest rival and 807 sea hexes in play (was 1,961).
+- **Home islands are spread evenly over the whole map** (Damon, 2026-12-20: "player capitals have to be
+  spread out evenly too, with 14 islands, the fact that all 4 players are basically neighbors is kinda
+  ridiculous"). Their sites start as far apart as they can (farthest-point sampling) and are then moved,
+  over and over, to the middle of the part of the map nearest each (Lloyd's relaxation): the same method
+  `mapgen.ts` uses to spread capitals over the contained map. Each home island goes as near its site as
+  the gap allows. (Superseded: at first the home islands grew as a bending chain and the neutral islands
+  were scattered round it, which put every player next door to every other.)
+- **Neutral islands** go to random places in the map, each as near as the gap allows, so they fall among
+  and between the home islands.
 - Why spacing by a minimum clear distance: this is the acceptance test of **Poisson-disc sampling**
   (Bridson, "Fast Poisson Disk Sampling in Arbitrary Dimensions", SIGGRAPH 2007), applied to whole island
   footprints instead of points. It guarantees open water between islands at any size.
@@ -120,14 +134,17 @@ every size from 18 up** (8, 9, 11, 15 and 17 have no convex shape with no cell o
   ring of coast tiles whose profiles match. Laying each island as a whole contained board, then placing
   the boards, keeps every tile rule; carving coastlines from noise would not.
 
-**The sea in play** (`waters`): every cell within `seaReach` of a coast that no island stands on, plus
-every cell shut in by islands (a flood fill from outside the map's bounding box marks the open ocean; any
-empty cell it does not reach is a lagoon or strait and is in play). With `coastIsSea`, the coast ring cells
-are sea hexes too. The test checks that the open sea in play is one body of water whenever
-`2 x seaReach >= seaGap`.
+**The sea in play** (`waters`): all the sea of the map's round area, every cell within `seaReach` of a coast
+beyond it, and any lagoon or strait shut in by islands. So the sea between islands spread far apart is one
+body of water a fleet can cross, never pockets round each coast (the test checks it is one piece). With
+`coastIsSea`, the coast ring cells are sea hexes too.
 
-**Capitals**: one per player over all the land, by the contained map's even spread (`evenCapitalSites`).
-Whether that is right for islands is an open question.
+**Capitals**: one per player over the home islands' land, by the contained map's even spread
+(`evenCapitalSites`). Never on a neutral island. With one home island a player, every capital is on its own
+island and the test measures the spread: each capital's distance to its nearest rival, least over
+greatest, is 0.88-1.00 at 4, 6 and 10 players (browser check, 4 players: all four exactly 16 hexes from
+their nearest rival). Whether several capitals may share a home island is an
+open question.
 
 **Tile supply**: each island may use `sets + 1` copies of each board tile, as the contained map does, so a
 tile can repeat between islands.
@@ -167,6 +184,12 @@ prototype places none): they would be drawn as tiles on a sea hex with their pri
 discard the coast tiles already use, and with the shore bake's land cut raised above AO01's highest printed
 point (1.42 mm), so only the island, wreck or temple stands out of the one sheet. Not built.
 
+**The table** (every mode; Damon, 2026-12-20: "make it so the edge of the table matches the furthest rune
+ring on the table, not a huge amount passed it"): the table's rim now stands 0.35 world units past the
+outer band of script (`tableMaterial.ts tableRim`), where it stood at 1.42 radii of the working before. The
+hall's pillars, lamps and banners stay where they were (`HALL_RIM`), so they do not close in on the
+camera. The spokes end with the outer script.
+
 ## 7. Fit with the reducer and the save
 
 - `SetupConfig.mode` gains `'islands'`, with `SetupConfig.islandChain: IslandChainSettings`.
@@ -183,28 +206,69 @@ point (1.42 mm), so only the island, wreck or temple stands out of the one sheet
 
 ## 8. The prototype: how to try it, and what was checked
 
-- Setup: **Campaign: Island chain · prototype map**. The five map settings start blank and must be
-  entered; the furnace stays dark until they are, and an island size with no shape is refused with the
-  list of sizes that work.
+- Setup: **Campaign: Island chain · prototype map**. The map settings are filled in from the player count
+  (`islandChainDefaults`; Damon, 2026-12-20: "add some fucking defaults ... how the fuck is anyone
+  supposed to just know what numbers are good from the start?") and follow it until a field is changed.
+  The defaults are Claude's, from the maps tested: one home island of 7 a player, five neutral islands of 2
+  for every two players, sea gap 2, reach 2, coast tiles as sea hexes (ME p33). They lay at every count
+  from 2 to 20, each capital on its own island, 12-16 hexes from its nearest rival. An island size with no
+  shape is refused with the list of sizes that work.
 - `npx tsx scripts/dev/island-chain-test.ts [seeds]`: lays chains at four test sizes (2 to 10 players; test
   values only) and checks islands apart by the gap, every tile join by the laying rules, open sea on every
   outward coast edge, sea hexes never on land, the sea in play reaching out from every coast and in one
   piece, capitals on land; then campaigns through the real reducer (sea hexes apart from land hexes,
   surviving a save, untouched by play) and that Oblivion and the open war have no sea hexes.
+- Browser check with neutral islands (4 players, 4 home islands of 7, 10 neutral islands of 2, gap 2,
+  reach 2): fourteen islands in one sea, the small ones with closed coasts, scattered among the home islands.
 - Browser check (4 players, 5 islands of 7, gap 2, reach 2, coast not sea): five islands in one moving
   sea with surf along each coast and no seam at any sea hex; held sea hexes drawn in their realm's colour
   with frontiers, a clicked sea hex ringed white, seen from the resting overview and close to the water.
+
+## 9. Sites: settlements with something built in
+
+Damon, 2026-12-20: "we need settlements that have things like a colossus foundry built into them already
+that make them worth traveling to and fighting over". He then directed: seed the list with what exists, a
+site does "what the fucking thing does", pick a balanced amount from the data, and sites are "map
+information. it's just known". So every choice below is **Claude's, made at his direction**, and he may
+strike any of it. Code: `src/campaign/sites.ts`.
+
+| Site | Where it comes from | What it does |
+|---|---|---|
+| Colossus Foundry (a city) | Damon, 2026-12-20: "Colossus foundries enable the most powerful units in Warmachine, there can't be like 7 of them in a 4 player game" | Only a realm holding one may field colossals and gargantuans (on this map; Recon and Skirmish allow none anyway). The battle sheet says who may |
+| Iron Mine | WD Mines Chart 2-4: base metals, "two gold crowns revenue each year" | +2 crowns at the Winter |
+| Gold Mine | WD Mines Chart 5: precious metals, "three gold crowns each year" | +3 crowns at the Winter |
+
+- **Known from the start:** a shaft of galvanic light over each site, its name lettered on the map, and its
+  effect in the hex panel and hover plate.
+- **How many:** one site a player, while the neutral islands last. Of those, one Colossus Foundry for every
+  four players, at least one (`foundriesFor`: 2-7 players 1, 8-11 players 2, 20 players 5); the rest are
+  mines, iron and gold in turn.
+- **Where:** on neutral islands only, one an island, so taking one means putting to sea. Each goes where its
+  two nearest capitals are as nearly the same distance away as possible; the foundries take the fairest
+  spots first.
+- **Terrain to fit (Damon: "add terrain to fit the new things"):** a mine stands on mountainous ground (WD
+  Mines rule 1). Where its hex is not, it is laid as a Hexton hills tile (AH01-06), only on a hex with plain
+  land on every edge, so the hills join their neighbours as the old tile did. Each neutral island is laid
+  again (up to 24 times) until it has such a hex. A foundry is shown with a city tile.
+- Over 20 test maps: 25 foundries, 50 iron mines, 35 gold mines; every site placed.
+- Sites are taken like any hex (the holder is whoever holds the tile); a razed site does nothing.
+- Checked: `scripts/dev/island-chain-test.ts` (count, foundries per player count, one an island, neutral
+  land, mines on mountainous ground, the foundry a city, colossals only for the foundry's holder, the Winter
+  payout through the reducer) and in the browser (4 players: one foundry, two iron mines and a gold mine on
+  hills tiles that join their coasts cleanly; shaft, hover plate; no console errors).
 
 ## Open questions for Damon
 
 Every item is undecided; the prototype leaves each as a setting or a blank.
 
 **The map**
-1. How many islands, for a given number of players?
-2. How big is each island (land tiles), and are islands all one size? (Sizes that can be laid: 7, 10, 12,
-   13, 14, 16, 18+.)
+1. How many home islands and how many neutral islands, for a given number of players?
+2. How big is each (land tiles), and is every island of a kind one size? (Home island sizes that can be
+   laid: 7, 10, 12, 13, 14, 16, 18+. Neutral islands: any size.)
 3. How much open sea lies between islands, at least?
-4. How far out from the coasts is the sea in play?
+4. How far apart should players be? (Today it follows from how crowded the sea is, `MAP_FILL` = 1.2 after
+   "Tighter", and the minimum gap; at 4 players with 4 home islands of 7 and 10 neutral islands of 2,
+   capitals are 16 hexes apart.) And how far past the outermost coasts is the sea in play?
 5. Are the coast tiles (land and water on one tile) also sea hexes? Mighty Empires p33 puts ships "in the
    water portion of any coastal map tile".
 6. Where do capitals go: one island each, several realms to an island, or spread over all the land as now?

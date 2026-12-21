@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Dispatch } from 'react'
 import type { Action } from '../campaign/engine'
-import { allied, raiseSites, returningPoints } from '../campaign/engine'
+import { allied, fleetPlace, raiseSites, returningPoints } from '../campaign/engine'
+import { blockadedBy, cellAt, fleetsOf, isLanding, isSea, stepsFrom, WORKS, type Work } from '../campaign/fleets'
+import FleetsPanel from './FleetsPanel'
 import type { Campaign, Hex, Player } from '../campaign/types'
 import { calendarOf, weatherMap } from '../campaign/weather'
 import { battlefieldText, PACKS, SETTLEMENTS, WEATHER_NAMES } from '../campaign/data'
 import { placeKind } from '../campaign/gazette'
-import { hexDistance, legendaryOf } from '../campaign/map'
+import { hexDistance, isMineSite, legendaryOf } from '../campaign/map'
+import { builtSiteOf } from '../campaign/sites'
 import { AGENDAS, challengers, claimTargets, missionAt, objectiveOf, SCENARIO, siteOf } from '../campaign/oblivion'
 import OblivionBar from './OblivionBar'
 import OpenWarBar from './OpenWarBar'
@@ -46,6 +49,9 @@ export default function CampaignScreen({ campaign, dispatch, display }: Props) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [setupOpen, setSetupOpen] = useState(false)
   const [holdArmed, setHoldArmed] = useState(false)
+  // Fleets and Foundries: the fleet picked to move or muster, and the fleets panel
+  const [fleetId, setFleetId] = useState<string | null>(null)
+  const [fleetsOpen, setFleetsOpen] = useState(true)
   const [prefs, setPrefs] = useState(loadTablePrefs)
   const worldRef = useRef<WorldRenderer | null>(null)
 
@@ -84,7 +90,8 @@ export default function CampaignScreen({ campaign, dispatch, display }: Props) {
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // the battle at the table: is its sheet out, and the weather dice rolled so far
-  const battleKey = campaign.pendingBattle ? `${campaign.pendingBattle.hexId}|${campaign.pendingBattle.turnIndex}` : ''
+  // a Fleets and Foundries landing is two battles on one hex: each stage gets its own sheet (F7)
+  const battleKey = campaign.pendingBattle ? `${campaign.pendingBattle.hexId}|${campaign.pendingBattle.turnIndex}|${campaign.pendingBattle.stage ?? ''}` : ''
   const [ordersOpen, setOrdersOpen] = useState(true)
   const [rolls, setRolls] = useState<number[]>([])
   const [picture, setPicture] = useState<string | null>(null)
@@ -186,12 +193,20 @@ export default function CampaignScreen({ campaign, dispatch, display }: Props) {
   })
   const activePlayer = campaign.players[campaign.activePlayerIndex]
   const choosingCapitals = campaign.phase === 'capitals'
-  const activeArmy = campaign.armies.find((a) => a.playerId === activePlayer.id)
+  // a Fleets and Foundries realm has up to four fleets: the picked one, or the next still to move
+  const fleetsMode = campaign.economy === 'fleets'
+  const myFleets = fleetsMode ? fleetsOf(campaign, activePlayer.id) : []
+  const pickedFleet = myFleets.find((f) => f.id === fleetId)
+  const activeArmy = fleetsMode
+    ? pickedFleet && !pickedFleet.movedThisTurn
+      ? pickedFleet
+      : (myFleets.find((f) => !f.movedThisTurn) ?? pickedFleet ?? myFleets[0])
+    : campaign.armies.find((a) => a.playerId === activePlayer.id)
   const armyHex = activeArmy ? campaign.hexes.find((h) => h.id === activeArmy.hexId) : undefined
   const canMove = !!activeArmy && !activeArmy.movedThisTurn && !campaign.pendingBattle && !campaign.pendingClaim && !campaign.winter
   // PROPOSALS.md P5: a destroyed army may be raised again on its player's turn
   const raising =
-    campaign.phase === 'play' && !activeArmy && !!activePlayer.fallen && !campaign.pendingBattle && !campaign.pendingClaim && !campaign.winter
+    !fleetsMode && campaign.phase === 'play' && !activeArmy && !!activePlayer.fallen && !campaign.pendingBattle && !campaign.pendingClaim && !campaign.winter
 
   const reachable = useMemo(() => {
     const set = new Set<string>()
@@ -201,25 +216,31 @@ export default function CampaignScreen({ campaign, dispatch, display }: Props) {
     if (canMove && campaign.oblivion) return new Set(claimTargets(campaign, activePlayer.id))
     // P5: the lit tiles are the settlements the army may be raised in
     if (raising) return new Set(raiseSites(campaign, activePlayer.id))
+    // a fleet steps onto land or sea; its own realm's and allies' fleets bar the way (one fleet to a hex)
+    if (canMove && fleetsMode && activeArmy) {
+      const barred = new Set(campaign.armies.filter((a) => a.playerId === activePlayer.id || allied(campaign, a.playerId, activePlayer.id)).map((a) => a.hexId))
+      return new Set(stepsFrom(campaign, activeArmy.hexId).filter((id) => !barred.has(id)))
+    }
     if (canMove && armyHex) {
       // allies never face each other (Oblivion p88; P5, p43), so an ally's army bars the way
       const allies = new Set(campaign.armies.filter((a) => a.playerId !== activePlayer.id && allied(campaign, a.playerId, activePlayer.id)).map((a) => a.hexId))
       for (const hex of campaign.hexes) if (hexDistance(armyHex, hex) === 1 && !allies.has(hex.id)) set.add(hex.id)
     }
     return set
-  }, [campaign, canMove, raising, armyHex, activePlayer.id])
+  }, [campaign, canMove, raising, armyHex, activePlayer.id, fleetsMode, activeArmy])
   const capitalSites = useMemo(() => new Set(campaign.hexes.filter((h) => h.capitalSite).map((h) => h.id)), [campaign])
   const stories = useMemo(() => gazetteEntries(campaign), [campaign])
 
   const selectedHex = selectedHexId ? (campaign.hexes.find((h) => h.id === selectedHexId) ?? null) : null
-  const canMarch = selectedHex !== null && !campaign.pendingClaim && reachable.has(selectedHex.id)
+  const canMarch = selectedHexId !== null && !campaign.pendingClaim && reachable.has(selectedHexId)
+  const selectedSea = fleetsMode && selectedHexId && !selectedHex ? cellAt(campaign, selectedHexId) : undefined
   const canFound = choosingCapitals && !!selectedHex?.capitalSite
 
   const phase = choosingCapitals ? 'capital' : campaign.winter ? 'winter' : campaign.pendingBattle ? 'battle' : campaign.pendingClaim ? 'contest' : raising ? 'raise' : activeArmy && !activeArmy.movedThisTurn ? 'march' : 'end'
 
   function march(hexId: string) {
     audio.play('tileClack')
-    dispatch(raising ? { type: 'RAISE_ARMY', hexId } : { type: 'MOVE', hexId })
+    dispatch(raising ? { type: 'RAISE_ARMY', hexId } : { type: 'MOVE', hexId, armyId: fleetsMode ? activeArmy?.id : undefined })
   }
   function found(hexId: string) {
     audio.play('ironThud')
@@ -228,6 +249,7 @@ export default function CampaignScreen({ campaign, dispatch, display }: Props) {
   }
   function endTurn() {
     setSelectedHexId(null)
+    setFleetId(null)
     dispatch({ type: 'END_TURN' })
   }
   function show(hexId: string) {
@@ -253,11 +275,14 @@ export default function CampaignScreen({ campaign, dispatch, display }: Props) {
     mood = 'cold'
     press = () => dispatch({ type: 'ADVANCE_WINTER' })
     hint = 'No campaign turns in the Winter. Razed settlements may recover, and the year\'s events lapse.'
+    if (fleetsMode && campaign.winter === 'winter') hint = 'The construction phase (p46): pick a tile and build in the Build panel, then open the spring.'
   } else if (phase === 'battle') {
     lines = ['Fight the', 'battle']
     caption = 'Battle at the table'
     press = () => setOrdersOpen(true)
     hint = 'Fight the battle with the MK4 rules, then record who held the field.'
+    if (fleetsMode && (campaign.pendingBattle?.stage === 'naval' || campaign.pendingBattle?.stage === 'sea')) hint = 'Fight the battle with the Dystopian Wars rules, then record who held the water.'
+    if (campaign.pendingBattle?.underdog?.choosing) hint = 'The weaker fleet chooses first: stand, or get away.'
   } else if (phase === 'contest') {
     const claim = campaign.pendingClaim!
     const who = (id: string) => campaign.players.find((p) => p.id === id)!.name
@@ -285,9 +310,9 @@ export default function CampaignScreen({ campaign, dispatch, display }: Props) {
       ? `Your army was destroyed. Pick a lit settlement to raise a new one of ${points} points${by ? `, allied with ${by.name} until the Winter` : ''}, or press the furnace twice to stay out this turn.`
       : `Your army was destroyed, and there is no free settlement to raise a new one in this turn. Press the furnace twice to hold.`
   } else if (phase === 'march') {
-    if (canMarch && selectedHex) {
-      lines = [campaign.oblivion ? 'Claim' : 'March']
-      press = () => march(selectedHex.id)
+    if (canMarch && selectedHexId) {
+      lines = [campaign.oblivion ? 'Claim' : fleetsMode && isSea(campaign, selectedHexId) ? 'Sail' : 'March']
+      press = () => march(selectedHexId)
     } else if (holdArmed) {
       lines = ['Hold?', 'Press again']
       press = endTurn
@@ -297,7 +322,9 @@ export default function CampaignScreen({ campaign, dispatch, display }: Props) {
     }
     // whose move it is is said once, in the readout beside the furnace
     caption = ''
-    hint = 'Pick a lit hex beside your army to march, or press the furnace twice to hold.'
+    hint = fleetsMode
+      ? 'Pick a fleet, then a lit hex beside it, on land or sea. Each fleet moves once; press the furnace twice to end the turn.'
+      : 'Pick a lit hex beside your army to march, or press the furnace twice to hold.'
     if (campaign.oblivion) {
       const next = objectiveOf(campaign, activePlayer.id)
       hint = !next
@@ -313,7 +340,9 @@ export default function CampaignScreen({ campaign, dispatch, display }: Props) {
     hint = campaign.oblivion
       ? 'The claim is settled. End the turn.'
       : activeArmy
-        ? 'The march is done. End the turn.'
+        ? fleetsMode
+          ? 'Every fleet has moved or mustered. End the turn.'
+          : 'The march is done. End the turn.'
         : 'Your army has been destroyed and has not been raised again. End the turn.'
   }
 
@@ -358,7 +387,13 @@ export default function CampaignScreen({ campaign, dispatch, display }: Props) {
         selectedHexId={replay === null ? selectedHexId : null}
         reachable={replay === null && !display ? reachable : NONE}
         highlight={choosingCapitals && replay === null ? capitalSites : undefined}
-        onSelectHex={(id) => replay === null && setSelectedHexId(id)}
+        onSelectHex={(id) => {
+          if (replay !== null) return
+          setSelectedHexId(id)
+          // picking one of your own fleets makes it the one to move
+          const own = fleetsMode ? campaign.armies.find((a) => a.hexId === id && a.playerId === activePlayer.id) : undefined
+          if (own?.id) setFleetId(own.id)
+        }}
         onActivateHex={(id) => {
           if (replay !== null) return
           if (reachable.has(id)) march(id)
@@ -402,6 +437,20 @@ export default function CampaignScreen({ campaign, dispatch, display }: Props) {
         </div>
       )}
 
+      {fleetsMode && fleetsOpen && !display && replay === null && !pb && (campaign.phase === 'play' || campaign.winter) && (
+        <FleetsPanel
+          campaign={campaign}
+          dispatch={dispatch}
+          fleetId={activeArmy?.id ?? null}
+          onSelectFleet={(id) => {
+            setFleetId(id)
+            const f = campaign.armies.find((a) => a.id === id)
+            if (f) show(f.hexId)
+          }}
+          selectedHexId={selectedHexId}
+          onClose={() => setFleetsOpen(false)}
+        />
+      )}
       {gazetteOpen && <Gazette campaign={campaign} onClose={() => setGazetteOpen(false)} onShow={show} />}
       {setupOpen && selectedHex && (
         <div className="slip paper">
@@ -440,6 +489,11 @@ export default function CampaignScreen({ campaign, dispatch, display }: Props) {
               Chronicle
             </button>
           )}
+          {fleetsMode && !display && (
+            <button type="button" className="plate brassm engrave rail-menu" onClick={() => setFleetsOpen((o) => !o)}>
+              {campaign.winter === 'winter' ? 'Build' : 'Fleets'}
+            </button>
+          )}
           <button type="button" className="plate brassm engrave rail-menu" onClick={() => setMenuOpen(true)}>
             Menu
           </button>
@@ -458,11 +512,13 @@ export default function CampaignScreen({ campaign, dispatch, display }: Props) {
           <Readout
             campaign={campaign}
             hex={selectedHex}
+            sea={selectedSea ? selectedSea.id : null}
+            fleetFrom={fleetsMode ? activeArmy?.hexId : undefined}
             active={activePlayer}
             hint={hint}
             canMarch={canMarch}
             canFound={canFound}
-            onMarch={() => selectedHex && march(selectedHex.id)}
+            onMarch={() => selectedHexId && march(selectedHexId)}
             onFound={() => selectedHex && found(selectedHex.id)}
             onSetup={() => setSetupOpen((o) => !o)}
             onContest={(playerId) => (audio.play('ironThud'), dispatch({ type: 'CONTEST', playerId }))}
@@ -562,6 +618,9 @@ export default function CampaignScreen({ campaign, dispatch, display }: Props) {
 interface ReadoutProps {
   campaign: Campaign
   hex: Hex | null
+  /** Fleets and Foundries: a sea hex picked on the map, and where the fleet to move stands. */
+  sea?: string | null
+  fleetFrom?: string
   active: Player
   hint: string
   canMarch: boolean
@@ -574,7 +633,7 @@ interface ReadoutProps {
 }
 
 /** The readout set into the rail: the selected hex and what marching there does; else whose move it is. */
-function Readout({ campaign, hex, active, hint, canMarch, canFound, onMarch, onFound, onSetup, onContest, onAllow }: ReadoutProps) {
+function Readout({ campaign, hex, sea, fleetFrom, active, hint, canMarch, canFound, onMarch, onFound, onSetup, onContest, onAllow }: ReadoutProps) {
   const claim = campaign.pendingClaim
   if (claim) {
     // a claim waits on the players whose land touches the tile: each may contest it, or it is let go
@@ -603,6 +662,35 @@ function Readout({ campaign, hex, active, hint, canMarch, canFound, onMarch, onF
       </div>
     )
   }
+  if (!hex && sea) {
+    // Fleets and Foundries: a sea hex is never held (ruling 5); a fleet in it may cut a channel or blockade (F6)
+    const fleet = campaign.armies.find((a) => a.hexId === sea)
+    const who = fleet ? campaign.players.find((p) => p.id === fleet.playerId) : null
+    const ports = campaign.hexes.filter((h) => fleet && blockadedBy(campaign, h)?.id === fleet.id)
+    const order = !canMarch ? '' : fleet && who ? `Sail — battle at sea with ${who.name}` : 'Sail here'
+    return (
+      <div className="readout well">
+        <div className="readout-text">
+          <h2>The sea</h2>
+          <p>
+            {fleetPlace(campaign, sea).replace(/^the/, 'The')} · never held
+            {fleet && who && (
+              <>
+                {' '}
+                · <b>{who.name}'s fleet</b>, {fleet.points} and {fleet.dw} points
+              </>
+            )}
+          </p>
+          {ports.length > 0 && <p className="warn">Blockades {ports.map((h) => fleetPlace(campaign, h.id)).join(', ')}.</p>}
+        </div>
+        {canMarch && (
+          <button type="button" className="order brassm" onClick={onMarch}>
+            <span>{order}</span>
+          </button>
+        )}
+      </div>
+    )
+  }
   if (!hex) {
     return (
       <div className="readout well idle">
@@ -624,7 +712,8 @@ function Readout({ campaign, hex, active, hint, canMarch, canFound, onMarch, onF
   const armyOwner = army ? campaign.players.find((p) => p.id === army.playerId) : null
   const w = weatherMap(campaign).get(hex.id)
   const weather = w && w.kind !== 'clear' ? `${WEATHER_NAMES[w.kind]}${w.intensity > 0.5 ? ', heavy' : ''}` : null
-  const site = legendaryOf(hex)
+  const built = builtSiteOf(hex)
+  const site = legendaryOf(hex) ?? built?.name ?? null
   const title = site ?? (settled ? SETTLEMENTS[hex.settlement].label : PACKS[hex.pack].label)
   const revenue = settled && !hex.razed ? SETTLEMENTS[hex.settlement].revenue : 0
 
@@ -642,6 +731,13 @@ function Readout({ campaign, hex, active, hint, canMarch, canFound, onMarch, onF
     if (against.forced) order = `Claim — ${fought ? `fight ${SCENARIO[fought.scenario].name} against` : 'battle with'} ${names[0]}`
     else if (names.length) order = `Claim — ${names.join(' or ')} may contest`
     else order = `Claim — take the ${placeKind(hex)}`
+  } else if (canMarch && campaign.economy === 'fleets') {
+    const landing = !!fleetFrom && isLanding(campaign, fleetFrom, hex.id)
+    const verb = landing ? 'Land' : 'March'
+    if (army && armyOwner && armyOwner.id !== active.id) order = landing ? `Land — the water first, then battle with ${armyOwner.name}` : `March — battle with ${armyOwner.name}`
+    else if (owner && owner.id !== active.id && allied(campaign, active.id, owner.id)) order = `${verb} — through ${owner.name}'s land`
+    else if (hex.owner !== active.id) order = `${verb} — take the ${placeKind(hex)}`
+    else order = `${verb} — here`
   } else if (canMarch) {
     if (mission && armyOwner) order = `March — fight ${SCENARIO[mission.scenario].name} against ${armyOwner.name}`
     else if (army && armyOwner && armyOwner.id !== active.id) order = `March — battle with ${armyOwner.name}${weather ? ` (${weather.toLowerCase()})` : ''}`
@@ -679,7 +775,7 @@ function Readout({ campaign, hex, active, hint, canMarch, canFound, onMarch, onF
           {army && armyOwner && (
             <>
               {' '}
-              · <b>{armyOwner.name}'s army</b>, {army.points} points
+              · <b>{armyOwner.name}'s {army.dw !== undefined ? 'fleet' : 'army'}</b>, {army.dw !== undefined ? `${army.points} and ${army.dw}` : army.points} points
             </>
           )}
         </p>
@@ -689,6 +785,14 @@ function Readout({ campaign, hex, active, hint, canMarch, canFound, onMarch, onF
             {scenario.agenda ? ` · ${AGENDAS[scenario.agenda].label} tier ${scenario.tier}` : scenario.tier === 1 ? ' · tier 1, the prologue' : ' · the finale'} · {scenario.points} points
           </p>
         )}
+        {campaign.economy === 'fleets' && (isMineSite(hex) || (hex.works && Object.keys(hex.works).length > 0) || blockadedBy(campaign, hex)) && (
+          <p className="readout-site">
+            {isMineSite(hex) && !hex.works?.mine ? 'A mine site: a mine can be built here in the Winter. ' : ''}
+            {hex.works && Object.keys(hex.works).length > 0 ? `Built: ${(Object.keys(hex.works) as Work[]).map((w) => WORKS[w].label).join(', ')}. ` : ''}
+            {blockadedBy(campaign, hex) ? 'Blockaded: pays nothing and buys nothing.' : ''}
+          </p>
+        )}
+        {built && <p className="readout-site">{built.effect}</p>}
         {(hex.razed || hex.noRevenue) && (
           <p className="warn">{hex.razed ? 'Razed: pays nothing until it is rebuilt in a Winter.' : 'Pays nothing until the Winter.'}</p>
         )}

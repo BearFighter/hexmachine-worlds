@@ -36,6 +36,8 @@ Tiles: AQ01 Tracks, AQ02 Claypit, AQ03 Quarry, AQ04 Headframe.
 
 - Laid as highland-edge or hill tiles; a held, linked mine gives 1 crown at the Winter, like a village. The
   Iron Kingdoms run on ore and coal for their warjacks, so mines are worth fighting over.
+- **Damon, 2026-12-20:** a mine pays, but "doesn't pay until the turn after it's built", and a Colossal
+  Foundry needs a held mine. Mines are therefore built: see FLEETS-AND-FOUNDRIES.md F5.
 
 ## P4. Sea features
 
@@ -76,3 +78,10 @@ not also march the turn it is raised.
    players only; two players allied to the same third player are not allied to each other.
 6. **No destroyer** (Rebellion, p40): the army returns at half strength in the same way, but allied to
    nobody.
+
+## P6. Fleets and Foundries
+
+Status: **built** (Damon, 2026-12-20: "build the fleets and foundries economy into the app"), as the
+campaign choice "Fleets and Foundries" beside the open war. The combined Warmachine and Dystopian Wars economy
+is its own document: [FLEETS-AND-FOUNDRIES.md](FLEETS-AND-FOUNDRIES.md) (F1-F12, Damon's rulings, the readings
+taken in the build, and the open questions it raised).

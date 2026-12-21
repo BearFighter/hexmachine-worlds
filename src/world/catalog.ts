@@ -35,6 +35,23 @@ export interface TileDef {
   built: boolean
   /** A legendary site (PROPOSALS.md P1), placed on the map after laying. */
   legendary: boolean
+  /** A mine site (PROPOSALS.md P3, FLEETS-AND-FOUNDRIES.md F5), placed on Fleets and Foundries maps after laying. */
+  mine?: boolean
+  /**
+   * City and wall tiles (Epic Cities): per edge, 20 points counter-clockwise, "." street or open ground,
+   * "#" a building or wall. Null on other tiles.
+   */
+  streets?: string[] | null
+  /**
+   * Epic Cities wall tiles (HH Tile Guide EPIC CITIES.pdf): the city side holds `len` whole edges
+   * counter-clockwise from edge `start`; the wall crosses edges start - 1 and start + len at their midpoints.
+   */
+  wall?: { start: number; len: number } | null
+  /**
+   * Epic Cities Canals (a district with a river through it) and Docks (the city's shore): drawn by
+   * citylayout.ts in the Fleets and Foundries campaign; never a settlement tile.
+   */
+  cityPart?: 'canal' | 'docks' | null
 }
 
 export const TILES: Record<string, TileDef> = (catalogJson as unknown as { tiles: Record<string, TileDef> })

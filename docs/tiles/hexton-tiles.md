@@ -100,10 +100,10 @@ with `py tools/tile_pipeline/write_tile_doc.py` (build_catalog.py runs it).
 | AP04 | Plains 04 | Plains | Core set | lowland | LLLLLL |
 | AP05 | Plains 05 | Plains | Core set | lowland | LLLLLL |
 | AP06 | Plains 06 | Plains | Core set | lowland | LLLLLL |
-| AQ01 | Tracks | Mines | Mining Set 01 | not laid |  |
-| AQ02 | Claypit | Mines | Mining Set 01 | not laid |  |
-| AQ03 | Quarry | Mines | Mining Set 01 | not laid |  |
-| AQ04 | Headframe | Mines | Mining Set 01 | not laid |  |
+| AQ01 | Tracks | Mines | Mining Set 01 |  | LLLLLL |
+| AQ02 | Claypit | Mines | Mining Set 01 |  | LLLLLL |
+| AQ03 | Quarry | Mines | Mining Set 01 |  | LLLLLL |
+| AQ04 | Headframe | Mines | Mining Set 01 |  | LLLLLL |
 | AQ05 | — | — | Woodland Roads Set 01 | not laid |  |
 | AR01 | Road 01 | Roads | Core set | not laid |  |
 | AR02 | Road 02 | Roads | Core set | not laid |  |
@@ -206,3 +206,47 @@ with `py tools/tile_pipeline/write_tile_doc.py` (build_catalog.py runs it).
 | EM10 | — | — | Epic Cities Middle Class Districts Set 01 | city | LLLLLL |
 | EM11 | — | — | Epic Cities Middle Class Districts Set 01 | city | LLLLLL |
 | EM12 | — | — | Epic Cities Middle Class Districts Set 01 | city | LLLLLL |
+| EW01 | Gatehouse 1 | Walls | Epic Cities Wall Set 01 | city wall (citylayout.ts) | LLLLLL |
+| EW02 | Gatehouse 2 | Walls | Epic Cities Wall Set 01 | city wall (citylayout.ts) | LLLLLL |
+| EW03 | Wall AB | Walls | Epic Cities Wall Set 01 | city wall (citylayout.ts) | LLLLLL |
+| EW04 | Wall AC | Walls | Epic Cities Wall Set 01 | city wall (citylayout.ts) | LLLLLL |
+| EW05 | Wall AC Alt | Walls | Epic Cities Wall Set 01 | city wall (citylayout.ts) | LLLLLL |
+| EW06 | Wall AD | Walls | Epic Cities Wall Set 01 | city wall (citylayout.ts) | LLLLLL |
+| EW07 | Wall AD Alt | Walls | Epic Cities Wall Set 01 | city wall (citylayout.ts) | LLLLLL |
+| EW08 | Wall AE | Walls | Epic Cities Wall Set 01 | city wall (citylayout.ts) | LLLLLL |
+| EW09 | Wall AE Alt | Walls | Epic Cities Wall Set 01 | city wall (citylayout.ts) | LLLLLL |
+| EW10 | Wall - AF | Walls | Epic Cities Wall Set 01 | city wall (citylayout.ts) | LLLLLL |
+| EW11 | Wall BC | Walls | Epic Cities Wall Set 01 | city wall (citylayout.ts) | LLLLLL |
+| EW12 | Wall EF | Walls | Epic Cities Wall Set 01 | city wall (citylayout.ts) | LLLLLL |
+| EB01 | — | — | Epic Cities Canals Set 01 | city canal (citylayout.ts) | LLRLLR |
+| EB02 | — | — | Epic Cities Canals Set 01 | city canal (citylayout.ts) | RLLRLL |
+| EB03 | — | — | Epic Cities Canals Set 01 | city canal (citylayout.ts) | LLRLLR |
+| EB04 | — | — | Epic Cities Canals Set 01 | city canal (citylayout.ts) | LRLRLL |
+| EB05 | — | — | Epic Cities Canals Set 01 | city canal (citylayout.ts) | LRLRLR |
+| EV01 | — | — | Epic Cities Canals Set 01 | city canal (citylayout.ts) | RLLLLR |
+| EV02 | — | — | Epic Cities Canals Set 01 | city canal (citylayout.ts) | RLRRLR |
+| EV03 | — | — | Epic Cities Canals Set 01 | city canal (citylayout.ts) | LRLRLL |
+| EV04 | — | — | Epic Cities Canals Set 01 | city canal (citylayout.ts) | RRLRLL |
+| EV05 | — | — | Epic Cities Canals Set 01 | city canal (citylayout.ts) | RRLRLR |
+| EV06 | — | — | Epic Cities Canals Set 01 | city canal (citylayout.ts) | LRLRLR |
+| EV07 | — | — | Epic Cities Canals Set 01 | city canal (citylayout.ts) | RLLRLL |
+| EV08 | — | — | Epic Cities Canals Set 01 | city canal (citylayout.ts) | RLLRLR |
+| EV09 | — | — | Epic Cities Canals Set 01 | city canal (citylayout.ts) | RRRLLL |
+| EV10 | — | — | Epic Cities Canals Set 01 | city canal (citylayout.ts) | LRLLLL |
+| EW13 | — | — | Epic Cities Canals Set 01 | city wall (citylayout.ts) | RLLRLL |
+| EW14 | — | — | Epic Cities Canals Set 01 | city wall (citylayout.ts) | RLLRLL |
+| ED01 | — | — | Epic Cities Docks Set 01 | city docks (citylayout.ts) | aRbSSS |
+| ED02 | — | — | Epic Cities Docks Set 01 | city docks (citylayout.ts) | bSSaLR |
+| ED03 | — | — | Epic Cities Docks Set 01 | city docks (citylayout.ts) | bSaLLR |
+| ED04 | — | — | Epic Cities Docks Set 01 | city docks (citylayout.ts) | LRbaLL |
+| ED05 | — | — | Epic Cities Docks Set 01 | city docks (citylayout.ts) | SSaRLb |
+| ED06 | — | — | Epic Cities Docks Set 01 | city docks (citylayout.ts) | bSaRLL |
+| ED07 | — | — | Epic Cities Docks Set 01 | city docks (citylayout.ts) | baRLLL |
+| ED08 | — | — | Epic Cities Docks Set 01 | city docks (citylayout.ts) | SaLRLL |
+| ED09 | — | — | Epic Cities Docks Set 01 | city docks (citylayout.ts) | baLRLL |
+| ED10 | — | — | Epic Cities Docks Set 01 | city docks (citylayout.ts) | LbaLLR |
+| ED11 | — | — | Epic Cities Docks Set 01 | city docks (citylayout.ts) | bSSSSa |
+| ED12 | — | — | Epic Cities Docks Set 01 | city docks (citylayout.ts) | SSSaLb |
+| ED13 | — | — | Epic Cities Docks Set 01 | city docks (citylayout.ts) | SSaLLb |
+| ED14 | — | — | Epic Cities Docks Set 01 | city docks (citylayout.ts) | bSaLLL |
+| ED15 | — | — | Epic Cities Docks Set 01 | city docks (citylayout.ts) | LbaLLL |

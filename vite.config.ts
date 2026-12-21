@@ -4,6 +4,13 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
   base: './',
+  server: {
+    // The extracted Warmachine Tactics assets are huge and locked by other
+    // processes; watching them floods the dev server with EBUSY errors.
+    watch: {
+      ignored: ['**/Warmachine Tactics/**'],
+    },
+  },
   plugins: [
     react(),
     VitePWA({

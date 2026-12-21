@@ -1,4 +1,5 @@
-import type { Army, BattleRecord, Campaign, Heraldry, Hex, LogEntry, LogKind, Player, SetupConfig } from './types'
+import type { Army, BattleRecord, Campaign, Heraldry, Hex, LogEntry, LogKind, PendingBattle, Player, SetupConfig } from './types'
+import { paySites } from './sites'
 import { generateIslandChainMap, generateMap, hexDistance, landNeighbors, legendaryOf, pickSettlementTile, placePortal, portalSites, setsForPlayers } from './map'
 import {
   AGENDAS,
@@ -33,16 +34,68 @@ import {
 import { calendarOf, MONTHS_PER_SEASON, weatherOnHex } from './weather'
 import { endYear, recover, rollEvents } from './events'
 import { destroyArmy, endAlliances, pactAllied, raiseSites, returningPoints } from './armies'
+import {
+  BATTLE_PAY,
+  blockadedBy,
+  canBuild,
+  cellAt,
+  COMMISSION_COST,
+  DEFAULT_NAVY,
+  distanceOk,
+  findFleet,
+  fleeHex,
+  fleetLimit,
+  fleetRevenue,
+  fleetsOf,
+  fleetValue,
+  isHarbour,
+  isLanding,
+  isSea,
+  LOSS_DW,
+  LOSS_WM,
+  MAX_DW,
+  MAX_WM,
+  MUSTER,
+  musterAt,
+  priceOf,
+  retreatFrom,
+  START_DW,
+  START_WM,
+  UNDERDOG_RATIO,
+  underdogOf,
+  UPKEEP_PER_EXTRA_FLEET,
+  WIN_DW,
+  WIN_WM,
+  WORKS,
+  type Muster,
+  type Work,
+} from './fleets'
+import { cannotRaise, raiseCost, type Raise } from './construction'
 
 export type Action =
   | { type: 'START'; config: SetupConfig }
   | { type: 'RESET' }
-  | { type: 'MOVE'; hexId: string }
+  /** `armyId`: in a Fleets and Foundries campaign, which of the player's fleets marches. */
+  | { type: 'MOVE'; hexId: string; armyId?: string }
+  /** Fleets and Foundries F9: the weaker defender stands, flees (on land) or tries to slip away (at sea). */
+  | { type: 'UNDERDOG'; choice: 'stand' | 'flee' | 'slip' }
+  /** Fleets and Foundries F4: a fleet buys points of one row of the muster table where it stands. */
+  | { type: 'MUSTER'; armyId: string; muster: Muster; points: number }
+  /** Fleets and Foundries F5: a work is built. */
+  | { type: 'BUILD'; playerId: string; hexId: string; work: Work }
+  /** Mighty Empires p46: a village or barren tile raised to a fortress, or a village to a city. */
+  | { type: 'RAISE'; playerId: string; hexId: string; to: Raise }
+  /** Fleets and Foundries F3: a new fleet is commissioned at the capital. */
+  | { type: 'COMMISSION' }
   /** An Oblivion campaign: a player whose land touches a claimed tile tries to stop the claim. */
   | { type: 'CONTEST'; playerId: string }
   /** An Oblivion campaign: nobody stops the claim. */
   | { type: 'ALLOW_CLAIM' }
-  | { type: 'RESOLVE_BATTLE'; winner: 'attacker' | 'defender'; record?: BattleNotes }
+  /**
+   * Fleets and Foundries: `withdrew`, the loser fled off the table with everything (F9, half the defeat
+   * penalty); `mercy`, the weaker side survived to the end of round three (F9, Necromunda's Mercy Rule).
+   */
+  | { type: 'RESOLVE_BATTLE'; winner: 'attacker' | 'defender'; record?: BattleNotes; withdrew?: boolean; mercy?: boolean }
   | { type: 'END_TURN' }
   | { type: 'REINFORCE'; playerId: string }
   | { type: 'CHOOSE_CAPITAL'; hexId: string }
@@ -122,10 +175,16 @@ function clone(c: Campaign): Campaign {
     ...c,
     players: c.players.map((p) => ({ ...p, heraldry: { ...p.heraldry }, revenueMods: p.revenueMods?.map((m) => ({ ...m })) })),
     armies: c.armies.map((a) => ({ ...a })),
-    hexes: c.hexes.map((h) => ({ ...h, razed: h.razed ? { ...h.razed } : undefined })),
+    hexes: c.hexes.map((h) => ({
+      ...h,
+      razed: h.razed ? { ...h.razed } : undefined,
+      works: h.works ? { ...h.works, mine: h.works.mine ? { ...h.works.mine } : undefined } : undefined,
+    })),
     log: [...c.log],
     timeline: [...c.timeline],
-    pendingBattle: c.pendingBattle ? { ...c.pendingBattle } : null,
+    pendingBattle: c.pendingBattle
+      ? { ...c.pendingBattle, underdog: c.pendingBattle.underdog ? { ...c.pendingBattle.underdog } : undefined }
+      : null,
   }
 }
 
@@ -160,8 +219,12 @@ export function createCampaign(config: SetupConfig, perPlayer?: number): Campaig
   // its tree and a capital each, or the open war if they choose it. More players: the open war over territory.
   // PROTOTYPE (docs/rules/ISLAND-CHAIN-MAPS.md): an island-chain map. Its sea hexes have no rules yet;
   // on land the open war runs unchanged.
-  const chain = config.mode === 'islands' ? config.islandChain : undefined
-  if (config.mode === 'islands' && !chain) throw new Error('An island-chain campaign needs its map settings (islandChain)')
+  // Fleets and Foundries (docs/rules/FLEETS-AND-FOUNDRIES.md) is played on an island-chain map
+  const fleets = config.mode === 'fleets'
+  // Mighty Empires p33 puts ships "in the water portion of any coastal map tile": a fleet reaches the land
+  // from the coast cells, so in Fleets and Foundries they are sea hexes (Claude's reading, FLEETS-AND-FOUNDRIES.md "As built")
+  const chain = config.mode === 'islands' ? config.islandChain : fleets && config.islandChain ? { ...config.islandChain, coastIsSea: true } : undefined
+  if ((config.mode === 'islands' || fleets) && !chain) throw new Error('An island-chain campaign needs its map settings (islandChain)')
   const oblivion = !chain && count <= OBLIVION_MAX_PLAYERS && config.mode !== 'open'
   let agendas: Agenda[] = config.players.map((p, i) => p.agenda ?? defaultAgenda(i))
   if (agendaSplitError(agendas)) agendas = config.players.map((_, i) => defaultAgenda(i))
@@ -170,7 +233,7 @@ export function createCampaign(config: SetupConfig, perPlayer?: number): Campaig
   if (chain) {
     // every player needs a capital tile (p12 rule 14): lay the chain again until there are enough
     for (let tries = 0; tries < 40; tries++, seed = (seed + 1) % 0x7fffffff) {
-      const laid = generateIslandChainMap(seed, sets, count, chain)
+      const laid = generateIslandChainMap(seed, sets, count, chain, fleets)
       if (laid && laid.hexes.filter((h) => h.capitalSite).length >= count) {
         laidChain = laid
         break
@@ -217,6 +280,8 @@ export function createCampaign(config: SetupConfig, perPlayer?: number): Campaig
     warChest: 0,
     battlesWon: 0,
     capitalHexId: '',
+    // F12: the navy chosen, or the faction's default
+    ...(fleets ? { navy: p.navy ?? DEFAULT_NAVY[p.faction] } : {}),
   }))
   const campaign: Campaign = {
     version: 4,
@@ -242,13 +307,14 @@ export function createCampaign(config: SetupConfig, perPlayer?: number): Campaig
     pendingBattle: null,
     winter: null,
     status: 'active',
+    ...(fleets ? { economy: 'fleets' as const } : {}),
   }
   const land = hexes.length
   addLog(
     campaign,
     'system',
     laidChain
-      ? `An island chain is laid for ${count} players (prototype): ${land} land tiles on ${chain!.islands} islands, ${laidChain.waters.length} sea hexes between and round them, with ${hexes.filter((h) => h.capitalSite).length} capital tiles set evenly over the land.`
+      ? `An island chain is laid for ${count} players (prototype): ${land} land tiles on ${chain!.islands} home islands and ${chain!.neutralIslands} neutral ones, ${laidChain.waters.length} sea hexes between and round them, with ${hexes.filter((h) => h.capitalSite).length} capital tiles set evenly over the land.`
       : `The map is laid for ${count} players: ${land} tiles from the highland, lowland, river valley and coastal packs, with ${hexes.filter((h) => h.capitalSite).length} capital tiles set evenly round it.`,
   )
   // Damon, 2026-12-19: capitals are evenly spaced and assigned, not chosen, so everyone starts on an
@@ -354,8 +420,14 @@ function chooseCapital(c: Campaign, hexId: string): Campaign {
     }
   }
   if (next.unusedCapitals === 'independent') addLog(next, 'system', 'Unused capital tiles become independent cities.')
-  next.armies = next.players.map((p) => ({ playerId: p.id, hexId: p.capitalHexId, points: 30, movedThisTurn: false }))
-  addLog(next, 'system', 'Each army starts at 30 points (Recon) in its capital.')
+  if (next.economy === 'fleets') {
+    // F2: one starting fleet each, a 30-point battlegroup and a 600-point battlefleet (rulings 2 and 3)
+    next.armies = next.players.map((p) => ({ id: `${p.id}-f1`, playerId: p.id, hexId: p.capitalHexId, points: START_WM, dw: START_DW, movedThisTurn: false }))
+    addLog(next, 'system', `Each realm's first fleet stands in its capital: a ${START_WM}-point battlegroup and a ${START_DW}-point battlefleet.`)
+  } else {
+    next.armies = next.players.map((p) => ({ playerId: p.id, hexId: p.capitalHexId, points: 30, movedThisTurn: false }))
+    addLog(next, 'system', 'Each army starts at 30 points (Recon) in its capital.')
+  }
   next.phase = 'play'
   addLog(next, 'system', `The campaign opens: ${calendarOf(next).label}.`, { story: monthStory(calendarOf(next)) })
   snapshot(next)
@@ -478,9 +550,10 @@ function allowClaim(c: Campaign): Campaign {
   return next
 }
 
-function moveArmy(c: Campaign, destId: string): Campaign {
+function moveArmy(c: Campaign, destId: string, armyId?: string): Campaign {
   if (c.status !== 'active' || c.phase !== 'play' || c.pendingBattle || c.winter) return c
   if (c.oblivion) return declareClaim(c, destId)
+  if (c.economy === 'fleets') return moveFleet(c, destId, armyId)
   const active = c.players[c.activePlayerIndex]
   const army = findArmy(c, active.id)
   if (!army || army.movedThisTurn) return c
@@ -525,8 +598,9 @@ function findRetreatHex(c: Campaign, loserId: string, battleHexId: string): stri
   return owned.length ? owned[0].id : null
 }
 
-function resolveBattle(c: Campaign, side: 'attacker' | 'defender', notes: BattleNotes = {}): Campaign {
+function resolveBattle(c: Campaign, side: 'attacker' | 'defender', notes: BattleNotes = {}, withdrew = false, mercy = false): Campaign {
   if (!c.pendingBattle) return c
+  if (c.economy === 'fleets') return resolveFleetBattle(c, side, notes, withdrew, mercy)
   const next = clone(c)
   const pb = next.pendingBattle!
   const winnerId = side === 'attacker' ? pb.attackerId : pb.defenderId
@@ -644,6 +718,7 @@ function resolveBattle(c: Campaign, side: 'attacker' | 'defender', notes: Battle
 }
 
 function runUpkeep(c: Campaign): void {
+  if (c.economy === 'fleets') return fleetUpkeep(c)
   for (const player of c.players) {
     const army = findArmy(c, player.id)
     const income = revenue(c, player)
@@ -681,6 +756,7 @@ function runUpkeep(c: Campaign): void {
  * razed tiles (isolated). Razing is not implemented yet.
  */
 export function revenue(c: Campaign, player: Player): number {
+  if (c.economy === 'fleets') return fleetRevenue(c, player)
   const capital = findHex(c, player.capitalHexId)
   if (!capital || capital.owner !== player.id) return 0
   const byId = new Map(c.hexes.map((h) => [h.id, h]))
@@ -722,6 +798,7 @@ function endTurn(c: Campaign): Campaign {
       next.winter = 'autumn'
       next.armies.forEach((a) => {
         a.movedThisTurn = false
+        delete a.mustered
       })
       // P5: temporary alliances last the campaign season only (p43 rule 7)
       const name = (id: string) => next.players.find((p) => p.id === id)!.name
@@ -738,6 +815,7 @@ function endTurn(c: Campaign): Campaign {
   }
   next.armies.forEach((a) => {
     a.movedThisTurn = false
+    delete a.mustered
   })
   return next
 }
@@ -783,6 +861,12 @@ function advanceWinter(c: Campaign): Campaign {
       p.warChest += 2 * sites.length
       addLog(next, 'income', `${p.name} holds ${sites.map((h) => legendaryOf(h)).join(', ')} through the winter: +${2 * sites.length} WC (now ${p.warChest}).`)
     }
+    if (next.economy === 'fleets') fleetWinter(next)
+    // island chains: sites with something built in pay out (campaign/sites.ts)
+    for (const p of next.players) {
+      const line = paySites(next, p)
+      if (line) addLog(next, 'income', line)
+    }
     snapshot(next)
     return next
   }
@@ -799,7 +883,8 @@ function advanceWinter(c: Campaign): Campaign {
  * Claude's reading, not in P5: raising the army is that turn's march.
  */
 function raiseArmy(c: Campaign, hexId: string): Campaign {
-  if (c.status !== 'active' || c.phase !== 'play' || c.pendingBattle || c.pendingClaim || c.winter || c.oblivion) return c
+  // a Fleets and Foundries realm commissions a new fleet instead (F3)
+  if (c.status !== 'active' || c.phase !== 'play' || c.pendingBattle || c.pendingClaim || c.winter || c.oblivion || c.economy) return c
   const active = c.players[c.activePlayerIndex]
   if (!active.fallen || !raiseSites(c, active.id).includes(hexId)) return c
   const next = clone(c)
@@ -840,7 +925,8 @@ function setHeraldry(c: Campaign, playerId: string, heraldry: Heraldry): Campaig
 }
 
 function reinforce(c: Campaign, playerId: string): Campaign {
-  if (c.status !== 'active' || c.phase !== 'play' || c.pendingBattle || c.winter) return c
+  // a Fleets and Foundries fleet musters instead (F4)
+  if (c.status !== 'active' || c.phase !== 'play' || c.pendingBattle || c.winter || c.economy) return c
   const active = c.players[c.activePlayerIndex]
   if (active.id !== playerId) return c
   const army = findArmy(c, playerId)
@@ -859,6 +945,433 @@ function reinforce(c: Campaign, playerId: string): Campaign {
   return next
 }
 
+// ---- Fleets and Foundries (docs/rules/FLEETS-AND-FOUNDRIES.md; the rules themselves are in fleets.ts)
+
+const playerOf = (c: Campaign, id: string) => c.players.find((p) => p.id === id)!
+
+/** Where a land or sea hex is, as the gazette names it: a sea hex by the nearest land. */
+export function fleetPlace(c: Campaign, id: string, realm?: string): string {
+  const land = findHex(c, id)
+  if (land) return placeName(c, land, realm)
+  const here = cellAt(c, id)
+  if (!here || !c.hexes.length) return 'the open sea'
+  const near = c.hexes.reduce((a, b) => (hexDistance(a, here) <= hexDistance(b, here) ? a : b))
+  return `the waters off ${placeName(c, near, realm)}`
+}
+
+/** Dystopian Wars' Engagement Scale for a battlefleet (F2): Small under 1250 points, Standard from 1250. */
+export function dwScale(points: number): string {
+  return points < 1250 ? 'Small engagement' : 'Standard engagement'
+}
+
+/** F7: the game a stage is fought in. */
+const navalStage = (stage: PendingBattle['stage']) => stage === 'naval' || stage === 'sea'
+
+/**
+ * F2-F7: a fleet marches or sails one hex, onto land or sea. An enemy fleet there means battle. Claude's
+ * reading: one fleet to a hex, as one army to a tile in the open war.
+ */
+function moveFleet(c: Campaign, destId: string, armyId?: string): Campaign {
+  const active = c.players[c.activePlayerIndex]
+  const fleet = armyId ? findFleet(c, armyId) : fleetsOf(c, active.id).find((f) => !f.movedThisTurn)
+  if (!fleet || fleet.playerId !== active.id || fleet.movedThisTurn || !distanceOk(c, fleet.hexId, destId)) return c
+  const other = c.armies.find((a) => a.hexId === destId)
+  if (other && (other.playerId === active.id || allied(c, active.id, other.playerId))) return c
+  const next = clone(c)
+  const me = next.players[next.activePlayerIndex]
+  const mine = findFleet(next, fleet.id!)!
+  if (other) {
+    callFleetBattle(next, destId, mine, findFleet(next, other.id!)!, fleet.hexId)
+    return next
+  }
+  const from = fleet.hexId
+  mine.hexId = destId
+  mine.movedThisTurn = true
+  if (isSea(next, destId)) {
+    addLog(next, 'move', `${me.name}'s fleet sails to ${fleetPlace(next, destId, me.id)}.`, { hexId: destId, players: [me.id] })
+    return next
+  }
+  const destHex = findHex(next, destId)!
+  const landing = isLanding(next, from, destId) ? 'lands at' : 'marches to'
+  if (destHex.owner && destHex.owner !== me.id && allied(next, me.id, destHex.owner)) {
+    const ally = playerOf(next, destHex.owner)
+    addLog(next, 'move', `${me.name}'s fleet ${landing} ${placeName(next, destHex, ally.id)}, the land of their ally ${ally.name}.`, { hexId: destId, players: [me.id, ally.id] })
+  } else if (destHex.owner !== me.id) takeTile(next, me, destHex)
+  else addLog(next, 'move', `${me.name}'s fleet ${landing} ${placeName(next, destHex, me.id)}.`, { hexId: destId, players: [me.id] })
+  return next
+}
+
+/**
+ * F7: a battle at sea is Dystopian Wars; on land, Warmachine; an attack from the sea on a coastal tile is the
+ * water first, then the shore. F9: when one fleet is half as strong again as the other, the weaker defender
+ * chooses first; a weaker attacker has chosen to stand by attacking (Claude's reading).
+ */
+function callFleetBattle(next: Campaign, destId: string, attacker: Army, defender: Army, fromId: string): void {
+  const stage: PendingBattle['stage'] = isSea(next, destId) ? 'naval' : isLanding(next, fromId, destId) ? 'sea' : 'land'
+  const weaker = underdogOf(attacker, defender)
+  next.pendingBattle = {
+    hexId: destId,
+    attackerId: attacker.playerId,
+    defenderId: defender.playerId,
+    attackerArmyId: attacker.id,
+    defenderArmyId: defender.id,
+    fromHexId: fromId,
+    stage,
+    turnIndex: next.turnIndex,
+    round: next.round,
+    weather: weatherOnHex(next, destId),
+    ...(weaker ? { underdog: { playerId: weaker, choosing: weaker === defender.playerId } } : {}),
+  }
+  const pb = next.pendingBattle
+  const land = findHex(next, destId)
+  pb.name = land && !navalStage(stage) ? battleName(next, land) : `The Battle of ${fleetPlace(next, destId)}`.replace('of the waters off', 'off')
+  // F6: breaking a blockade of the attacker's harbour is Dystopian Wars' Blockade Run encounter
+  if (stage === 'naval') {
+    const sea = cellAt(next, destId)!
+    const port = landNeighbors(new Map(next.hexes.map((h) => [h.id, h])), sea).find((h) => h.owner === attacker.playerId && isHarbour(next, h))
+    if (port) pb.scenario = 'Blockade Run (Dystopian Wars encounter)'
+  }
+  if (weaker && !pb.underdog!.choosing) setCap(next)
+  const a = playerOf(next, attacker.playerId)
+  const d = playerOf(next, defender.playerId)
+  if (pb.underdog?.choosing) {
+    const ways = stage === 'naval' ? 'stand or try to slip away' : 'stand or flee'
+    addLog(next, 'battle', `${a.name}'s fleet comes against ${d.name}'s at ${fleetPlace(next, destId, d.id)}. ${d.name}'s fleet is much the weaker (${fleetValue(defender)} against ${fleetValue(attacker)}): it may ${ways}.`, { hexId: destId, players: [a.id, d.id] })
+    return
+  }
+  announceStage(next)
+}
+
+/** F9 Stand: the stronger side fields at most half as much again as the weaker side's points of the game fought. */
+function setCap(next: Campaign): void {
+  const pb = next.pendingBattle!
+  if (!pb.underdog) return
+  const weak = findFleet(next, pb.underdog.playerId === pb.attackerId ? pb.attackerArmyId! : pb.defenderArmyId!)!
+  const pts = navalStage(pb.stage) ? (weak.dw ?? 0) : weak.points
+  pb.underdog.cap = Math.floor(pts * UNDERDOG_RATIO)
+}
+
+/** The battle (or this stage of it) is called: the gazette and the record of the game to be played. */
+function announceStage(next: Campaign): void {
+  const pb = next.pendingBattle!
+  const a = playerOf(next, pb.attackerId)
+  const d = playerOf(next, pb.defenderId)
+  const af = findFleet(next, pb.attackerArmyId!)!
+  const df = findFleet(next, pb.defenderArmyId!)!
+  const naval = navalStage(pb.stage)
+  const pts = naval ? Math.min(af.dw ?? 0, df.dw ?? 0) : Math.min(af.points, df.points)
+  const level = naval ? { name: `Dystopian Wars, ${dwScale(pts)}`, points: pts } : { ...encounterForPoints(pts), points: pts }
+  const cap = pb.underdog?.cap ? ` ${playerOf(next, pb.underdog.playerId === pb.attackerId ? pb.defenderId : pb.attackerId).name} fields at most ${pb.underdog.cap} points (F9).` : ''
+  const kind = pb.stage === 'sea' ? 'The fight for the water comes first; the landing follows if it is won.' : pb.stage === 'shore' ? 'The water is won: now the landing.' : ''
+  const land = findHex(next, pb.hexId)
+  const story = land
+    ? battleCalledStory(next, a, d, land, pb.weather?.kind ?? 'clear', level.name, level.points, next.nextLogId)
+    : {
+        headline: `Battle Joined at Sea`,
+        story: 'Smoke on the horizon at first light, and the signal flags going up along both lines.',
+        effect: `${a.name} comes against ${d.name} in ${fleetPlace(next, pb.hexId, d.id)}. ${level.name}, ${level.points} points.`,
+      }
+  story.effect = `${story.effect} ${kind}${cap}`.trim()
+  addLog(next, 'battle', story.effect, {
+    hexId: pb.hexId,
+    players: [a.id, d.id],
+    story,
+    battle: { name: pb.name!, attackerId: a.id, defenderId: d.id, weather: pb.weather?.kind ?? 'clear', level: level.name, points: level.points },
+  })
+}
+
+/**
+ * F9: the much weaker defender chooses. Stand: the battle is fought, the stronger side capped. Flee (land):
+ * back to an adjacent tile of its own (p27), losing half the defeat penalty and the tile; Mighty Empires'
+ * siege (p27) is not in the app. Slip away (sea): a D6 each, and the higher decides whether there is a battle
+ * (p33); the attacker always chooses battle when it wins the roll, and ties are rolled again.
+ */
+function underdogChoice(c: Campaign, choice: 'stand' | 'flee' | 'slip'): Campaign {
+  const pb = c.pendingBattle
+  if (!pb?.underdog?.choosing) return c
+  if (choice === 'flee' && pb.stage === 'naval') return c
+  if (choice === 'slip' && pb.stage !== 'naval') return c
+  const next = clone(c)
+  const b = next.pendingBattle!
+  const a = playerOf(next, b.attackerId)
+  const d = playerOf(next, b.defenderId)
+  const af = findFleet(next, b.attackerArmyId!)!
+  const df = findFleet(next, b.defenderArmyId!)!
+  b.underdog!.choosing = false
+  if (choice === 'flee') {
+    const to = fleeHex(next, df)
+    if (!to) return c
+    const wm = Math.min(LOSS_WM / 2, df.points - MIN_POINTS)
+    df.points -= Math.max(0, wm)
+    df.hexId = to
+    next.pendingBattle = null
+    af.hexId = b.hexId
+    af.movedThisTurn = true
+    const hex = findHex(next, b.hexId)!
+    addLog(next, 'move', `${d.name}'s fleet will not stand and falls back to ${placeName(next, findHex(next, to)!, d.id)}: −${Math.max(0, wm)} points (${df.points}).`, { hexId: b.hexId, players: [d.id, a.id] })
+    if (hex.owner !== a.id && !(hex.owner && allied(next, hex.owner, a.id))) takeTile(next, a, hex)
+    return next
+  }
+  if (choice === 'slip') {
+    let ra = 0
+    let rd = 0
+    while (ra === rd) {
+      ra = 1 + Math.floor(Math.random() * 6)
+      rd = 1 + Math.floor(Math.random() * 6)
+    }
+    if (rd > ra) {
+      next.pendingBattle = null
+      af.movedThisTurn = true
+      addLog(next, 'move', `${d.name}'s fleet slips away from ${a.name}'s at ${fleetPlace(next, b.hexId, d.id)} (D6: ${rd} against ${ra}). There is no battle.`, { hexId: b.hexId, players: [d.id, a.id] })
+      return next
+    }
+    addLog(next, 'move', `${a.name}'s fleet out-sails ${d.name}'s (D6: ${ra} against ${rd}) and brings it to battle.`, { hexId: b.hexId, players: [a.id, d.id] })
+  }
+  setCap(next)
+  announceStage(next)
+  return next
+}
+
+/**
+ * F7-F9: the result of a fleet battle, or of one stage of an attack from the sea. Winner +5 / loser −10
+ * Warmachine points on land; +100 / −200 Dystopian Wars points at sea. A side that withdrew everything off
+ * the table loses half that (F9); a weaker side that stood and lasted three rounds loses nothing (F9 Mercy
+ * Rule). Every battle pays both sides 2 crowns (F8). Claude's readings: a battlefleet does not fall below its
+ * 600-point start, as a battlegroup does not fall below 30; a beaten defender at sea falls back to a free sea
+ * hex beside it, on land to a free tile of its own (p27), and with neither the fleet is destroyed (p27 rule 4).
+ */
+function resolveFleetBattle(c: Campaign, side: 'attacker' | 'defender', notes: BattleNotes, withdrew: boolean, mercy: boolean): Campaign {
+  const pb = c.pendingBattle!
+  if (pb.underdog?.choosing) return c
+  const next = clone(c)
+  const b = next.pendingBattle!
+  const winnerId = side === 'attacker' ? b.attackerId : b.defenderId
+  const loserId = side === 'attacker' ? b.defenderId : b.attackerId
+  const winner = playerOf(next, winnerId)
+  const loser = playerOf(next, loserId)
+  const wf = findFleet(next, side === 'attacker' ? b.attackerArmyId! : b.defenderArmyId!)!
+  const lf = findFleet(next, side === 'attacker' ? b.defenderArmyId! : b.attackerArmyId!)!
+  const naval = navalStage(b.stage)
+  // F9 Mercy Rule: only the weaker side that stood
+  const spared = mercy && b.underdog?.playerId === loserId
+  const gainOf = naval ? WIN_DW : WIN_WM
+  const lossOf = spared ? 0 : withdrew ? (naval ? LOSS_DW : LOSS_WM) / 2 : naval ? LOSS_DW : LOSS_WM
+  const before = { w: naval ? wf.dw ?? 0 : wf.points, l: naval ? lf.dw ?? 0 : lf.points }
+  if (naval) {
+    wf.dw = Math.min(MAX_DW, (wf.dw ?? 0) + gainOf)
+    lf.dw = Math.max(START_DW, (lf.dw ?? 0) - lossOf)
+  } else {
+    wf.points = Math.min(MAX_WM, wf.points + gainOf)
+    lf.points = Math.max(START_WM, lf.points - lossOf)
+  }
+  const after = { w: naval ? wf.dw! : wf.points, l: naval ? lf.dw! : lf.points }
+  // F8: every battle pays both sides
+  winner.warChest += BATTLE_PAY
+  loser.warChest += BATTLE_PAY
+  winner.battlesWon += 1
+  const attackerWon = side === 'attacker'
+  const af = findFleet(next, b.attackerArmyId!)!
+  af.movedThisTurn = true
+  const weather = b.weather?.kind ?? 'clear'
+  const name = notes.name?.trim() || b.name || 'The battle'
+  const level = naval ? `Dystopian Wars, ${dwScale(Math.min(before.w, before.l))}` : encounterForPoints(Math.min(before.w, before.l)).name
+  const battle: BattleRecord = {
+    name,
+    attackerId: b.attackerId,
+    defenderId: b.defenderId,
+    winnerId,
+    weather,
+    level,
+    points: Math.min(before.w, before.l),
+    attackerCaster: notes.attackerCaster?.trim() || undefined,
+    defenderCaster: notes.defenderCaster?.trim() || undefined,
+    notes: notes.notes?.trim() || undefined,
+  }
+  const game = naval ? 'battlefleet' : 'battlegroup'
+  const lossText = before.l > after.l ? `${loser.name}'s ${game} −${before.l - after.l} (${after.l})` : `${loser.name}'s ${game} holds at ${after.l}${spared ? ' (it lasted three rounds: Mercy Rule)' : ''}`
+  const pay = `Both sides +${BATTLE_PAY} gc.`
+  let fell = ''
+
+  if (b.stage === 'sea' && attackerWon) {
+    // F7: the water is won; the landing is fought next, on the tile
+    addLog(next, 'battle', `${name}: ${winner.name} wins the water. ${winner.name}'s battlefleet +${after.w - before.w} (${after.w}); ${lossText}. ${pay}`, {
+      hexId: b.hexId,
+      players: [winnerId, loserId],
+      battle,
+      story: { headline: 'The Water Is Won', story: 'The covering fleet is broken up. The boats are going in.', effect: `${winner.name} wins the fight for the water. The landing follows.` },
+    })
+    b.stage = 'shore'
+    b.name = battleName(next, findHex(next, b.hexId)!)
+    if (b.underdog) setCap(next)
+    announceStage(next)
+    return next
+  }
+
+  next.pendingBattle = null
+  const hex = findHex(next, b.hexId)
+  if (attackerWon) {
+    // the defender falls back, or is destroyed; the attacker takes the hex
+    const to = retreatFrom(next, lf, b.hexId)
+    if (to) {
+      lf.hexId = to
+      fell = ` ${loser.name}'s fleet falls back to ${fleetPlace(next, to, loser.id)}.`
+    } else {
+      next.armies = next.armies.filter((a) => a !== lf)
+      fell = ` With nowhere to fall back to, ${loser.name}'s fleet is destroyed.`
+    }
+    wf.hexId = b.hexId
+    if (hex && !(hex.owner && hex.owner !== winnerId && allied(next, hex.owner, winnerId))) {
+      const held = hex.owner
+      hex.owner = winnerId
+      discover(hex)
+      if (held !== winnerId) fell += ` ${placeName(next, hex, winnerId).replace(/^the/, 'The')} is ${winner.name}'s.`
+    }
+  } else {
+    // a beaten attacker stays where it came from (p27 rule 2); from the sea, only its battlefleet lost (ruling 13)
+    fell = ` ${loser.name}'s fleet is thrown back to ${fleetPlace(next, lf.hexId, loser.id)}.`
+  }
+  const story =
+    hex && !naval
+      ? battleWonStory(next, winner, loser, hex, weather, name, { winnerPoints: after.w, winnerGain: after.w - before.w, loserPoints: after.l, loserLoss: before.l - after.l, retreat: null }, next.nextLogId)
+      : { headline: `The Sea Is ${winner.name}'s`, story: 'By dusk one line of ships still held its course, and the other was making for home.', effect: '' }
+  story.effect = `${name}: ${winner.name} over ${loser.name}${withdrew ? `, who withdrew from the table` : ''}. ${winner.name}'s ${game} +${after.w - before.w} (${after.w}); ${lossText}.${fell} ${pay}`
+  addLog(next, 'battle', story.effect, { hexId: b.hexId, players: [winnerId, loserId], story, battle })
+  return next
+}
+
+/**
+ * F3 upkeep: 1 crown a round for each fleet past the first, in place of the open war's 1 per 25 points.
+ * What happens when a realm cannot pay is not decided: the shortfall is recorded and the chest stays at 0.
+ */
+function fleetUpkeep(c: Campaign): void {
+  for (const p of c.players) {
+    const income = revenue(c, p)
+    const upkeep = UPKEEP_PER_EXTRA_FLEET * Math.max(0, fleetsOf(c, p.id).length - 1)
+    const net = income - upkeep
+    p.warChest += net
+    if (p.warChest < 0) {
+      addLog(c, 'income', `${p.name}: +${income} income − ${upkeep} upkeep, ${-p.warChest} gc short (undecided what that costs). Chest 0.`, { players: [p.id] })
+      p.warChest = 0
+    } else addLog(c, 'income', `${p.name}: +${income} income − ${upkeep} upkeep = ${net >= 0 ? '+' : ''}${net} gc (now ${p.warChest}).`, { players: [p.id] })
+  }
+}
+
+/**
+ * The Winter in a Fleets and Foundries campaign: Mighty Empires' harbour bonus, +1 for each fleet marker in a
+ * harbour of its own realm (p42, ruling 4); mercenaries leave (F10, p45); the year's building starts afresh
+ * (p46 construction limit).
+ */
+function fleetWinter(next: Campaign): void {
+  for (const p of next.players) {
+    p.buildsThisYear = 0
+    const inPort = fleetsOf(next, p.id).filter((f) => {
+      const h = findHex(next, f.hexId)
+      return !!h && h.owner === p.id && isHarbour(next, h) && !blockadedBy(next, h)
+    }).length
+    if (inPort) {
+      p.warChest += inPort
+      addLog(next, 'income', `${p.name} winters ${inPort} fleet${inPort === 1 ? '' : 's'} in harbour: +${inPort} gc (now ${p.warChest}).`, { players: [p.id] })
+    }
+  }
+  for (const f of next.armies) {
+    if (!f.mercs) continue
+    const p = playerOf(next, f.playerId)
+    f.points = Math.max(START_WM, f.points - f.mercs)
+    addLog(next, 'system', `${p.name}'s mercenaries are paid off for the Winter: −${f.mercs} points (${f.points}).`, { players: [p.id] })
+    f.mercs = undefined
+  }
+}
+
+/**
+ * F4: a fleet buys points of one row of the muster table, where it stands. It must not have marched this turn,
+ * and buying ends its move (Claude's reading: a fleet may buy more than once while it stands). A fleet past
+ * the realm's limit (one per city, F3) cannot buy.
+ */
+function muster(c: Campaign, armyId: string, kind: Muster, points: number): Campaign {
+  if (c.economy !== 'fleets' || c.status !== 'active' || c.phase !== 'play' || c.pendingBattle || c.winter) return c
+  const active = c.players[c.activePlayerIndex]
+  const fleet = findFleet(c, armyId)
+  if (!fleet || fleet.playerId !== active.id || (fleet.movedThisTurn && !fleet.mustered)) return c
+  if (!Number.isInteger(points) || points <= 0) return c
+  const hex = findHex(c, fleet.hexId)
+  if (!hex || !musterAt(c, hex, active.id).includes(kind)) return c
+  const order = fleetsOf(c, active.id).indexOf(fleet)
+  if (order >= fleetLimit(c, active.id)) return c
+  const game = MUSTER[kind].game
+  const room = game === 'wm' ? MAX_WM - fleet.points : MAX_DW - (fleet.dw ?? 0)
+  if (points > room) return c
+  const cost = priceOf(game, points)
+  if (cost > active.warChest) return c
+  const next = clone(c)
+  const me = next.players[next.activePlayerIndex]
+  const f = findFleet(next, armyId)!
+  me.warChest -= cost
+  if (game === 'wm') f.points += points
+  else f.dw = (f.dw ?? 0) + points
+  if (kind === 'mercenaries') f.mercs = (f.mercs ?? 0) + points
+  f.movedThisTurn = true
+  f.mustered = true
+  addLog(next, 'income', `${me.name}'s fleet musters at ${placeName(next, hex, me.id)}: ${MUSTER[kind].label.toLowerCase()}, ${points} points for ${cost} gc (now ${me.warChest}).`, { hexId: hex.id, players: [me.id] })
+  return next
+}
+
+/**
+ * Mighty Empires p46, Construction: raise a village or barren tile to a fortress, or a village to a city
+ * (construction.ts). A city next to another of the realm's cities joins it, and its walls grow round both.
+ */
+function raise(c: Campaign, playerId: string, hexId: string, to: Raise): Campaign {
+  const hex = findHex(c, hexId)
+  if (!hex || cannotRaise(c, playerId, hex, to)) return c
+  const next = clone(c)
+  const p = playerOf(next, playerId)
+  const h = findHex(next, hexId)!
+  const cost = raiseCost(h, to)!
+  const from = h.settlement
+  p.warChest -= cost
+  if (to === 'fortress') p.buildsThisYear = (p.buildsThisYear ?? 0) + 1
+  h.settlement = to
+  Object.assign(h, toShow(h, to))
+  addLog(next, 'income', `${p.name} raises the ${from} at ${placeName(next, h, p.id)} to a ${to}: −${cost} gc (now ${p.warChest}).`, { hexId, players: [p.id] })
+  return next
+}
+
+/** F5: a work is built in the Winter's construction phase (p46), by any player, within the forest limit. */
+function build(c: Campaign, playerId: string, hexId: string, work: Work): Campaign {
+  if (c.economy !== 'fleets' || c.status !== 'active' || c.winter !== 'winter') return c
+  const hex = findHex(c, hexId)
+  if (!hex || !c.players.some((p) => p.id === playerId) || canBuild(c, playerId, hex, work)) return c
+  const next = clone(c)
+  const p = playerOf(next, playerId)
+  const h = findHex(next, hexId)!
+  p.warChest -= WORKS[work].cost
+  p.buildsThisYear = (p.buildsThisYear ?? 0) + 1
+  if (!h.owner) takeTile(next, p, h)
+  h.works = { ...h.works, ...(work === 'mine' ? { mine: { paysFrom: next.round } } : { [work]: true }) }
+  addLog(next, 'income', `${p.name} builds a ${WORKS[work].label} at ${placeName(next, h, p.id)}: −${WORKS[work].cost} gc (now ${p.warChest}).`, { hexId, players: [p.id] })
+  return next
+}
+
+/**
+ * F3: a new fleet, 30 and 600 points, is commissioned at the capital for 15 crowns, up to one fleet for each
+ * city held (at most 4). Claude's reading: it is commissioned on its player's turn and moves from the next.
+ */
+function commission(c: Campaign): Campaign {
+  if (c.economy !== 'fleets' || c.status !== 'active' || c.phase !== 'play' || c.pendingBattle || c.winter) return c
+  const active = c.players[c.activePlayerIndex]
+  const capital = findHex(c, active.capitalHexId)
+  if (!capital || capital.owner !== active.id || capital.razed) return c
+  if (fleetsOf(c, active.id).length >= fleetLimit(c, active.id)) return c
+  if (active.warChest < COMMISSION_COST || c.armies.some((a) => a.hexId === capital.id)) return c
+  const next = clone(c)
+  const me = next.players[next.activePlayerIndex]
+  me.warChest -= COMMISSION_COST
+  const n = Math.max(0, ...next.armies.filter((a) => a.playerId === me.id).map((a) => Number(a.id?.split('-f')[1] ?? 0))) + 1
+  next.armies.push({ id: `${me.id}-f${n}`, playerId: me.id, hexId: capital.id, points: START_WM, dw: START_DW, movedThisTurn: true })
+  addLog(next, 'income', `${me.name} commissions a new fleet at the capital: ${START_WM} and ${START_DW} points for ${COMMISSION_COST} gc (now ${me.warChest}).`, { hexId: capital.id, players: [me.id] })
+  return next
+}
+
+
 export function campaignReducer(state: Campaign | null, action: Action): Campaign | null {
   switch (action.type) {
     case 'START':
@@ -866,13 +1379,23 @@ export function campaignReducer(state: Campaign | null, action: Action): Campaig
     case 'RESET':
       return null
     case 'MOVE':
-      return state ? moveArmy(state, action.hexId) : state
+      return state ? moveArmy(state, action.hexId, action.armyId) : state
+    case 'UNDERDOG':
+      return state ? underdogChoice(state, action.choice) : state
+    case 'MUSTER':
+      return state ? muster(state, action.armyId, action.muster, action.points) : state
+    case 'BUILD':
+      return state ? build(state, action.playerId, action.hexId, action.work) : state
+    case 'RAISE':
+      return state ? raise(state, action.playerId, action.hexId, action.to) : state
+    case 'COMMISSION':
+      return state ? commission(state) : state
     case 'CONTEST':
       return state ? contestClaim(state, action.playerId) : state
     case 'ALLOW_CLAIM':
       return state ? allowClaim(state) : state
     case 'RESOLVE_BATTLE':
-      return state ? resolveBattle(state, action.winner, action.record) : state
+      return state ? resolveBattle(state, action.winner, action.record, action.withdrew, action.mercy) : state
     case 'END_TURN':
       return state ? endTurn(state) : state
     case 'REINFORCE':

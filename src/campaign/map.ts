@@ -1,8 +1,10 @@
 import type { Hex, SeaCell, SeaHex, Settlement } from './types'
 import { layIslandChain, OPEN_SEA_TILE, type IslandChainSettings } from '../world/islandgen'
+import { layCities, type CityHex } from '../world/citylayout'
+import { placeSites, SITES } from './sites'
 import { edgeAt, edgeClass, TILES, type SettlementKind } from '../world/catalog'
 import { distance, key, neighbor, neighbors, opposite, type Axial } from '../world/hexgrid'
-import { edgesFit, layMap, DEFAULT_MAPGEN } from '../world/mapgen'
+import { edgesFit, layMap, DEFAULT_MAPGEN, type PlacedTile } from '../world/mapgen'
 import { mulberry32 } from './rng'
 
 export function hexId(q: number, r: number): string {
@@ -90,14 +92,29 @@ export function generateMap(
 }
 
 /**
+ * A Fleets and Foundries map: where on a laid home island a capital may stand as a walled city
+ * (src/world/citylayout.ts). The hex is dry land on every edge, for the keep, and the walls close round it,
+ * which on the coast means docks stand all along its shore.
+ */
+function capitalFits(board: PlacedTile[], ring: PlacedTile[]): Axial[] {
+  const hexes: CityHex[] = board.map((t) => ({ id: key(t.q, t.r), q: t.q, r: t.r, tile: t.tile, rot: t.rot, settlement: 'none', owner: null }))
+  return hexes.filter((h) => {
+    const base = TILES[h.tile]
+    if (base.special || !base.edges.every((e) => edgeClass(e) === 'L')) return false
+    const laid = layCities(hexes.map((x) => (x === h ? { ...x, settlement: 'capital', owner: 'capital' } : x)), 0, ring)
+    return laid.walled.has(h.id)
+  })
+}
+
+/**
  * PROTOTYPE: an island-chain map (docs/rules/ISLAND-CHAIN-MAPS.md). The islands' inland tiles are the
  * campaign's land hexes, exactly as on the contained map; their coast rings are scenery in `sea`; the open
  * water between and round them is `waters`, campaign sea hexes. Every shape number comes from `settings`;
  * none is decided. Returns null when no chain can be laid for this seed.
  */
-export function generateIslandChainMap(seed: number, sets: number, players: number, settings: IslandChainSettings): (GeneratedMap & { waters: SeaHex[] }) | null {
+export function generateIslandChainMap(seed: number, sets: number, players: number, settings: IslandChainSettings, mines = false): (GeneratedMap & { waters: SeaHex[] }) | null {
   // as the contained map: a spare copy of the packs for each island to draw on
-  const laid = layIslandChain(seed, settings, sets + 1, players)
+  const laid = layIslandChain(seed, settings, sets + 1, players, mines ? capitalFits : undefined)
   if (!laid) return null
   const sites = new Set(laid.capitalSites)
   const hexes: Hex[] = laid.land.map((t) => {
@@ -115,12 +132,30 @@ export function generateIslandChainMap(seed: number, sets: number, players: numb
       showRot: t.rot,
       owner: null,
       capitalSite: sites.has(key(t.q, t.r)),
+      island: { index: laid.islandOf.get(key(t.q, t.r))!, neutral: laid.islandOf.get(key(t.q, t.r))! >= laid.firstNeutral },
     }
   })
   const sea = laid.coast.map((s) => ({ q: s.q, r: s.r, tile: s.tile, rot: s.rot }))
   const waters: SeaHex[] = laid.waters.map((w) => ({ id: key(w.q, w.r), q: w.q, r: w.r, tile: OPEN_SEA_TILE, rot: 0, owner: null }))
   // P1 (approved): one legendary site per set, on land, as on every open-war map
   placeLegendaries(hexes, sea, sets, seed)
+  if (mines) {
+    // Fleets and Foundries (F5): mine sites, placed as the legendary sites are; foundries are built (ruling 12)
+    placeTileSites(hexes, sea, sets, seed ^ 0x51ae, (t) => !!t.mine)
+  } else {
+    // sites with something built in (campaign/sites.ts): one a player, on the neutral islands
+    for (const [id, kind] of placeSites(hexes, hexes.filter((h) => h.capitalSite), players)) {
+      const h = hexes.find((x) => x.id === id)!
+      h.site = kind
+      const settlement = SITES[kind].settlement
+      if (settlement) {
+        h.settlement = settlement
+        const show = pickSettlementTile(h, settlement, settlement.length)
+        h.showTile = show.tile
+        h.showRot = show.rot
+      }
+    }
+  }
   return { hexes, sea, waters }
 }
 
@@ -131,8 +166,17 @@ export function generateIslandChainMap(seed: number, sets: number, players: numb
  * neighbour meets it with a land edge, because the legendary tiles have land on all six sides.
  */
 function placeLegendaries(hexes: Hex[], sea: SeaCell[], sets: number, seed: number): void {
+  placeTileSites(hexes, sea, sets, seed, (t) => t.legendary)
+}
+
+/**
+ * One site tile per set on a random land tile, as P1 places the legendary sites. Also lays the mine sites of
+ * a Fleets and Foundries map (FLEETS-AND-FOUNDRIES.md F5; P3's tiles have land on all six sides too).
+ * Claude's reading (FLEETS-AND-FOUNDRIES.md, "As built"): one mine site per set, as one legendary site per set.
+ */
+function placeTileSites(hexes: Hex[], sea: SeaCell[], sets: number, seed: number, wanted: (t: (typeof TILES)[string]) => boolean): void {
   const codes = Object.values(TILES)
-    .filter((t) => t.legendary && t.built)
+    .filter((t) => wanted(t) && t.built)
     .map((t) => t.code)
     .sort()
   if (!codes.length) return
@@ -151,7 +195,7 @@ function placeLegendaries(hexes: Hex[], sea: SeaCell[], sets: number, seed: numb
   for (const h of pool) {
     if (placed.length >= sets) break
     const base = TILES[h.tile]
-    if (h.capitalSite || base.special || base.pack === 'coastal') continue
+    if (h.capitalSite || base.special || base.pack === 'coastal' || base.legendary || base.mine) continue
     if (capitals.some((c) => distance(c, h) < 3)) continue
     const landAround = [0, 1, 2, 3, 4, 5].every((d) => {
       const n = neighbor(h, d)
@@ -196,6 +240,11 @@ export function placePortal(hex: Hex): void {
   hex.showTile = PORTAL_TILE
 }
 
+/** A mine site (PROPOSALS.md P3; FLEETS-AND-FOUNDRIES.md F5): the hex where a mine can be built. */
+export function isMineSite(hex: Hex): boolean {
+  return !!TILES[hex.tile]?.mine
+}
+
 /** The legendary site on a hex, if any (PROPOSALS.md P1). */
 export function legendaryOf(hex: Hex): string | null {
   const t = TILES[hex.tile]
@@ -220,7 +269,7 @@ export function pickSettlementTile(hex: Hex, settlement: Settlement, salt: numbe
   const kind = SETTLEMENT_TILE_KIND[settlement]
   const base = TILES[hex.tile]
   // a legendary site keeps its own tile whatever stands on it
-  if (!kind || !base || base.legendary) return { tile: hex.tile, rot: hex.rot }
+  if (!kind || !base || base.legendary || base.mine) return { tile: hex.tile, rot: hex.rot }
   const want = [0, 1, 2, 3, 4, 5].map((d) => edgeClass(edgeAt(base, hex.rot, d)))
   const options: Array<{ tile: string; rot: number }> = []
   for (const t of Object.values(TILES)) {

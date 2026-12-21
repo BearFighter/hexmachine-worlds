@@ -77,7 +77,13 @@ export function rollEvents(c: Campaign, log: Log): void {
 export function applyEvent(c: Campaign, p: Player, roll: number): EventResult | null {
   const byId = new Map(c.hexes.map((h) => [h.id, h]))
   const realm = realmOf(c, p)
-  const army = c.armies.find((x) => x.playerId === p.id)
+  // a Fleets and Foundries realm may have several fleets: the plague strikes one garrisoned in a settlement
+  const army = c.economy
+    ? c.armies.find((x) => {
+        const h = byId.get(x.hexId)
+        return x.playerId === p.id && !!h && h.owner === p.id && isSettlement(h) && h.settlement !== 'capital'
+      })
+    : c.armies.find((x) => x.playerId === p.id)
   const enemyBorder = (h: Hex) =>
     landNeighbors(byId, h).some((n) => (n.owner && n.owner !== p.id) || (!n.owner && isSettlement(n)))
 
@@ -99,9 +105,11 @@ export function applyEvent(c: Campaign, p: Player, roll: number): EventResult | 
       const where = placeName(c, f, p.id)
       f.owner = null
       // p40: "Any troops in the tile are removed" (Damon, 2026-12-19: use the book's rule)
-      const removed = !!army && army.hexId === f.id
-      // nobody destroyed it, so it comes back allied to nobody (PROPOSALS.md P5)
-      if (removed) destroyArmy(c, p.id, null)
+      const inside = c.armies.find((x) => x.playerId === p.id && x.hexId === f.id)
+      const removed = !!inside
+      // nobody destroyed it, so it comes back allied to nobody (PROPOSALS.md P5); a fleet is simply lost
+      if (inside && c.economy) c.armies = c.armies.filter((x) => x !== inside)
+      else if (removed) destroyArmy(c, p.id, null)
       return ev('A Turncoat Castellan', 'The commander of the fortress sold his loyalty to the highest bidder and shut the gates on his own relief column.', `${where.charAt(0).toUpperCase() + where.slice(1)} is independent now${removed ? `; ${p.name}'s army inside is put to the sword` : ''}.`, 'Rebellion', f.id)
     }
     case 5: {

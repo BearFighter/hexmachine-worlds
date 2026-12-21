@@ -9,3 +9,6 @@ assets/tiles/
 # Ripped Warmachine Tactics assets (multi-GB, local only; see Warmachine Tactics/README.md)
 Warmachine Tactics/*
 !Warmachine Tactics/README.md
+
+# Source rulebook PDFs never go in the public repo (Damon, 2026-12-20)
+*.pdf

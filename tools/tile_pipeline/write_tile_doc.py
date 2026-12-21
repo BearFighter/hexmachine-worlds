@@ -37,6 +37,10 @@ def main():
                 role += " (%s)" % t["special"]
             if t["settlement"]:
                 role = (role + " · " if role else "") + t["settlement"][0]
+            if t.get("wall"):
+                role = "city wall (citylayout.ts)"
+            if t.get("cityPart"):
+                role = "city %s (citylayout.ts)" % t["cityPart"]
             if role == "sea":
                 role = "open sea (filler)"
             edges = "".join(EDGE.get(x, "L") for x in t["edges"])

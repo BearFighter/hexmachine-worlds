@@ -5,6 +5,7 @@
 // map (campaign/oblivion.ts).
 import type { Pack, Special } from '../world/catalog'
 import type { IslandChainSettings } from '../world/islandgen'
+import type { SiteKind } from './sites'
 import type { Agenda, Mission, OblivionState } from './oblivion'
 
 /** Tile Type chart results (p13), plus the capital city. */
@@ -30,8 +31,25 @@ export interface Hex {
   capitalSite: boolean
   /** Razed (p32): no owner, no revenue, until it recovers in a Winter (p46). The realm it was taken from. */
   razed?: { from: string | null }
+  /** An island-chain map: which island the hex is on, and whether it is a neutral island (no capitals). */
+  island?: { index: number; neutral: boolean }
+  /** A site already built here (campaign/sites.ts), known to every player from the start. */
+  site?: SiteKind
   /** An event stops this settlement's revenue until the next Winter. */
   noRevenue?: boolean
+  /** Fleets and Foundries (docs/rules/FLEETS-AND-FOUNDRIES.md F5): what has been built here. */
+  works?: Works
+}
+
+/**
+ * Fleets and Foundries F5: the works a player builds, in the Winter's construction phase (p46). A mine pays
+ * from the first round after it is built (ruling 14): `paysFrom` is that round.
+ */
+export interface Works {
+  foundry?: boolean
+  yard?: boolean
+  skyport?: boolean
+  mine?: { paysFrom: number }
 }
 
 export interface SeaCell {
@@ -81,13 +99,29 @@ export interface Player {
   fallen?: { by: string | null; points: number }
   /** Allied with this player until the next Winter, having come back after they destroyed this army (PROPOSALS.md P5). */
   allyOf?: string
+  /** Fleets and Foundries F12: the Dystopian Wars navy this player fields. */
+  navy?: string
+  /** Fleets and Foundries F5: works built this campaign year, against the forest limit (p46). */
+  buildsThisYear?: number
 }
 
+/**
+ * An army on the map. In a Fleets and Foundries campaign it is a fleet (F2): `points` is its battlegroup
+ * (Warmachine) and `dw` its battlefleet (Dystopian Wars); a player may have up to four, each with an `id`.
+ */
 export interface Army {
   playerId: string
   hexId: string
   points: number
   movedThisTurn: boolean
+  /** Fleets and Foundries: the fleet's id ("p1-f2"). */
+  id?: string
+  /** Fleets and Foundries: the battlefleet's Dystopian Wars points. */
+  dw?: number
+  /** Fleets and Foundries F10: Warmachine points of mercenaries hired until the Winter (counted in `points`). */
+  mercs?: number
+  /** Fleets and Foundries F4: the fleet has bought this turn, which ends its move. */
+  mustered?: boolean
 }
 
 export type LogKind = 'system' | 'move' | 'conquest' | 'battle' | 'income' | 'reinforce' | 'event'
@@ -163,6 +197,21 @@ export interface PendingBattle {
   scenario?: string
   /** An Oblivion campaign (two players): the scenario of the tree this battle is. */
   mission?: Mission
+  /** Fleets and Foundries: the two fleets, and which game is fought (F7). */
+  attackerArmyId?: string
+  defenderArmyId?: string
+  /**
+   * 'naval': a Dystopian Wars battle at sea. 'land': a Warmachine battle. 'sea' then 'shore': an attack
+   * from the sea on a coastal tile, the water first (F7).
+   */
+  stage?: 'naval' | 'land' | 'sea' | 'shore'
+  /** The hex the attacker came from (it goes back there if beaten). */
+  fromHexId?: string
+  /**
+   * F9: one fleet is half as strong again as the other. The weaker defender has still to choose
+   * (`choosing`); once fought, the stronger side fields at most `cap` points of the game played.
+   */
+  underdog?: { playerId: string; choosing: boolean; cap?: number }
 }
 
 /** 'capitals': players choose capital tiles in dice order (p13). 'play': the campaign runs. */
@@ -206,6 +255,8 @@ export interface Campaign {
   status: 'active' | 'finished'
   /** Two players: the Oblivion campaign played on this map (campaign/oblivion.ts). */
   oblivion?: OblivionState
+  /** A Fleets and Foundries campaign (docs/rules/FLEETS-AND-FOUNDRIES.md), on an island-chain map. */
+  economy?: 'fleets'
 }
 
 export type WeatherKind = 'clear' | 'rain' | 'storm' | 'snow' | 'blizzard'
@@ -218,7 +269,7 @@ export interface WeatherReport {
 
 export interface SetupConfig {
   /** 2-20 players. */
-  players: { name: string; faction: string; heraldry: Heraldry; agenda?: Agenda }[]
+  players: { name: string; faction: string; heraldry: Heraldry; agenda?: Agenda; navy?: string }[]
   rounds: number
   unusedCapitals: 'unexplored' | 'independent'
   seed?: number
@@ -227,7 +278,7 @@ export interface SetupConfig {
    * should be an option at 2 players as well"). More players always play the open war. Left out: Oblivion
    * where the player count allows it.
    */
-  mode?: 'oblivion' | 'open' | 'islands'
+  mode?: 'oblivion' | 'open' | 'islands' | 'fleets'
   /**
    * PROTOTYPE, mode 'islands': an island-chain map (docs/rules/ISLAND-CHAIN-MAPS.md). Every number is the
    * players' to give; none is decided. Land play runs the open war unchanged until Damon rules on the mode.

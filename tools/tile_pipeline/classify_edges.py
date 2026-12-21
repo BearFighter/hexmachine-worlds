@@ -20,7 +20,7 @@ RIVER_BED_MM = 0.55
 
 LAND = {"AM": "Mountain", "AH": "Hill", "AW": "Forest", "AP": "Plain", "AA": "Plain", "AR": "Plain",
         "AQ": "Plain", "AV": "Plain", "AB": "Plain", "AC": "Plain", "AO": "Plain", "AS": "Plain",
-        "AF": "Plain", "EM": "Plain", "AI": "Plain", "AG": "Swamp"}
+        "AF": "Plain", "EM": "Plain", "EW": "Plain", "EB": "Plain", "EV": "Plain", "ED": "Plain", "AI": "Plain", "AG": "Swamp"}
 LAND_BY_CODE = {"AL04": "Mountain"}
 
 

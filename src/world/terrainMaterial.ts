@@ -12,6 +12,7 @@
  * snow, heather, flowers and shore colours all read that field, so regions shade into each other across
  * tiles: boreal north, temperate meadows and autumn woods in the middle, dry golden steppe in the warm south.
  */
+import { cloudShadow, CLOUD_SHADOW_GLSL } from './cloudShadow'
 import * as THREE from 'three'
 
 /** Tile coordinates are circumradius 1 = 32.5 mm on the printed tile. */
@@ -120,9 +121,9 @@ export function createTerrainMaterial(family: number, waterMm: number): THREE.Me
     uSeason: season,
   }
   mat.userData.uniforms = uniforms
-  mat.customProgramCacheKey = () => 'hexton-terrain-v35'
+  mat.customProgramCacheKey = () => 'hexton-terrain-v37'
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms, { uClimate: climate, uPolitical: political, uFocus: stage.focus, uFocusTint: stage.tint, uSweep: stage.sweep })
+    Object.assign(shader.uniforms, uniforms, cloudShadow, { uClimate: climate, uPolitical: political, uFocus: stage.focus, uFocusTint: stage.tint, uSweep: stage.sweep })
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
@@ -136,8 +137,9 @@ attribute float aEdges;
 varying float vEdges;
 attribute float aProt;
 attribute vec2 aCanopy;
-attribute float aBuilt;
+attribute vec4 aBuilt;
 varying float vBuilt;
+varying vec3 vWin;
 varying float vProt;
 varying vec2 vCanopy;
 varying vec3 vLocal;
@@ -157,7 +159,10 @@ vLocal = position;
 vBake = color.rg;
 vProt = aProt;
 vCanopy = aCanopy;
-vBuilt = aBuilt;
+// aBuilt: built-up mask, then the window face (windows.ts): flag, foot mm, height mm. One attribute, as
+// WebGL allows 16 and the tiles use them all.
+vBuilt = aBuilt.x;
+vWin = aBuilt.yzw;
 #ifdef USE_INSTANCING
 vOwner = aOwner;
 vState = aState;
@@ -216,6 +221,8 @@ varying vec3 vTile;
 varying float vProt;
 varying vec2 vCanopy;
 varying float vBuilt;
+varying vec3 vWin;
+${CLOUD_SHADOW_GLSL}
 ${NOISE}
 float hx_edgeDist(vec2 p) {
   // distance-to-centre measure of a flat-top hexagon (apothem 0.866 at the edges)
@@ -401,7 +408,13 @@ float hx_edgeDist(vec2 p) {
   // buildings: lime-washed walls, roofs per building (slate north, terracotta south, thatch), stone forts
   // one roofing material per town (per tile), as real towns share theirs: slate in the cold north,
   // terracotta in the warm south, thatch for some; buildings differ only in weathering
-  float townHash = hx_hash(floor(vTile * 7.0) + 0.5);
+  // A Fleets and Foundries city is one town over many tiles (citylayout.ts): its keep, districts, walls and
+  // docks share one roofing and one stone (Damon, 2026-12-20: "cities should also maintain a uniform colour
+  // across the keep, buildings, and walls"). The renderer puts the city's key in vState.w: 0.2 + key when the
+  // tile's roofs are a realm's, -(0.2 + key) when they are not (a plain held tile is 1.4, a razed one 2).
+  bool inCity = abs(vState.w) > 0.15 && abs(vState.w) < 1.3;
+  float cityKey = abs(vState.w) - 0.2;
+  float townHash = inCity ? hx_hash(vec3(cityKey * 977.0, 3.5, 0.5)) : hx_hash(floor(vTile * 7.0) + 0.5);
   float cell = hx_noise(floor(wp * 22.0) + 0.5);
   vec3 roofSlate = vec3(0.300, 0.300, 0.320);
   vec3 roofTerracotta = vec3(0.560, 0.270, 0.170);
@@ -417,6 +430,7 @@ float hx_edgeDist(vec2 p) {
   // walls per town: soot-stained brick, dark timber and plaster, or grey stone
   float wallPick = hx_hash(floor(vTile * 7.0) + 9.5);
   vec3 wallBase = wallPick < 0.4 ? vec3(0.420, 0.240, 0.180) : (wallPick < 0.75 ? vec3(0.550, 0.500, 0.420) : vec3(0.470, 0.460, 0.440));
+  if (inCity) wallBase = vec3(0.560, 0.530, 0.480);   // the keep's own ashlar, for every wall and house of the city
   vec3 wall = mix(wallBase, wallBase * 0.74, n1) * (0.9 + 0.2 * n2);
   vec3 stone = mix(vec3(0.450, 0.440, 0.420), vec3(0.620, 0.600, 0.560), n1) * (0.85 + 0.3 * n2);
   vec3 b = slope > 0.72 ? wall : roof;
@@ -434,6 +448,7 @@ float hx_edgeDist(vec2 p) {
     ashlar = mix(ashlar, vec3(0.330, 0.380, 0.250), moist * smoothstep(0.6, 0.85, n1) * 0.45);   // lichen
     vec3 flags = mix(vec3(0.560, 0.540, 0.500), vec3(0.680, 0.660, 0.610), hx_noise(floor(wp * 60.0) + 0.5)) * (0.88 + 0.2 * n2);
     vec3 slate = mix(vec3(0.200, 0.215, 0.250), vec3(0.290, 0.300, 0.330), cell) * (0.9 + 0.2 * n2);
+    if (inCity) slate = roof;   // a city's keep is roofed as the city is
     vec3 fb = slope > 0.72 ? ashlar : (slope > 0.3 ? slate : flags);
     c = mix(c, fb, fortStruct);
     // trampled courtyard and approach: bare earth between the walls
@@ -443,10 +458,22 @@ float hx_edgeDist(vec2 p) {
     float above = max(lump, smoothstep(3.5, 4.5, hmm));
     c = mix(c, b, above);
     c *= 1.0 - 0.18 * smoothstep(0.5, 4.0, vBuilt);            // soot lies on the whole built-up quarter
-    // lit windows: at dusk, in the Winter and under storm cloud some of the walls show a lamp (3.7)
+    // lit windows: at dusk, in the Winter and under storm cloud some windows show a lamp (3.7). Only on flat
+    // vertical house fronts big enough for a window, never on walls (windows.ts marks them: vWin = flag, foot
+    // mm, height mm); one row per storey, 2-3 storeys at most (Damon, 2026-12-20).
     float duskAmt = max(max(uSeason.w, 0.6 * uSeason.z), vWeather.y * 0.8);
-    float pane = step(0.78, hx_hash(floor(vec3(wp.x * 64.0, hmm * 1.3, wp.z * 64.0)) + 3.5)) * step(0.25, fract(hmm * 1.3)) * step(fract(hmm * 1.3), 0.8);
-    if (vState.w < 1.5) totalEmissiveRadiance += vec3(1.0, 0.56, 0.20) * pane * above * step(0.72, slope) * duskAmt * 1.7;
+    vec3 fn = normalize(vec3(vWorldN.x, 0.0, vWorldN.z) + 1e-5);
+    float lh = hmm - vWin.y;                                       // mm above the front's own foot
+    float storeys = clamp(floor(vWin.z / 2.1 + 0.25), 1.0, 3.0);
+    float storey = floor(lh / 2.1);
+    float sy = fract(lh / 2.1);
+    float u = dot(wp.xz, vec2(-fn.z, fn.x)) * 32.5;               // mm along the front
+    float col = floor(u / 1.6);
+    float ux = fract(u / 1.6);
+    float lit = step(0.55, hx_hash(vec3(col, storey, floor(dot(wp.xz, fn.xz) * 32.5 * 4.0)) + 3.5));
+    float pane = step(0.5, vWin.x) * step(storey, storeys - 1.0) * step(0.0, lh) * step(lh, vWin.z - 0.35)
+      * step(0.35, sy) * step(sy, 0.75) * step(0.3, ux) * step(ux, 0.7) * lit;
+    if (vState.w < 1.5) totalEmissiveRadiance += vec3(1.0, 0.56, 0.20) * pane * duskAmt * 1.7;
     vec3 street = vec3(0.420, 0.390, 0.340) * (0.85 + 0.3 * n2);
     float streetMask = (1.0 - above) * smoothstep(0.85, 0.55, slope) * smoothstep(1.4, 1.0, hmm + 0.4);
     c = mix(c, street, streetMask * 0.7);
@@ -499,7 +526,7 @@ float hx_edgeDist(vec2 p) {
   c *= 1.0 - 0.25 * max(-conv, 0.0);
 
   // weather: cloud shadow, wet ground under rain
-  c *= 1.0 - 0.3 * vWeather.y;
+  c *= 1.0 - hxCloudShade(wp);
   c *= 1.0 - 0.18 * vWeather.z * (1.0 - snow);
 
   // a shade grimmer overall: less saturated, a little darker (3.4)
@@ -602,3 +629,4 @@ vHxY = transformed.y;`,
   mat.customProgramCacheKey = () => 'hx-coast-depth-v1'
   return mat
 }
+

@@ -13,7 +13,10 @@ import type { Campaign, Heraldry, Hex } from '../campaign/types'
 import { calendarOf, frontsAt, seasonalAnomaly, seasonWeights, weatherMap } from '../campaign/weather'
 import { asset } from '../campaign/assets'
 import { allSites, objectiveOf } from '../campaign/oblivion'
+import { SITES } from '../campaign/sites'
 import { TILES } from './catalog'
+import { layCities } from './citylayout'
+import { markWindowFaces } from './windows'
 import { DIRECTIONS, fromWorld, key, toWorld } from './hexgrid'
 import { createTableMaterial, createWorkingMaterial, TABLE_RIM, WATER_EDGE } from './tableMaterial'
 import { buildHall, disposeHall, hallReach, tickHall, type TableEdge } from './hall'
@@ -58,7 +61,7 @@ function familyOf(code: string): number {
   if (!t) return FAMILY.land
   if (t.category === 'Agriculture') return FAMILY.farm
   if (t.settlement.includes('fortress')) return FAMILY.fortress
-  if (t.settlement.length) return FAMILY.settlement
+  if (t.settlement.length || t.wall || t.cityPart) return FAMILY.settlement
   if (t.pack === 'highland') return FAMILY.highland
   if (t.special === 'swamp') return FAMILY.marsh
   if (t.pack === 'coastal' || t.pack === 'sea' || t.special === 'riverEnd') return FAMILY.coast
@@ -74,7 +77,9 @@ function isDry(code: string): boolean {
 
 function waterMm(code: string): number {
   const t = TILES[code]
-  if (t?.settlement.length && isDry(code)) return 0
+  if ((t?.settlement.length || t?.wall || t?.cityPart) && isDry(code)) return 0
+  // a city's docks stand in the sea as a coast tile does: cut at the coast line, the ocean sheet over the rest
+  if (t?.cityPart === 'docks') return SEA_WATER_MM
   return t && (t.pack === 'sea' || t.pack === 'coastal' || t.special === 'riverEnd') ? SEA_WATER_MM : RIVER_WATER_MM
 }
 
@@ -140,6 +145,9 @@ export class WorldRenderer {
   private readonly sun = new THREE.DirectionalLight(0xffe2b8, 2.4)
   private readonly hemi = new THREE.HemisphereLight(0xc9b58f, 0x2a2018, 0.3)
   private readonly weatherLayer = new WeatherLayer()
+  private readonly weatherSun = new THREE.Vector3()
+  private readonly weatherSunCol = new THREE.Color()
+  private readonly weatherFill = new THREE.Color()
   private readonly chart = createTableMaterial()
   /** The sea bed under every water sheet. */
   private readonly underglow = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.006, 0.02, 0.035) })
@@ -213,6 +221,13 @@ void main() {
   private fitDistance = 40
   private readonly mapCentre = new THREE.Vector3()
   private builtFor = ''
+  /** Fleets and Foundries cities (citylayout.ts): the tile drawn on each city, wall and docks cell, by "q,r". */
+  private cityShown = new Map<string, { tile: string; rot: number }>()
+  /** Every cell drawn as part of a city (its hexes, walls and docks), to the city's id: painted as one town. */
+  private cityCells = new Map<string, string>()
+  private shownOf(h: Hex): { tile: string; rot: number } {
+    return this.cityShown.get(h.id) ?? { tile: h.showTile, rot: h.showRot }
+  }
   private view: WorldView | null = null
   private disposed = false
   private clock = new THREE.Clock()
@@ -339,7 +354,7 @@ void main() {
   private placeSun(): void {
     const dir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - this.lightNow.elevation), THREE.MathUtils.degToRad(215))
     this.sun.target.position.copy(this.mapCentre)
-    this.sun.position.copy(this.mapCentre).addScaledVector(dir, 50)
+    this.sun.position.copy(this.mapCentre).addScaledVector(dir, this.sunReach)
   }
 
   resize(): void {
@@ -604,6 +619,8 @@ void main() {
   private battleAt: string | null = null
   private bare = false
   private flashNow = 0
+  /** How far from the map's centre the sun stands (fitShadow). */
+  private sunReach = 50
   private hoverHex: string | null = null
   private readonly sigilGold = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 1.0, 0.25), transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })
   private readonly sigilBlue = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 1.1, 1.6), transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })
@@ -671,6 +688,8 @@ void main() {
     r.render(this.scene, cam)
     const px = new Float32Array(N * N * 4)
     r.readRenderTargetPixels(target, 0, 0, N, N, px)
+    // the same height map ends the rain on the ground (weatherLayer.ts)
+    this.weatherLayer.setGround(px, N, mid.x - size / 2, mid.z - size / 2, size)
     r.setRenderTarget(before.target)
     r.setClearColor(before.color, before.alpha)
     this.scene.background = before.background
@@ -689,7 +708,7 @@ void main() {
     const FAR = 1e6
     const d = new Float32Array(N * N)
     {
-      const dry = new Set(c.hexes.filter((h) => familyOf(h.showTile) !== FAMILY.coast).map((h) => key(h.q, h.r)))
+      const dry = new Set(c.hexes.filter((h) => familyOf(this.shownOf(h).tile) !== FAMILY.coast).map((h) => key(h.q, h.r)))
       const x0 = mid.x - size / 2
       const z0 = mid.z + size / 2
       const unitPx = size / N
@@ -843,7 +862,7 @@ void main() {
    */
   illusionLight(out: THREE.Color): number {
     out.copy(this.lightNow.sun).lerp(RIM_BLUE, 0.08).multiplyScalar((this.lightNow.intensity / 2.4) * (this.bare ? 0.5 : 1))
-    return Math.min(1, this.flashNow)
+    return 0
   }
 
   /**
@@ -1052,7 +1071,11 @@ void main() {
   setView(view: WorldView): void {
     this.beats(this.view, view)
     this.view = view
-    const sig = `${view.campaign.id}|${view.campaign.hexes.map((h) => h.showTile + h.showRot).join('')}`
+    // walled cities, keeps, canals and docks: the Fleets and Foundries campaign only (citylayout.ts)
+    const cities = view.campaign.economy === 'fleets' ? layCities(view.campaign.hexes, view.campaign.seed, view.campaign.sea) : null
+    this.cityShown = cities?.shown ?? new Map()
+    this.cityCells = cities?.cellOf ?? new Map()
+    const sig = `${view.campaign.id}|${view.campaign.hexes.map((h) => { const s = this.shownOf(h); return s.tile + s.rot }).join('')}|${[...this.cityShown].map(([k, s]) => k + s.tile + s.rot).join('')}`
     if (sig !== this.builtFor) {
       this.builtFor = sig
       void this.buildTerrain(view.campaign)
@@ -1088,7 +1111,7 @@ void main() {
         // (KHR_mesh_quantization); bake the node transform back into float positions.
         const g = mesh.geometry
         const src = g.getAttribute('position')
-        const out = new Float32Array(src.count * 3)
+        let out: Float32Array = new Float32Array(src.count * 3)
         const v = new THREE.Vector3()
         for (let i = 0; i < src.count; i++) {
           v.fromBufferAttribute(src, i).applyMatrix4(mesh.matrixWorld)
@@ -1097,6 +1120,9 @@ void main() {
           out[i * 3 + 2] = v.z
         }
         g.setAttribute('position', new THREE.BufferAttribute(out, 3))
+        // flat house fronts that can show a lit window (windows.ts); copies their vertices
+        markWindowFaces(g)
+        out = g.getAttribute('position').array as Float32Array
         // the height field is the tile's, whatever its level of detail: filtered once (about 0.13 s a tile)
         let grids = this.surfGrids.get(code)
         if (!grids) {
@@ -1106,7 +1132,17 @@ void main() {
         const surf = surfaceMasks(out, grids)
         g.setAttribute('aProt', new THREE.BufferAttribute(surf.prot, 1))
         g.setAttribute('aCanopy', new THREE.BufferAttribute(surf.canopy, 2))
-        g.setAttribute('aBuilt', new THREE.BufferAttribute(surf.built, 1))
+        // the built-up mask and the window faces share one attribute (WebGL's 16 are all in use)
+        const win = g.getAttribute('aWin').array as Float32Array
+        const built4 = new Float32Array(surf.built.length * 4)
+        for (let i = 0; i < surf.built.length; i++) {
+          built4[i * 4] = surf.built[i]
+          built4[i * 4 + 1] = win[i * 3]
+          built4[i * 4 + 2] = win[i * 3 + 1]
+          built4[i * 4 + 3] = win[i * 3 + 2]
+        }
+        g.deleteAttribute('aWin')
+        g.setAttribute('aBuilt', new THREE.BufferAttribute(built4, 4))
         g.computeBoundingBox()
         g.computeBoundingSphere()
         geo = g
@@ -1127,11 +1163,15 @@ void main() {
       if (!groups.has(code)) groups.set(code, [])
       groups.get(code)!.push(item)
     }
-    c.hexes.forEach((h, i) => add(h.showTile, { q: h.q, r: h.r, rot: h.showRot, hexId: h.id, order: i }))
+    c.hexes.forEach((h, i) => add(this.shownOf(h).tile, { q: h.q, r: h.r, rot: this.shownOf(h).rot, hexId: h.id, order: i }))
     // The open ocean is one sheet of water, not tiles (Damon, 2026-12-19: "the ocean tiles are breaking the
     // texture of the actual water ... have it plonk down into an existing ocean and skip placing water
     // tiles"). Only the coast tiles round the board are drawn and laid.
-    c.sea.filter((s) => s.tile !== OCEAN_TILE).forEach((s, i) => add(s.tile, { q: s.q, r: s.r, rot: s.rot, hexId: null, order: c.hexes.length + i }))
+    c.sea.filter((s) => s.tile !== OCEAN_TILE).forEach((s, i) => {
+      // a city's wall may stand on the land beyond the campaign hexes (citylayout.ts)
+      const o = this.cityShown.get(key(s.q, s.r))
+      add(o?.tile ?? s.tile, { q: s.q, r: s.r, rot: o?.rot ?? s.rot, hexId: null, order: c.hexes.length + i })
+    })
 
     // Biome climate (looks only): runs from the map's south edge to its north edge; seeded per campaign.
     const northness = c.hexes.map((h) => -toWorld(h).z)
@@ -1200,10 +1240,24 @@ void main() {
     const SEA_Y = SEA_WATER_MM * MM
     // towns, farms and forts are carved below river level in places: no water sheet on them unless the
     // tile itself carries a river or coast
-    const inlandCells = c.hexes.filter((h) => waterMm(h.showTile) > 0).map((h) => ({ ...toWorld(h), y: waterMm(h.showTile) * MM }))
+    // The coast ring is not all coast: its headlands hold land tiles, springs and streams that never touch the
+    // sea. Those are inland like the board (Damon, 2026-12-20: "a river tile that registers as a coastline by
+    // accident"): the ocean sheet, with its swell and surf, is not laid over them, and a stream there gets the
+    // still river sheet.
+    const inlandScenery = c.sea
+      .filter((s) => s.tile !== OCEAN_TILE)
+      .map((s) => ({ s, tile: this.cityShown.get(key(s.q, s.r))?.tile ?? s.tile }))
+      .filter(({ tile }) => !!TILES[tile] && !TILES[tile].edges.some((e) => e === 'Sea' || e.startsWith('Coast')))
+    const inlandCells = [
+      ...c.hexes.map((h) => ({ at: toWorld(h), tile: this.shownOf(h).tile })),
+      ...inlandScenery.map(({ s, tile }) => ({ at: toWorld(s), tile })),
+    ]
+      .filter((x) => waterMm(x.tile) > 0)
+      .map((x) => ({ ...x.at, y: waterMm(x.tile) * MM }))
     const box = this.bounds(c)
     const mid = box.getCenter(new THREE.Vector3())
-    const half = box.getSize(new THREE.Vector3()).multiplyScalar(0.5 * 1.4142 * WATER_EDGE)
+    const th = this.tableHalf(c, box)
+    const half = new THREE.Vector3(th.x, 0, th.y).multiplyScalar(1.4142 * WATER_EDGE)
     // the ocean's shore against the table is a clean curve, not a saw of hex corners
     const rounded = (g: THREE.BufferGeometry) => {
       const p = g.getAttribute('position')
@@ -1215,7 +1269,7 @@ void main() {
       }
       return g
     }
-    const board = new Set(c.hexes.map((h) => key(h.q, h.r)))
+    const board = new Set([...c.hexes.map((h) => key(h.q, h.r)), ...inlandScenery.map(({ s }) => key(s.q, s.r))])
     const seaCells: Array<{ x: number; z: number; y: number }> = []
     {
       const a0 = fromWorld(mid.x, mid.z)
@@ -1251,7 +1305,7 @@ void main() {
     cover.visible = false
     this.terrain.add(cover)
     // the deep under the ocean: an unlit dark sheet, so the table does not show through the water
-    const deepCells = [...seaCells, ...c.hexes.map((h) => toWorld(h))].map((k) => ({ x: k.x, z: k.z, y: -0.12 }))
+    const deepCells = [...seaCells, ...c.hexes.map((h) => toWorld(h)), ...inlandScenery.map(({ s }) => toWorld(s))].map((k) => ({ x: k.x, z: k.z, y: -0.12 }))
     const deep = new THREE.Mesh(rounded(hexSheet(deepCells, 1.0)), this.underglow)
     deep.userData.water = true
     this.terrain.add(deep)
@@ -1434,6 +1488,27 @@ void main() {
     return box
   }
 
+  /**
+   * Half the size the table is drawn for: the water's edge is an ellipse 1.4142 x WATER_EDGE times this
+   * about the map's centre. For a board that fills its bounding box that is half the box. An island chain's
+   * sea is round, and an ellipse round its box would leave a wide rim of empty ocean (Damon, 2026-12-20:
+   * "a large amount of deadspace empty ocean"), so there the ellipse is drawn in to the outermost cell.
+   */
+  private tableHalf(c: Campaign, box: THREE.Box3): THREE.Vector2 {
+    const size = box.getSize(new THREE.Vector3())
+    const half = new THREE.Vector2(size.x * 0.5, size.z * 0.5)
+    if (!c.waters?.length) return half
+    const mid = box.getCenter(new THREE.Vector3())
+    let k = 0
+    for (const h of [...c.hexes, ...c.sea, ...c.waters]) {
+      const w = toWorld(h)
+      k = Math.max(k, Math.hypot((w.x - mid.x) / half.x, (w.z - mid.z) / half.y))
+    }
+    // the outermost cell's far corner, and a little water beyond it, inside the water's edge
+    k = (k + 1.6 / Math.min(half.x, half.y)) / (1.4142 * WATER_EDGE)
+    return half.multiplyScalar(Math.min(1, k))
+  }
+
   private fitShadow(c: Campaign): void {
     const box = this.bounds(c)
     const centre = box.getCenter(new THREE.Vector3())
@@ -1445,19 +1520,22 @@ void main() {
     cam.top = r
     cam.bottom = -r
     cam.near = 1
-    cam.far = 120
+    // the sun stands far enough off, and its shadows reach far enough, for the whole of a large map
+    this.sunReach = Math.max(50, r * 1.6)
+    cam.far = this.sunReach + Math.max(70, r * 1.6)
     cam.updateProjectionMatrix()
     this.mapCentre.copy(centre).setY(0)
     this.placeSun()
     // the working on the table is drawn about the map
     this.chart.uniforms.uCentre.value.set(centre.x, centre.z)
-    this.chart.uniforms.uHalf.value.set(size.x * 0.5, size.z * 0.5)
+    const th = this.tableHalf(c, box)
+    this.chart.uniforms.uHalf.value.set(th.x, th.y)
     // the sea darkens toward the edge of the illusion, about the same centre
     const wu = this.water.userData.uniforms
     wu.uCentre.value.set(centre.x, centre.z)
-    wu.uHalf.value.set(size.x * 0.5, size.z * 0.5)
+    wu.uHalf.value.set(th.x, th.y)
     // the hall stands round the table, whatever size the map makes it
-    this.setHall(new THREE.Vector2(centre.x, centre.z), size.x * 0.5, size.z * 0.5, -TABLE_DROP)
+    this.setHall(new THREE.Vector2(centre.x, centre.z), th.x, th.y, -TABLE_DROP)
   }
 
   private frame(c: Campaign): void {
@@ -1491,6 +1569,7 @@ void main() {
     // the same table again (framing is done more than once): keep the hall standing
     const was = this.hallArgs
     if (!(was && was.centre.equals(centre) && was.a === a && was.b === b && was.tableY === tableY)) this.hallArgs = { centre, a, b, tableY, edge }
+    this.weatherLayer.setTable(centre.x, centre.y, edge.a, edge.b)
     this.working.position.set(centre.x, SEA_WATER_MM * MM + 0.06, centre.y)
     this.working.scale.set(hx * Math.SQRT2, 1, hz * Math.SQRT2)
     // once the map has been framed the camera's path is known; before, a first guess
@@ -1555,6 +1634,11 @@ void main() {
     // with its inner face beyond the farthest the camera can stand from the centre of the table
     const far = Math.max(30, hi * 1.2)
     this.controls.maxDistance = far
+    // The hall's far wall and the sky past its windows stand up to three times that from the camera: the
+    // camera must draw that far, or a large map's hall is cut off in a flat grey (Damon, 2026-12-20: "a grey
+    // cut off which cuts off the skybox and intrudes on the interior of the room").
+    this.camera.far = Math.max(400, far * 4)
+    this.camera.updateProjectionMatrix()
     this.placeHall(far)
     this.fitDistance = hi
     ;(this.scene.fog as THREE.FogExp2).density = 0.42 / hi
@@ -1574,11 +1658,22 @@ void main() {
     const roof = new THREE.Color()
     this.updateSky(c)
     const sky = weatherMap(c)
+    // a Fleets and Foundries city (citylayout.ts) is painted as one town: every cell of it carries the city's
+    // key and the roofs of the realm that holds its first tile (terrainMaterial.ts, inCity)
+    const townOf = (cell: string) => {
+      const id = this.cityCells.get(cell)
+      if (!id) return null
+      const first = byId.get(id)
+      const [q, r] = id.split(',').map(Number)
+      const k = ((Math.imul(q * 73856093 ^ r * 19349663, 2654435761) >>> 0) % 1000) / 1000
+      return { key: k, arms: first?.owner ? heraldry.get(first.owner) : undefined, razed: !!first?.razed }
+    }
     for (const g of this.groups.values()) {
       g.items.forEach((it, i) => {
         const hex = it.hexId ? byId.get(it.hexId) : undefined
         let has = 0
         let roofs = 0
+        const town = townOf(key(it.q, it.r))
         const arms = hex?.owner ? heraldry.get(hex.owner) : undefined
         // razed (p32): charred roofs and soot (state.w = 2)
         if (hex?.razed) roofs = 2
@@ -1588,7 +1683,7 @@ void main() {
           // the realm's roofs: its primary colour, a touch darker, as painted tiles (sRGB, the shader's palette)
           roof.set(arms.primary).multiplyScalar(0.85)
           has = 1
-          roofs = Math.max(roofs, 1)
+          roofs = Math.max(roofs, 1.4)
         } else if (hex && hex.settlement === 'city' && !hex.owner && !hex.razed) {
           color.set(INDEPENDENT).convertSRGBToLinear()
           has = 0.7
@@ -1601,6 +1696,10 @@ void main() {
             if (holder.get(key(it.q + d.q, it.r + d.r)) !== hex.owner) mask |= 1 << ((((w - it.rot) % 6) + 6) % 6)
           }
         } else if (has > 0) mask = 63
+        if (town && roofs < 2) {
+          if (town.arms) roof.set(town.arms.primary).multiplyScalar(0.85)
+          roofs = (town.arms ? 1 : -1) * (0.2 + town.key)
+        }
         g.edges[i] = mask
         g.owner.set([color.r, color.g, color.b], i * 3)
         g.roof.set([roof.r, roof.g, roof.b], i * 3)
@@ -1780,7 +1879,7 @@ void main() {
     // ...and over the tile of every scenario an Oblivion player has to play next
     const objectives = new Set(c.players.map((p) => objectiveOf(c, p.id)?.hexId))
     for (const h of c.hexes) {
-      if (!TILES[h.tile]?.legendary && !objectives.has(h.id)) continue
+      if (!TILES[h.tile]?.legendary && !h.site && !objectives.has(h.id)) continue
       const w = toWorld(h)
       const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.2, 2.4, 20, 1, true).translate(0, 1.2, 0), this.shaft)
       shaft.position.set(w.x, this.highestNear(w.x, w.z, 0.3).y - 0.1, w.z)
@@ -1808,26 +1907,30 @@ void main() {
     const active = c.phase === 'capitals' || c.winter ? null : c.players[c.activePlayerIndex]?.id
     // an Oblivion campaign has no armies on the map: nobody marches, claims are declared
     for (const army of c.oblivion ? [] : c.armies) {
-      const h = c.hexes.find((x) => x.id === army.hexId)
+      // a Fleets and Foundries fleet may stand at sea, where it floats at the water's surface
+      const sea = c.hexes.some((x) => x.id === army.hexId) ? null : c.waters?.find((x) => x.id === army.hexId)
+      const h = sea ?? c.hexes.find((x) => x.id === army.hexId)
       const arms = heraldryOf(army.playerId)
       if (!h || !arms) continue
       const w = toWorld(h)
-      const x = w.x - 0.35
-      const z = w.z + 0.3
-      const to = new THREE.Vector3(x, this.groundAt(x, z), z)
-      const piece = makeArmyPiece(arms, army.points, (h.q * 2.3 + h.r) % 6.28)
-      if (army.playerId === active && !c.pendingBattle) {
+      const x = sea ? w.x : w.x - 0.35
+      const z = sea ? w.z : w.z + 0.3
+      const to = new THREE.Vector3(x, sea ? SEA_WATER_MM * MM : this.groundAt(x, z), z)
+      // a fleet's plaque reads its battlegroup and battlefleet points (FLEETS-AND-FOUNDRIES.md F2)
+      const piece = makeArmyPiece(arms, army.dw !== undefined ? `${army.points}·${army.dw}` : army.points, (h.q * 2.3 + h.r) % 6.28)
+      if (army.playerId === active && !c.pendingBattle && !army.movedThisTurn) {
         const ring = new THREE.Mesh(new THREE.RingGeometry(0.29, 0.34, 40).rotateX(-Math.PI / 2), this.ember)
         ring.position.y = 0.02
         ring.renderOrder = 6
         piece.add(ring)
       }
       // a piece that has changed hex is carried across the table, not teleported
-      const m = this.marches.get(army.playerId)
-      if (!m) this.marches.set(army.playerId, { obj: piece, hexId: h.id, from: to.clone(), to, start: -1e9 })
+      const mk = army.id ?? army.playerId
+      const m = this.marches.get(mk)
+      if (!m) this.marches.set(mk, { obj: piece, hexId: h.id, from: to.clone(), to, start: -1e9 })
       else if (m.hexId !== h.id) {
         const from = m.obj ? m.obj.position.clone() : m.to.clone()
-        this.marches.set(army.playerId, { obj: piece, hexId: h.id, from, to, start: now })
+        this.marches.set(mk, { obj: piece, hexId: h.id, from, to, start: now })
       } else {
         m.obj = piece
         m.to.copy(to)
@@ -1900,10 +2003,12 @@ void main() {
     }
     for (const h of c.hexes) {
       const tile = TILES[h.tile]
-      if (!tile?.legendary || c.oblivion) continue
+      // legendary sites, and the sites of an island chain (campaign/sites.ts)
+      const name = tile?.legendary ? tile.name : h.site ? SITES[h.site].name : null
+      if (!name || c.oblivion) continue
       const el = document.createElement('div')
       el.className = 'site-label'
-      el.textContent = tile.name
+      el.textContent = name
       const label = new CSS2DObject(el)
       const w = toWorld(h)
       label.position.set(w.x, 0.9, w.z)
@@ -2069,7 +2174,13 @@ void main() {
     this.sun.color.copy(now.sun)
     this.sun.intensity = now.intensity
     this.hemi.color.copy(now.fill)
-    this.hemi.intensity = now.fillIntensity + flash * 1.6
+    // lightning glows inside its own cloud (weatherLayer.ts LIGHTNING): the scene's lights never flash
+    this.hemi.intensity = now.fillIntensity
+    this.weatherLayer.setLight(
+      this.weatherSun.copy(this.sun.position).sub(this.sun.target.position),
+      this.weatherSunCol.copy(now.sun).multiplyScalar(now.intensity),
+      this.weatherFill.copy(now.fill).multiplyScalar(now.fillIntensity * 3),
+    )
     // far out the realms read as coloured territories; close in, the painting shows
     const far = this.camera.position.distanceTo(this.controls.target) / this.fitDistance
     political.value = THREE.MathUtils.smoothstep(far, 0.3, 0.85)
@@ -2077,14 +2188,14 @@ void main() {
     this.grade.uniforms.uTilt.value = Math.max(0.32, 1 - THREE.MathUtils.smoothstep(far, 0.15, 0.7))
     this.grade.uniforms.uTime.value = t
     this.updateLod()
-    this.composer.render(dt)
-    this.cullLabels()
-    this.labelRenderer.render(this.scene, this.camera)
-    this.raf = requestAnimationFrame(this.loop)
     if (this.hall) {
       this.illusionLight(this.hallGlow)
       tickHall(this.hall, t, this.hallGlow, this.hallSeason)
     }
+    this.composer.render(dt)
+    this.cullLabels()
+    this.labelRenderer.render(this.scene, this.camera)
+    this.raf = requestAnimationFrame(this.loop)
   }
 
   dispose(): void {
@@ -2108,12 +2219,12 @@ void main() {
     }
     this.water.dispose()
     this.chart.dispose()
+    this.working.geometry.dispose()
+    ;(this.working.material as THREE.Material).dispose()
     this.underglow.dispose()
     this.moteMat.dispose()
     this.smokeMat.dispose()
     this.motes?.geometry.dispose()
-    this.working.geometry.dispose()
-    ;(this.working.material as THREE.Material).dispose()
     this.composer.dispose()
     this.weatherLayer.dispose()
     this.renderer.dispose()
@@ -2139,7 +2250,10 @@ function plaqueTexture(text: string): THREE.CanvasTexture {
   ctx.lineWidth = 5
   ctx.strokeRect(4, 4, 120, 56)
   ctx.fillStyle = '#1b1612'
-  ctx.font = '600 44px Oswald, "Arial Narrow", sans-serif'
+  // longer readings (a fleet's "75·1500") are set smaller to stay on the plaque
+  let size = 44
+  do ctx.font = `600 ${size}px Oswald, "Arial Narrow", sans-serif`
+  while (ctx.measureText(text).width > 110 && --size > 18)
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.fillText(text, 64, 35)
@@ -2149,7 +2263,7 @@ function plaqueTexture(text: string): THREE.CanvasTexture {
 }
 
 /** An army as a playing piece (CRITIQUE 3.8): a round base rimmed in the realm's colour, its banner, its points. */
-function makeArmyPiece(arms: Heraldry, points: number, phase: number): THREE.Group {
+function makeArmyPiece(arms: Heraldry, points: number | string, phase: number): THREE.Group {
   const g = new THREE.Group()
   const base = new THREE.Mesh(
     new THREE.CylinderGeometry(0.2, 0.225, 0.045, 36).translate(0, 0.0225, 0),

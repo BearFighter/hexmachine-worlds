@@ -1162,5 +1162,269 @@
   "guideName": null,
   "guideCategory": null,
   "guide": null
+ },
+ "EW01": {
+  "set": "Epic Cities Wall Set 01",
+  "guideName": "Gatehouse 1",
+  "guideCategory": "Walls",
+  "guide": "HH Tile Guide EPIC CITIES.pdf"
+ },
+ "EW02": {
+  "set": "Epic Cities Wall Set 01",
+  "guideName": "Gatehouse 2",
+  "guideCategory": "Walls",
+  "guide": "HH Tile Guide EPIC CITIES.pdf"
+ },
+ "EW03": {
+  "set": "Epic Cities Wall Set 01",
+  "guideName": "Wall AB",
+  "guideCategory": "Walls",
+  "guide": "HH Tile Guide EPIC CITIES.pdf"
+ },
+ "EW04": {
+  "set": "Epic Cities Wall Set 01",
+  "guideName": "Wall AC",
+  "guideCategory": "Walls",
+  "guide": "HH Tile Guide EPIC CITIES.pdf"
+ },
+ "EW05": {
+  "set": "Epic Cities Wall Set 01",
+  "guideName": "Wall AC Alt",
+  "guideCategory": "Walls",
+  "guide": "HH Tile Guide EPIC CITIES.pdf"
+ },
+ "EW06": {
+  "set": "Epic Cities Wall Set 01",
+  "guideName": "Wall AD",
+  "guideCategory": "Walls",
+  "guide": "HH Tile Guide EPIC CITIES.pdf"
+ },
+ "EW07": {
+  "set": "Epic Cities Wall Set 01",
+  "guideName": "Wall AD Alt",
+  "guideCategory": "Walls",
+  "guide": "HH Tile Guide EPIC CITIES.pdf"
+ },
+ "EW08": {
+  "set": "Epic Cities Wall Set 01",
+  "guideName": "Wall AE",
+  "guideCategory": "Walls",
+  "guide": "HH Tile Guide EPIC CITIES.pdf"
+ },
+ "EW09": {
+  "set": "Epic Cities Wall Set 01",
+  "guideName": "Wall AE Alt",
+  "guideCategory": "Walls",
+  "guide": "HH Tile Guide EPIC CITIES.pdf"
+ },
+ "EW10": {
+  "set": "Epic Cities Wall Set 01",
+  "guideName": "Wall - AF",
+  "guideCategory": "Walls",
+  "guide": "HH Tile Guide EPIC CITIES.pdf"
+ },
+ "EW11": {
+  "set": "Epic Cities Wall Set 01",
+  "guideName": "Wall BC",
+  "guideCategory": "Walls",
+  "guide": "HH Tile Guide EPIC CITIES.pdf"
+ },
+ "EW12": {
+  "set": "Epic Cities Wall Set 01",
+  "guideName": "Wall EF",
+  "guideCategory": "Walls",
+  "guide": "HH Tile Guide EPIC CITIES.pdf"
+ },
+ "EB01": {
+  "set": "Epic Cities Canals Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "EB02": {
+  "set": "Epic Cities Canals Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "EB03": {
+  "set": "Epic Cities Canals Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "EB04": {
+  "set": "Epic Cities Canals Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "EB05": {
+  "set": "Epic Cities Canals Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "EV01": {
+  "set": "Epic Cities Canals Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "EV02": {
+  "set": "Epic Cities Canals Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "EV03": {
+  "set": "Epic Cities Canals Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "EV04": {
+  "set": "Epic Cities Canals Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "EV05": {
+  "set": "Epic Cities Canals Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "EV06": {
+  "set": "Epic Cities Canals Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "EV07": {
+  "set": "Epic Cities Canals Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "EV08": {
+  "set": "Epic Cities Canals Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "EV09": {
+  "set": "Epic Cities Canals Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "EV10": {
+  "set": "Epic Cities Canals Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "EW13": {
+  "set": "Epic Cities Canals Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "EW14": {
+  "set": "Epic Cities Canals Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "ED01": {
+  "set": "Epic Cities Docks Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "ED02": {
+  "set": "Epic Cities Docks Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "ED03": {
+  "set": "Epic Cities Docks Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "ED04": {
+  "set": "Epic Cities Docks Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "ED05": {
+  "set": "Epic Cities Docks Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "ED06": {
+  "set": "Epic Cities Docks Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "ED07": {
+  "set": "Epic Cities Docks Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "ED08": {
+  "set": "Epic Cities Docks Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "ED09": {
+  "set": "Epic Cities Docks Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "ED10": {
+  "set": "Epic Cities Docks Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "ED11": {
+  "set": "Epic Cities Docks Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "ED12": {
+  "set": "Epic Cities Docks Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "ED13": {
+  "set": "Epic Cities Docks Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "ED14": {
+  "set": "Epic Cities Docks Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
+ },
+ "ED15": {
+  "set": "Epic Cities Docks Set 01",
+  "guideName": null,
+  "guideCategory": null,
+  "guide": null
  }
 }

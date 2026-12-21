@@ -26,7 +26,14 @@ Mighty Empires role, by guide category or set (ADAPTATION marks a choice; see do
                                               the unnamed AS tiles of Coastal Settlements and Woodland Roads
      fortress "a great castle or fortress"    Forts (AF01, AF02) and AF03 (Coastal Settlements)
      city     "a city with outlying villages"           Epic Cities Middle Class Districts EM01-EM12
-  Not laid (no Mighty Empires role):          Roads, Mines, Camps, other Legendaries, ocean feature tiles
+  City walls (Damon 2026-12-20: walls run like coastlines, in the land hexes next to a city's full hexes):
+                                              Epic Cities Wall Set 01 EW01-EW12 and the water gates EW13-EW14,
+                                              see WALLS below
+  City parts (Fleets and Foundries only):     Epic Cities Canals EB01-05, EV01-10 (a district on a river) and
+                                              Docks ED01-15 (the city's shore), by measured edges
+  Mine sites (PROPOSALS.md P3; FLEETS-AND-FOUNDRIES.md F5, Damon 2026-12-20): Mines, placed after laying
+                                              like the legendary sites
+  Not laid (no Mighty Empires role):          Roads, Camps, other Legendaries, ocean feature tiles
                                               (Islands, Shipwrecks, Monstrous Fish, Skull Island, Whirlpool,
                                               Sunken Temple, Pirate Temple)
 """
@@ -35,6 +42,25 @@ import os
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 GLB_DIR = os.path.join(ROOT, "assets", "tiles", "hexton", "world")
+
+# Epic Cities Wall Set 01 (HH Tile Guide EPIC CITIES.pdf): each wall runs between the midpoints of two edges,
+# city on one side. Measured on the meshes (edge i faces 30+60i deg; checked against the guide's A-F pairs):
+# the city side holds `len` whole edges, counter-clockwise from edge `start`; the wall crosses edges start-1
+# and start+len. len 0: the city is only the corner between those two edges.
+WALLS = {
+    "EW01": (2, 1), "EW02": (2, 1),  # Gatehouse 1, 2 (guide: A-C)
+    "EW03": (2, 0),                  # Wall AB
+    "EW04": (1, 1), "EW05": (1, 1),  # Wall AC, AC Alt
+    "EW06": (3, 2), "EW07": (0, 2),  # Wall AD, AD Alt
+    "EW08": (0, 3), "EW09": (0, 3),  # Wall AE, AE Alt
+    "EW10": (4, 4), "EW12": (4, 4),  # Wall AF, Wall EF
+    "EW11": (0, 0),                  # Wall BC
+    # Epic Cities Canals Set 01 (no guide): walls with a water gate, a river straight through the wall from
+    # the city side's middle edge to the edge opposite it
+    "EW13": (0, 1),                  # river on city edge 0 and outer edge 3
+    "EW14": (2, 3),                  # river on city edge 3 and outer edge 0
+}
+STREET_MM = 3.0  # ground in a street meets the edge at ~1.9 mm; houses and walls stand well above 3 mm
 
 TERRAIN_EDGES = {"Rivers", "River Crossings", "Coastal Set 1", "Coastal Set 2"}
 TERRAIN_SETS = {"River Expansion Set 01"}
@@ -59,6 +85,17 @@ def role(code, info):
         return None, "fortress"
     if set_ == "Epic Cities Middle Class Districts Set 01":
         return None, "city"
+    if set_ == "Epic Cities Wall Set 01" or code in WALLS:
+        return "wall", None
+    # Epic Cities Canals (EB bridges, EV canals) and Docks (ED): parts of a walled city, drawn by
+    # src/world/citylayout.ts in the Fleets and Foundries campaign only; never picked as a settlement tile
+    if set_ == "Epic Cities Canals Set 01":
+        return "canal", None
+    if set_ == "Epic Cities Docks Set 01":
+        return "docks", None
+    if cat == "Mines":
+        # PROPOSALS.md P3 and FLEETS-AND-FOUNDRIES.md F5: mine sites placed after laying, a mine is built there
+        return "mine", None
     if cat == "Legendaries":
         # PROPOSALS.md P1 (approved by Damon 2026-12-19): legendary sites placed after laying
         return "legendary", None
@@ -99,7 +136,7 @@ def main():
                 pack = "riverValley"
             elif coast:
                 pack = "coastal"
-        if pack == "sea-feature" or (pack is None and settlement is None and kind != "legendary"):
+        if pack == "sea-feature" or (pack is None and settlement is None and kind not in ("legendary", "mine", "wall", "canal", "docks")):
             continue
         glb = os.path.join(GLB_DIR, code + ".glb")
         tiles[code] = {
@@ -108,6 +145,15 @@ def main():
             "pack": pack, "special": special, "settlement": [settlement] if settlement else [],
             "edges": e, "heightMaxMm": info["height_max_mm"], "built": os.path.exists(glb),
             "legendary": kind == "legendary",
+            "mine": kind == "mine",
+            # city and wall tiles: per edge, 20 points counter-clockwise, "." street or open ground, "#" a
+            # building or wall, so district tiles are turned to meet their neighbours' streets
+            "streets": [
+                "".join("." if (a + b) / 2 <= STREET_MM else "#" for a, b in zip(pr[0::2], pr[1::2]))
+                for pr in profiles[code]["edges"]
+            ] if settlement == "city" or kind in ("wall", "canal", "docks") else None,
+            "cityPart": kind if kind in ("canal", "docks") else None,
+            "wall": {"start": WALLS[code][0], "len": WALLS[code][1]} if kind == "wall" else None,
             # coast edges only: ground height (mm) at 20 points along the edge, counter-clockwise, so two
             # coastlines join only where their cliffs, beaches and waterlines line up (mapgen coastFits)
             "coastProfile": [
